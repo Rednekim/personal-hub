@@ -264,7 +264,7 @@ export const enDictionary = {
     attachedPrefix: "Attached",
     pushSaved: "Browser Web Push subscription saved.",
     pushPreviewSaved:
-      "Push preview device registered locally (set VAPID keys in .env.local for live remote Web Push).",
+      "Push preview device registered locally (set VAPID keys in .env for live remote Web Push).",
     pushFailed: "Could not enable push notifications in this browser.",
     noDuePending: "No overdue or due-now alerts pending.",
     dispatchedPrefix: "Dispatched",
