@@ -257,7 +257,7 @@ export function buildPeriodSeries(params: {
     totalsByMonth.set(activeMonth, { totalCents: 0, count: 0 });
   }
 
-  const sortedKeys = Array.from(totalsByMonth.keys()).toSorted();
+  const sortedKeys = Array.from(totalsByMonth.keys()).toSorted((a, b) => a.localeCompare(b));
   const visibleKeys = sortedKeys.slice(-6);
 
   const buckets = visibleKeys.map((monthKey) => {
