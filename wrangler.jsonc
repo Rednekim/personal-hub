@@ -4,6 +4,10 @@
   "main": "./worker.ts",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "BETTER_AUTH_URL": "https://personal-hub.rednekim.workers.dev",
+    "NEXT_PUBLIC_APP_URL": "https://personal-hub.rednekim.workers.dev",
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
@@ -21,6 +25,7 @@
       "jurisdiction": "eu",
     },
   ],
+  "previews": {},
   "triggers": {
     "crons": ["*/15 * * * *"],
   },
