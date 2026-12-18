@@ -7,8 +7,53 @@ import {
 } from "./csv-parser";
 import { extractTextFromPdfBytes } from "./pdf-text-extract";
 
-const DATE_LINE_PATTERN =
-  /^(\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})\s+(.+?)\s+(?:(CHF|EUR|USD|GBP)\s+)?(-?\d[\d'\u2019.,]*\d|\d)(?:\s+(CHF|EUR|USD|GBP))?$/i;
+const LEADING_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})\s+/;
+const CURRENCY_TOKEN_PATTERN = /^(?:CHF|EUR|USD|GBP)$/i;
+const AMOUNT_TOKEN_PATTERN = /^-?(?:\d[\d'\u2019.,]*\d|\d)$/;
+
+function parseStatementLine(line: string, defaultCurrency: string) {
+  const dateMatch = LEADING_DATE_PATTERN.exec(line);
+  if (!dateMatch) {
+    return null;
+  }
+
+  const occurredDate = normalizeDateString(dateMatch[1] ?? "");
+  if (!occurredDate) {
+    return null;
+  }
+
+  const tokens = line.slice(dateMatch[0].length).split(" ").filter(Boolean);
+  if (tokens.length < 2) {
+    return null;
+  }
+
+  let trailingCurrency: string | undefined;
+  if (CURRENCY_TOKEN_PATTERN.test(tokens[tokens.length - 1] ?? "")) {
+    trailingCurrency = tokens.pop();
+  }
+
+  const amountToken = tokens.pop() ?? "";
+  if (!AMOUNT_TOKEN_PATTERN.test(amountToken)) {
+    return null;
+  }
+
+  let leadingCurrency: string | undefined;
+  if (CURRENCY_TOKEN_PATTERN.test(tokens[tokens.length - 1] ?? "")) {
+    leadingCurrency = tokens.pop();
+  }
+
+  const rawDescription = tokens.join(" ").trim();
+  if (!rawDescription) {
+    return null;
+  }
+
+  return {
+    occurredDate,
+    rawDescription,
+    currency: (leadingCurrency ?? trailingCurrency ?? defaultCurrency).toUpperCase(),
+    amountToken,
+  };
+}
 
 /** Parses extracted PDF statement lines into normalized expense rows. */
 export function parsePdfStatementText(text: string, defaultCurrency = "CHF"): ParsedExpenseRow[] {
@@ -20,19 +65,13 @@ export function parsePdfStatementText(text: string, defaultCurrency = "CHF"): Pa
   const parsed: ParsedExpenseRow[] = [];
 
   for (const line of lines) {
-    const match = DATE_LINE_PATTERN.exec(line);
-    if (!match) {
+    const entry = parseStatementLine(line, defaultCurrency);
+    if (!entry) {
       continue;
     }
 
-    const occurredDate = normalizeDateString(match[1] ?? "");
-    if (!occurredDate) {
-      continue;
-    }
-
-    const rawDescription = (match[2] ?? "").trim();
-    const currency = (match[3] ?? match[5] ?? defaultCurrency).toUpperCase();
-    const signedCents = parseMoneyCents(match[4] ?? "");
+    const { occurredDate, rawDescription, currency, amountToken } = entry;
+    const signedCents = parseMoneyCents(amountToken);
     if (signedCents === null || signedCents === 0) {
       continue;
     }

@@ -35,31 +35,101 @@ function decodePdfLiteralString(raw: string): string {
   return out;
 }
 
+function readPdfLiteral(
+  input: string,
+  openIndex: number,
+): { raw: string; nextIndex: number } | null {
+  let i = openIndex + 1;
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === ")") {
+      return { raw: input.slice(openIndex + 1, i), nextIndex: i + 1 };
+    }
+    i++;
+  }
+  return null;
+}
+
+function skipWhitespace(input: string, start: number): number {
+  let i = start;
+  while (i < input.length && /\s/.test(input[i] ?? "")) {
+    i++;
+  }
+  return i;
+}
+
 function extractTextOperators(content: string): string[] {
   const lines: string[] = [];
   const btBlocks = content.match(/BT[\s\S]*?ET/g) ?? [content];
 
   for (const block of btBlocks) {
-    // Match TJ arrays [(...) -10 (...)] TJ and single Tj operators (...) Tj.
-    const tjRegex = /\[((?:[^[\]]|\([^)]*\))*)\]\s*TJ|\(((?:\\.|[^()])*)\)\s*T[jJ]/g;
-    let currentLine = "";
-    let match: RegExpExecArray | null = tjRegex.exec(block);
-
-    while (match !== null) {
-      if (match[1] !== undefined) {
-        const innerParts = match[1].matchAll(/\(((?:\\.|[^()])*)\)/g);
-        for (const part of innerParts) {
-          currentLine += decodePdfLiteralString(part[1] ?? "");
+    let i = 0;
+    while (i < block.length) {
+      const ch = block[i];
+      if (ch === "[") {
+        let j = i + 1;
+        const parts: string[] = [];
+        let closed = false;
+        while (j < block.length) {
+          const inner = block[j];
+          if (inner === "(") {
+            const literal = readPdfLiteral(block, j);
+            if (!literal) {
+              j = block.length;
+              break;
+            }
+            parts.push(decodePdfLiteralString(literal.raw));
+            j = literal.nextIndex;
+            continue;
+          }
+          if (inner === "]") {
+            closed = true;
+            j++;
+            break;
+          }
+          j++;
         }
-      } else if (match[2] !== undefined) {
-        currentLine += decodePdfLiteralString(match[2]);
+
+        if (closed) {
+          const opStart = skipWhitespace(block, j);
+          if (block.startsWith("TJ", opStart)) {
+            const line = parts.join("").trim();
+            if (line) {
+              lines.push(line);
+            }
+            i = opStart + 2;
+            continue;
+          }
+          i = j;
+          continue;
+        }
+        i++;
+        continue;
       }
 
-      if (currentLine.trim()) {
-        lines.push(currentLine.trim());
-        currentLine = "";
+      if (ch === "(") {
+        const literal = readPdfLiteral(block, i);
+        if (!literal) {
+          break;
+        }
+        const opStart = skipWhitespace(block, literal.nextIndex);
+        if (block.startsWith("Tj", opStart) || block.startsWith("TJ", opStart)) {
+          const line = decodePdfLiteralString(literal.raw).trim();
+          if (line) {
+            lines.push(line);
+          }
+          i = opStart + 2;
+          continue;
+        }
+        i = literal.nextIndex;
+        continue;
       }
-      match = tjRegex.exec(block);
+
+      i++;
     }
   }
 

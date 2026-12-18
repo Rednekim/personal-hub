@@ -66,7 +66,10 @@ export function extractMerchantName(rawDescription: string): string {
     return rawDescription.trim().slice(0, 80) || "Unknown merchant";
   }
 
-  const parts = cleaned.split(/\s*[;/|,-]\s*/).filter(Boolean);
+  const parts = cleaned
+    .split(/[;/|,-]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const candidate = parts[0] ?? cleaned;
   return candidate.slice(0, 80).trim();
 }

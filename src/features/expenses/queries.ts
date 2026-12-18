@@ -123,7 +123,9 @@ export async function getExpensesPageData(
     filters.breakdownBy,
     summary.primaryCurrency,
   );
-  const categoriesPresent = Array.from(new Set(allExpenses.map((row) => row.category))).toSorted();
+  const categoriesPresent = Array.from(new Set(allExpenses.map((row) => row.category))).toSorted(
+    (a, b) => a.localeCompare(b),
+  );
 
   return {
     activeMonth,
