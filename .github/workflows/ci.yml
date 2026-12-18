@@ -41,7 +41,7 @@ jobs:
         run: pnpm arch:check
 
       - name: Run Vitest suite with coverage
-        run: pnpm test -- --coverage
+        run: pnpm test --coverage
 
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v9
