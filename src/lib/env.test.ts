@@ -18,6 +18,7 @@ describe("environment validation", () => {
       DATABASE_URL: "postgresql://user:pass@ep-example.eu-central-1.aws.neon.tech/neondb",
       BETTER_AUTH_SECRET: "a".repeat(32),
       BETTER_AUTH_URL: "http://localhost:3000",
+      BETTER_AUTH_API_KEY: "",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
       GOOGLE_CLIENT_ID: "",
       GOOGLE_CLIENT_SECRET: "",
