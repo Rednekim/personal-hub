@@ -25,7 +25,15 @@
       "jurisdiction": "eu",
     },
   ],
-  "previews": {},
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "ATTACHMENTS_BUCKET",
+        "bucket_name": "personal-hub-attachments-preview",
+        "jurisdiction": "eu",
+      },
+    ],
+  },
   "triggers": {
     "crons": ["*/15 * * * *"],
   },
