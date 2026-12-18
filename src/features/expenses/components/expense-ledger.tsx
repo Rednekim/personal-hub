@@ -1,0 +1,197 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+
+import { deleteExpenseAction, updateExpenseCategoryAction } from "@/features/expenses/actions";
+import { EXPENSE_CATEGORIES } from "@/features/expenses/schemas";
+import type { ExpenseRecord } from "@/features/expenses/service";
+import { formatIsoDate, formatMoney } from "@/lib/format";
+import { useLocale } from "@/lib/i18n/context";
+
+interface ExpenseLedgerProps {
+  expenses: ExpenseRecord[];
+}
+
+export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
+  const router = useRouter();
+  const { locale, t } = useLocale();
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  const categoryLabels = t.categories as Record<string, string>;
+
+  async function handleCategoryChange(id: string, category: string) {
+    setError(null);
+    setPendingId(id);
+    const result = await updateExpenseCategoryAction({ id, category });
+    setPendingId(null);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
+  async function handleDelete(id: string) {
+    setError(null);
+    setPendingId(id);
+    const result = await deleteExpenseAction({ id });
+    setPendingId(null);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
+  return (
+    <section
+      aria-label={t.expenses.ledgerTitle}
+      className="rounded-md border border-border bg-card"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.expenses.ledgerTitle}</h2>
+        <span className="tabular-nums text-[13px] text-muted-foreground">
+          {expenses.length}{" "}
+          {expenses.length === 1 ? t.expenses.entrySingular : t.expenses.entryPlural}
+        </span>
+      </div>
+
+      {error ? (
+        <p role="alert" className="border-b border-border px-5 py-2.5 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
+
+      {expenses.length === 0 ? (
+        <div className="px-5 py-10 text-center text-[15px] text-muted-foreground">
+          {t.expenses.emptyLedger}
+        </div>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-border text-[13px] font-medium text-muted-foreground">
+                  <th className="px-5 py-3">{t.expenses.colDate}</th>
+                  <th className="px-3 py-3">{t.expenses.colMerchant}</th>
+                  <th className="px-3 py-3">{t.expenses.colCategory}</th>
+                  <th className="px-3 py-3 text-right">{t.expenses.colAmount}</th>
+                  <th className="px-5 py-3 text-right">{t.expenses.colAction}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-[15px]">
+                {expenses.map((item) => {
+                  const busy = pendingId === item.id;
+                  return (
+                    <tr key={item.id} className="transition-colors duration-150 hover:bg-muted/40">
+                      <td className="tabular-nums whitespace-nowrap px-5 py-3 text-[13px] text-muted-foreground">
+                        {formatIsoDate(item.occurredDate, locale)}
+                      </td>
+                      <td className="max-w-xs px-3 py-3">
+                        <p className="truncate font-medium text-foreground">{item.merchant}</p>
+                        {item.description !== item.merchant ? (
+                          <p className="truncate text-[13px] text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-3">
+                        <select
+                          aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
+                          value={item.category}
+                          disabled={busy}
+                          onChange={(event) => handleCategoryChange(item.id, event.target.value)}
+                          className="h-8 rounded-md border border-input bg-background px-2 text-[13px] text-foreground disabled:opacity-50"
+                        >
+                          {EXPENSE_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {categoryLabels[cat] ?? cat}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="tabular-nums whitespace-nowrap px-3 py-3 text-right font-medium text-foreground">
+                        {formatMoney(item.amountCents, item.currency, locale)}
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <button
+                          type="button"
+                          aria-label={`${t.expenses.remove} ${item.merchant}`}
+                          disabled={busy}
+                          onClick={() => handleDelete(item.id)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-destructive disabled:opacity-50"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="divide-y divide-border md:hidden">
+            {expenses.map((item) => {
+              const busy = pendingId === item.id;
+              return (
+                <li key={item.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-medium text-foreground">
+                        {item.merchant}
+                      </p>
+                      <p className="tabular-nums text-[13px] text-muted-foreground">
+                        {formatIsoDate(item.occurredDate, locale)}
+                      </p>
+                    </div>
+                    <span className="tabular-nums shrink-0 text-[15px] font-semibold text-foreground">
+                      {formatMoney(item.amountCents, item.currency, locale)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <select
+                      aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
+                      value={item.category}
+                      disabled={busy}
+                      onChange={(event) => handleCategoryChange(item.id, event.target.value)}
+                      className="h-9 rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground disabled:opacity-50"
+                    >
+                      {EXPENSE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {categoryLabels[cat] ?? cat}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      aria-label={`${t.expenses.remove} ${item.merchant}`}
+                      disabled={busy}
+                      onClick={() => handleDelete(item.id)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-destructive disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.expenses.remove}</span>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

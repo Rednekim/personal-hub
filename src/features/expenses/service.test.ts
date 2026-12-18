@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+
+import { parseCsvExpenses } from "./lib/csv-parser";
+import { assignOccurrenceHashes } from "./lib/dedupe";
+import { parsePdfExpenseStatement } from "./lib/pdf-parser";
+import {
+  buildSampleStatementPdfBytes,
+  SAMPLE_INITIAL_CSV,
+  SAMPLE_OVERLAP_CSV,
+} from "./lib/sample-statements";
+import {
+  buildBreakdown,
+  buildPeriodSeries,
+  computeCurrencySummary,
+  type ExpenseRecord,
+  resolveActiveMonth,
+} from "./service";
+
+describe("expenses domain service", () => {
+  it("parses Swiss semicolon CSV statements, skips credits, and handles Swiss apostrophe amounts", () => {
+    const csv = [
+      "Account: CH93 0000 0000 1111 2222 3",
+      "Datum;Buchungstext;Belastung;Gutschrift;Waehrung",
+      "03.11.2026;Wincasa Immobilien Rent;1'680.00;;CHF",
+      "12.11.2026;Payroll Deposit;;5'800.00;CHF",
+      "14.11.2026;Coop Supermarkt Basel;42,90;;CHF",
+    ].join("\n");
+
+    const rows = parseCsvExpenses(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      occurredDate: "2026-11-03",
+      monthKey: "2026-11",
+      amountCents: 168000,
+      category: "Housing",
+      currency: "CHF",
+    });
+    expect(rows[1]).toMatchObject({
+      occurredDate: "2026-11-14",
+      amountCents: 4290,
+      category: "Groceries",
+    });
+  });
+
+  it("assigns deterministic hashes that keep genuine same-day repeats while deduplicating overlapping uploads", async () => {
+    const initialRows = parseCsvExpenses(SAMPLE_INITIAL_CSV);
+    const overlapRows = parseCsvExpenses(SAMPLE_OVERLAP_CSV);
+
+    const hashedInitial = await assignOccurrenceHashes("user-1", initialRows);
+    const hashedOverlap = await assignOccurrenceHashes("user-1", overlapRows);
+
+    const coffees = hashedInitial.filter((row) => row.merchant === "Kaffee Zuerich Espresso");
+    expect(coffees).toHaveLength(2);
+    expect(coffees[0]?.dedupeHash).not.toBe(coffees[1]?.dedupeHash);
+
+    const initialHashSet = new Set(hashedInitial.map((row) => row.dedupeHash));
+    const skipped = hashedOverlap.filter((row) => initialHashSet.has(row.dedupeHash));
+    const inserted = hashedOverlap.filter((row) => !initialHashSet.has(row.dedupeHash));
+
+    expect(skipped).toHaveLength(5);
+    expect(inserted).toHaveLength(3);
+  });
+
+  it("extracts transactions from binary PDF statements", () => {
+    const pdfBytes = buildSampleStatementPdfBytes();
+    const result = parsePdfExpenseStatement(pdfBytes);
+
+    expect(result.rows).toHaveLength(4);
+    expect(result.rows[0]).toMatchObject({
+      occurredDate: "2026-11-26",
+      category: "Groceries",
+      amountCents: 5480,
+      currency: "CHF",
+    });
+    expect(result.rows[3]).toMatchObject({
+      occurredDate: "2026-11-30",
+      category: "Travel",
+      amountCents: 18500,
+    });
+  });
+
+  it("resolves the latest active month when unspecified and keeps weekly/category summaries accurate", () => {
+    const resolved = resolveActiveMonth(["2026-11", "2026-10"], undefined, "2026-12");
+    expect(resolved).toEqual({
+      activeMonth: "2026-11",
+      isLatestActiveFallback: true,
+    });
+
+    const records: ExpenseRecord[] = [
+      {
+        id: "1",
+        occurredDate: "2026-11-02",
+        monthKey: "2026-11",
+        merchant: "Wincasa",
+        description: "Rent",
+        category: "Housing",
+        amountCents: 168000,
+        currency: "CHF",
+        createdAt: "2026-11-02T10:00:00.000Z",
+      },
+      {
+        id: "2",
+        occurredDate: "2026-11-16",
+        monthKey: "2026-11",
+        merchant: "Coop",
+        description: "Food",
+        category: "Groceries",
+        amountCents: 8400,
+        currency: "CHF",
+        createdAt: "2026-11-16T10:00:00.000Z",
+      },
+      {
+        id: "3",
+        occurredDate: "2026-11-18",
+        monthKey: "2026-11",
+        merchant: "Lidl",
+        description: "Groceries",
+        category: "Groceries",
+        amountCents: 1600,
+        currency: "EUR",
+        createdAt: "2026-11-18T10:00:00.000Z",
+      },
+    ];
+
+    const summary = computeCurrencySummary(records);
+    expect(summary.primaryCurrency).toBe("CHF");
+    expect(summary.primaryTotalCents).toBe(176400);
+    expect(summary.secondaryTotals).toEqual([{ currency: "EUR", totalCents: 1600 }]);
+
+    const weekly = buildPeriodSeries({
+      allExpenses: records,
+      activeMonth: "2026-11",
+      groupBy: "week",
+      primaryCurrency: "CHF",
+    });
+    expect(weekly).toHaveLength(5);
+    expect(weekly[0]?.isPeak).toBe(true);
+    expect(weekly[0]?.totalCents).toBe(168000);
+
+    const breakdown = buildBreakdown(records, "category", "CHF");
+    expect(breakdown[0]).toMatchObject({ label: "Housing", isTop: true, sharePercent: 95 });
+    expect(breakdown[1]).toMatchObject({ label: "Groceries", isTop: false, sharePercent: 5 });
+  });
+});

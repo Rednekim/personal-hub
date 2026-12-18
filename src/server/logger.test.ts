@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createLogger } from "./logger";
+
+describe("structured JSON logger", () => {
+  it("emits single-line JSON and redacts nested sensitive fields", () => {
+    const lines: string[] = [];
+    const logger = createLogger({
+      debug: (line) => lines.push(line),
+      info: (line) => lines.push(line),
+      warn: (line) => lines.push(line),
+      error: (line) => lines.push(line),
+    });
+
+    logger.info("auth.sign_in", {
+      userId: "user_1",
+      password: "super-secret-password",
+      headers: {
+        authorization: "Bearer secret-jwt",
+        cookie: "session=abc",
+      },
+      nested: [{ apiKey: "secret-key", ok: true }],
+    });
+
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
+    expect(parsed.level).toBe("info");
+    expect(parsed.message).toBe("auth.sign_in");
+    expect(parsed.userId).toBe("user_1");
+    expect(parsed.password).toBe("[REDACTED]");
+    expect(parsed.headers).toEqual({
+      authorization: "[REDACTED]",
+      cookie: "[REDACTED]",
+    });
+    expect(parsed.nested).toEqual([{ apiKey: "[REDACTED]", ok: true }]);
+  });
+
+  it("serializes Error instances safely without leaking stack traces", () => {
+    const errorSink = vi.fn();
+    const logger = createLogger({
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: errorSink,
+    });
+
+    logger.error("db.query_failed", { error: new Error("connection timeout") });
+
+    const parsed = JSON.parse(errorSink.mock.calls[0]?.[0] ?? "{}") as Record<string, unknown>;
+    expect(parsed.error).toEqual({
+      name: "Error",
+      message: "connection timeout",
+    });
+  });
+});

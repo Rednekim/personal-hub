@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, Lint, Architecture, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint and formatting check
+        run: pnpm lint
+
+      - name: Architecture boundary check
+        run: pnpm arch:check
+
+      - name: Run Vitest suite with coverage
+        run: pnpm test -- --coverage
+
+      - name: Verify Next.js production build
+        env:
+          DATABASE_URL: postgresql://ci:ci@ep-ci.eu-central-1.aws.neon.tech/neondb?sslmode=require
+          BETTER_AUTH_SECRET: placeholder-secret-value-for-ci-build-only
+          BETTER_AUTH_URL: https://example.com
+          GOOGLE_CLIENT_ID: ci-google-client-id
+          GOOGLE_CLIENT_SECRET: ci-google-client-secret
+          NEXT_PUBLIC_APP_URL: https://example.com
+        run: pnpm build:next
+
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

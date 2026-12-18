@@ -1,0 +1,218 @@
+"use client";
+
+import { BellRing, Mail, Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  dispatchDueRemindersAction,
+  savePushSubscriptionAction,
+} from "@/features/reminders/actions";
+import type { NotificationLogView } from "@/features/reminders/queries";
+import { formatUtcDate } from "@/lib/format";
+import { useLocale } from "@/lib/i18n/context";
+
+interface NotificationCenterProps {
+  logs: NotificationLogView[];
+  pushSubscriptionCount: number;
+  capabilities: {
+    emailLive: boolean;
+    pushLive: boolean;
+    vapidPublicKey: string | null;
+  };
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export function NotificationCenter({
+  logs,
+  pushSubscriptionCount,
+  capabilities,
+}: NotificationCenterProps) {
+  const router = useRouter();
+  const { locale, t } = useLocale();
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleEnablePush() {
+    setError(null);
+    setFeedback(null);
+    setBusy(true);
+
+    try {
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "default"
+      ) {
+        await Notification.requestPermission();
+      }
+
+      if (
+        typeof window !== "undefined" &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window &&
+        capabilities.vapidPublicKey
+      ) {
+        const reg = await navigator.serviceWorker.ready;
+        const appServerKey = urlBase64ToUint8Array(capabilities.vapidPublicKey);
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey.buffer as ArrayBuffer,
+        });
+        const json = sub.toJSON();
+        const result = await savePushSubscriptionAction({
+          endpoint: sub.endpoint,
+          p256dh: json.keys?.p256dh ?? "local-p256dh",
+          auth: json.keys?.auth ?? "local-auth",
+          userAgent: navigator.userAgent,
+        });
+        if (!result.ok) {
+          setError(result.error);
+          setBusy(false);
+          return;
+        }
+        setFeedback(t.reminders.pushSaved);
+      } else {
+        const result = await savePushSubscriptionAction({
+          endpoint: `https://push.personalhub.local/browser-preview/${crypto.randomUUID()}`,
+          p256dh: "local-preview-p256dh",
+          auth: "local-preview-auth",
+          userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
+        });
+        if (!result.ok) {
+          setError(result.error);
+          setBusy(false);
+          return;
+        }
+        setFeedback(t.reminders.pushPreviewSaved);
+      }
+
+      router.refresh();
+    } catch {
+      setError(t.reminders.pushFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRunDueAlerts() {
+    setError(null);
+    setFeedback(null);
+    setBusy(true);
+
+    const result = await dispatchDueRemindersAction();
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    setFeedback(
+      result.data.processed === 0
+        ? t.reminders.noDuePending
+        : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
+    );
+    router.refresh();
+  }
+
+  return (
+    <section
+      aria-label={t.reminders.deliveryTitle}
+      className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.reminders.deliveryTitle}</h2>
+          <p className="text-[14px] text-muted-foreground">
+            Email: {capabilities.emailLive ? t.reminders.emailLive : t.reminders.emailPreview} ·
+            Push: {capabilities.pushLive ? t.reminders.pushLive : t.reminders.pushPreview} ·{" "}
+            <span className="tabular-nums">
+              {pushSubscriptionCount} {t.reminders.devicesRegistered}
+            </span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={handleEnablePush}
+          >
+            <BellRing className="h-4 w-4" aria-hidden="true" />
+            <span>{t.reminders.enablePush}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={handleRunDueAlerts}
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            <span>{t.reminders.runDueNow}</span>
+          </Button>
+        </div>
+      </div>
+
+      {feedback ? (
+        <output className="block rounded-md border border-border bg-background px-4 py-2.5 text-[14px] text-foreground">
+          {feedback}
+        </output>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-[14px] font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="space-y-2.5">
+        <h3 className="text-[13px] font-medium text-muted-foreground">
+          {t.reminders.recentLogHeading}
+        </h3>
+        {logs.length === 0 ? (
+          <p className="text-[14px] text-muted-foreground">{t.reminders.noLogsYet}</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border bg-background/70">
+            {logs.map((entry) => (
+              <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {entry.channel === "email" ? (
+                      <Mail className="h-4 w-4 shrink-0 text-foreground" aria-hidden="true" />
+                    ) : (
+                      <BellRing className="h-4 w-4 shrink-0 text-accent-red" aria-hidden="true" />
+                    )}
+                    <span className="truncate font-medium text-foreground">{entry.subject}</span>
+                  </div>
+                  <span className="tabular-nums shrink-0 text-[13px] text-muted-foreground">
+                    {entry.channel.toUpperCase()} · {entry.mode} ({entry.status}) ·{" "}
+                    {formatUtcDate(entry.createdAt, locale)}
+                  </span>
+                </div>
+                <p className="text-[13px] text-muted-foreground">
+                  {t.reminders.toRecipient} {entry.recipient}: {entry.bodyPreview}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

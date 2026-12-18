@@ -1,0 +1,13 @@
+pre-commit:
+  parallel: true
+  commands:
+    typecheck:
+      run: pnpm typecheck
+    oxlint:
+      glob: "*.{js,ts,cjs,mjs,jsx,tsx}"
+      run: pnpm exec oxlint {staged_files}
+    oxfmt:
+      glob: "*.{js,ts,cjs,mjs,jsx,tsx,json,jsonc,css,md,yml,yaml}"
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+    gitleaks:
+      run: gitleaks protect --staged --redact

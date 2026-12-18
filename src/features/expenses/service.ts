@@ -1,0 +1,327 @@
+import { formatMonthLabel } from "@/lib/format";
+import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
+
+import { parseCsvExpenses } from "./lib/csv-parser";
+import { assignOccurrenceHashes, type PreparedExpenseInsert } from "./lib/dedupe";
+import { parsePdfExpenseStatement } from "./lib/pdf-parser";
+import type { ExpenseBreakdownBy, ExpenseGroupBy, ParsedExpenseRow } from "./schemas";
+
+export interface ExpenseRecord {
+  id: string;
+  occurredDate: string;
+  monthKey: string;
+  merchant: string;
+  description: string;
+  category: string;
+  amountCents: number;
+  currency: string;
+  createdAt: string;
+}
+
+export interface ExpenseImportRecord {
+  id: string;
+  filename: string;
+  fileType: string;
+  totalRows: number;
+  insertedRows: number;
+  duplicateRows: number;
+  createdAt: string;
+}
+
+export interface PeriodBucket {
+  key: string;
+  label: string;
+  shortLabel: string;
+  totalCents: number;
+  count: number;
+  currency: string;
+  isPeak: boolean;
+}
+
+export interface BreakdownItem {
+  label: string;
+  totalCents: number;
+  count: number;
+  sharePercent: number;
+  currency: string;
+  isTop: boolean;
+}
+
+export interface CurrencySummary {
+  primaryCurrency: string;
+  primaryTotalCents: number;
+  secondaryTotals: Array<{ currency: string; totalCents: number }>;
+  transactionCount: number;
+}
+
+export interface ActiveMonthResolution {
+  activeMonth: string;
+  isLatestActiveFallback: boolean;
+}
+
+/** Resolves the active YYYY-MM month, picking the latest month with activity when unspecified. */
+export function resolveActiveMonth(
+  availableMonthsDesc: string[],
+  requestedMonth: string | undefined,
+  currentMonth: string,
+): ActiveMonthResolution {
+  if (requestedMonth && /^\d{4}-\d{2}$/.test(requestedMonth)) {
+    return {
+      activeMonth: requestedMonth,
+      isLatestActiveFallback: false,
+    };
+  }
+
+  const latestActive = availableMonthsDesc[0];
+  if (latestActive) {
+    return {
+      activeMonth: latestActive,
+      isLatestActiveFallback: latestActive !== currentMonth,
+    };
+  }
+
+  return {
+    activeMonth: currentMonth,
+    isLatestActiveFallback: false,
+  };
+}
+
+/** Parses an uploaded CSV or PDF statement and attaches deterministic dedupe hashes. */
+export async function prepareStatementImport(params: {
+  userId: string;
+  filename: string;
+  bytes: Uint8Array;
+  defaultCurrency?: string;
+}): Promise<{
+  fileType: "csv" | "pdf";
+  rows: PreparedExpenseInsert[];
+}> {
+  const lower = params.filename.toLowerCase();
+  const isPdf = lower.endsWith(".pdf");
+  const fileType: "csv" | "pdf" = isPdf ? "pdf" : "csv";
+
+  let parsedRows: ParsedExpenseRow[];
+  if (isPdf) {
+    parsedRows = parsePdfExpenseStatement(params.bytes, params.defaultCurrency ?? "CHF").rows;
+  } else {
+    const csvText = new TextDecoder("utf-8").decode(params.bytes);
+    parsedRows = parseCsvExpenses(csvText, params.defaultCurrency ?? "CHF");
+  }
+
+  const hashedRows = await assignOccurrenceHashes(params.userId, parsedRows);
+  return { fileType, rows: hashedRows };
+}
+
+/** Computes headline currency total and secondary currency totals without mixing currencies. */
+export function computeCurrencySummary(expenses: ExpenseRecord[]): CurrencySummary {
+  if (expenses.length === 0) {
+    return {
+      primaryCurrency: "CHF",
+      primaryTotalCents: 0,
+      secondaryTotals: [],
+      transactionCount: 0,
+    };
+  }
+
+  const totalsByCurrency = new Map<string, number>();
+  for (const item of expenses) {
+    const ccy = item.currency.toUpperCase();
+    totalsByCurrency.set(ccy, (totalsByCurrency.get(ccy) ?? 0) + item.amountCents);
+  }
+
+  const sorted = Array.from(totalsByCurrency.entries()).toSorted((a, b) => b[1] - a[1]);
+  const [primaryCurrency, primaryTotalCents] = sorted[0] ?? ["CHF", 0];
+  const secondaryTotals = sorted
+    .slice(1)
+    .map(([currency, totalCents]) => ({ currency, totalCents }));
+
+  return {
+    primaryCurrency,
+    primaryTotalCents,
+    secondaryTotals,
+    transactionCount: expenses.length,
+  };
+}
+
+/** Filters expenses by month, category, merchant, and free-text query. */
+export function filterExpensesList(
+  expenses: ExpenseRecord[],
+  filters: {
+    monthKey?: string;
+    category?: string;
+    merchant?: string;
+    q?: string;
+  },
+): ExpenseRecord[] {
+  const query = filters.q?.trim().toLowerCase() ?? "";
+  return expenses.filter((item) => {
+    if (filters.monthKey && item.monthKey !== filters.monthKey) {
+      return false;
+    }
+    if (filters.category && item.category !== filters.category) {
+      return false;
+    }
+    if (filters.merchant && item.merchant !== filters.merchant) {
+      return false;
+    }
+    if (query) {
+      const match =
+        item.merchant.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query) ||
+        item.category.toLowerCase().includes(query);
+      if (!match) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+function daysInMonth(monthKey: string): number {
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) {
+    return 30;
+  }
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** Groups expenses into weekly buckets within the active month or monthly buckets across time. */
+export function buildPeriodSeries(params: {
+  allExpenses: ExpenseRecord[];
+  activeMonth: string;
+  groupBy: ExpenseGroupBy;
+  primaryCurrency: string;
+  locale?: AppLocale;
+}): PeriodBucket[] {
+  const { allExpenses, activeMonth, groupBy, primaryCurrency, locale = DEFAULT_LOCALE } = params;
+
+  if (groupBy === "week") {
+    const totalDays = daysInMonth(activeMonth);
+    const dayPrefix = locale === "it" ? "Giorni" : "Days";
+    const weekPrefix = locale === "it" ? "S" : "W";
+    const definitions = [
+      { key: "w1", label: `${dayPrefix} 1-7`, shortLabel: `${weekPrefix}1`, start: 1, end: 7 },
+      { key: "w2", label: `${dayPrefix} 8-14`, shortLabel: `${weekPrefix}2`, start: 8, end: 14 },
+      { key: "w3", label: `${dayPrefix} 15-21`, shortLabel: `${weekPrefix}3`, start: 15, end: 21 },
+      { key: "w4", label: `${dayPrefix} 22-28`, shortLabel: `${weekPrefix}4`, start: 22, end: 28 },
+      ...(totalDays > 28
+        ? [
+            {
+              key: "w5",
+              label: `${dayPrefix} 29-${totalDays}`,
+              shortLabel: `${weekPrefix}5`,
+              start: 29,
+              end: totalDays,
+            },
+          ]
+        : []),
+    ];
+
+    const monthExpenses = allExpenses.filter(
+      (item) => item.monthKey === activeMonth && item.currency.toUpperCase() === primaryCurrency,
+    );
+
+    const buckets = definitions.map((def) => {
+      const matching = monthExpenses.filter((item) => {
+        const day = Number(item.occurredDate.slice(8, 10));
+        return day >= def.start && day <= def.end;
+      });
+      return {
+        key: def.key,
+        label: def.label,
+        shortLabel: def.shortLabel,
+        totalCents: matching.reduce((acc, row) => acc + row.amountCents, 0),
+        count: matching.length,
+        currency: primaryCurrency,
+        isPeak: false,
+      };
+    });
+
+    return markPeakBucket(buckets);
+  }
+
+  const totalsByMonth = new Map<string, { totalCents: number; count: number }>();
+  for (const item of allExpenses) {
+    if (item.currency.toUpperCase() !== primaryCurrency) {
+      continue;
+    }
+    const existing = totalsByMonth.get(item.monthKey) ?? { totalCents: 0, count: 0 };
+    existing.totalCents += item.amountCents;
+    existing.count += 1;
+    totalsByMonth.set(item.monthKey, existing);
+  }
+
+  if (!totalsByMonth.has(activeMonth)) {
+    totalsByMonth.set(activeMonth, { totalCents: 0, count: 0 });
+  }
+
+  const sortedKeys = Array.from(totalsByMonth.keys()).toSorted();
+  const visibleKeys = sortedKeys.slice(-6);
+
+  const buckets = visibleKeys.map((monthKey) => {
+    const entry = totalsByMonth.get(monthKey) ?? { totalCents: 0, count: 0 };
+    const fullLabel = formatMonthLabel(monthKey, locale);
+    const shortLabel = fullLabel.split(" ")[0] ?? monthKey;
+    return {
+      key: monthKey,
+      label: fullLabel,
+      shortLabel,
+      totalCents: entry.totalCents,
+      count: entry.count,
+      currency: primaryCurrency,
+      isPeak: false,
+    };
+  });
+
+  return markPeakBucket(buckets);
+}
+
+function markPeakBucket(buckets: PeriodBucket[]): PeriodBucket[] {
+  const maxCents = buckets.reduce((max, item) => Math.max(max, item.totalCents), 0);
+  if (maxCents <= 0) {
+    return buckets;
+  }
+  let marked = false;
+  return buckets.map((bucket) => {
+    if (!marked && bucket.totalCents === maxCents) {
+      marked = true;
+      return { ...bucket, isPeak: true };
+    }
+    return bucket;
+  });
+}
+
+/** Builds a category or merchant spending breakdown for the selected expense scope. */
+export function buildBreakdown(
+  expenses: ExpenseRecord[],
+  breakdownBy: ExpenseBreakdownBy,
+  primaryCurrency: string,
+): BreakdownItem[] {
+  const scoped = expenses.filter((item) => item.currency.toUpperCase() === primaryCurrency);
+  const grandTotal = scoped.reduce((sum, item) => sum + item.amountCents, 0);
+  if (grandTotal <= 0) {
+    return [];
+  }
+
+  const groups = new Map<string, { totalCents: number; count: number }>();
+  for (const item of scoped) {
+    const key = breakdownBy === "category" ? item.category : item.merchant;
+    const current = groups.get(key) ?? { totalCents: 0, count: 0 };
+    current.totalCents += item.amountCents;
+    current.count += 1;
+    groups.set(key, current);
+  }
+
+  return Array.from(groups.entries())
+    .toSorted((a, b) => b[1].totalCents - a[1].totalCents)
+    .map(([label, stats], idx) => ({
+      label,
+      totalCents: stats.totalCents,
+      count: stats.count,
+      sharePercent: Math.round((stats.totalCents / grandTotal) * 100),
+      currency: primaryCurrency,
+      isTop: idx === 0,
+    }));
+}
