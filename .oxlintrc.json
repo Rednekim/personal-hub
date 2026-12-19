@@ -13,9 +13,37 @@
   "rules": {
     "typescript/no-explicit-any": "error",
     "typescript/consistent-type-imports": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/ban-ts-comment": "error",
     "react/no-danger": "error",
-    "react/react-in-jsx-scope": "off"
+    "react/react-in-jsx-scope": "off",
+    "react/no-deriving-state-in-effects": "error",
+    "react/no-object-type-as-default-prop": "error",
+    "react/button-has-type": "error",
+    "eslint/eqeqeq": ["error", "smart"],
+    "eslint/no-console": "error",
+    "eslint/no-restricted-imports": [
+      "warn",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useCallback", "useMemo", "memo"],
+            "allowTypeImports": true,
+            "message": "Avoid premature manual memoization. Derive values inline during render, or justify measured exceptions."
+          }
+        ]
+      }
+    ]
   },
+  "overrides": [
+    {
+      "files": ["**/src/server/logger.ts"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    }
+  ],
   "ignorePatterns": [
     "node_modules",
     ".next",
