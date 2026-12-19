@@ -265,7 +265,7 @@ export const itDictionary: Dictionary = {
     attachedPrefix: "Allegato",
     pushSaved: "Sottoscrizione Web Push del browser salvata.",
     pushPreviewSaved:
-      "Dispositivo di anteprima push registrato in locale (imposta le chiavi VAPID in .env.local per push remoti).",
+      "Dispositivo di anteprima push registrato in locale (imposta le chiavi VAPID in .env per push remoti).",
     pushFailed: "Impossibile attivare le notifiche push in questo browser.",
     noDuePending: "Nessun avviso scaduto o imminente in attesa.",
     dispatchedPrefix: "Inviati",

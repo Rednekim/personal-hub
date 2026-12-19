@@ -16,7 +16,7 @@ PersonalHub is a personal expenses tracker and deadline reminders hub built with
 
 ## Local setup
 
-1. Copy `.env.example` to `.env.local` and fill in your Neon Frankfurt connection string, Better Auth secret (minimum 32 characters), and Google OAuth credentials.
+1. Copy `.env.example` to `.env` and fill in your Neon Frankfurt connection string, Better Auth secret (minimum 32 characters), and Google OAuth credentials.
 2. Install dependencies and Git hooks:
 
    ```bash

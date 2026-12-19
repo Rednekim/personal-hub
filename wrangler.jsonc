@@ -4,6 +4,11 @@
   "main": "./worker.ts",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "BETTER_AUTH_URL": "https://personal-hub.rednekim.workers.dev",
+    "NEXT_PUBLIC_APP_URL": "https://personal-hub.rednekim.workers.dev",
+    "NEXT_PUBLIC_SENTRY_DSN": "https://4eb2bbb4d056652584e6114650466aaa@o4508279654711296.ingest.de.sentry.io/4512625357291600",
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
@@ -21,6 +26,15 @@
       "jurisdiction": "eu",
     },
   ],
+  "previews": {
+    "r2_buckets": [
+      {
+        "binding": "ATTACHMENTS_BUCKET",
+        "bucket_name": "personal-hub-attachments-preview",
+        "jurisdiction": "eu",
+      },
+    ],
+  },
   "triggers": {
     "crons": ["*/15 * * * *"],
   },
