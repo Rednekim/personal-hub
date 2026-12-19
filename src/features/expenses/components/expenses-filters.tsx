@@ -35,7 +35,19 @@ export function ExpensesFilters({
   const searchParams = useSearchParams();
   const { locale, t } = useLocale();
   const [isPending, startTransition] = useTransition();
-  const [searchValue, setSearchValue] = useState(activeQuery ?? "");
+
+  const normalizedQuery = activeQuery ?? "";
+  const [prevActiveQuery, setPrevActiveQuery] = useState(normalizedQuery);
+  const [searchValue, setSearchValue] = useState(normalizedQuery);
+  const [pendingClear, setPendingClear] = useState(false);
+
+  if (prevActiveQuery !== normalizedQuery) {
+    setPrevActiveQuery(normalizedQuery);
+    if (!pendingClear || normalizedQuery !== "") {
+      setSearchValue(normalizedQuery);
+    }
+    setPendingClear(false);
+  }
 
   const categoryLabels = t.categories as Record<string, string>;
 
@@ -65,6 +77,7 @@ export function ExpensesFilters({
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setPendingClear(false);
     updateParams({ q: searchValue.trim() || undefined });
   }
 
@@ -222,6 +235,7 @@ export function ExpensesFilters({
                 const nextVal = event.target.value;
                 setSearchValue(nextVal);
                 if (nextVal === "" && activeQuery) {
+                  setPendingClear(true);
                   updateParams({ q: undefined });
                 }
               }}
@@ -254,6 +268,7 @@ export function ExpensesFilters({
           <button
             type="button"
             onClick={() => {
+              setPendingClear(Boolean(activeQuery));
               setSearchValue("");
               updateParams({
                 category: undefined,
