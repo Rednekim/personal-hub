@@ -1,3 +1,7 @@
+## Global instructions (read first)
+
+Before doing any work, read the global `AGENTS.md` at `~/.claude/AGENTS.md` (also symlinked at `~/.gemini/AGENTS.md`). It defines the global defaults, writing rules, vault paths, and safety guardrails.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
@@ -7,3 +11,30 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Environment setup log
+
+When you finish setting up environment or infrastructure items for this project, append a short entry to the vault log:
+
+- Windows: `C:/Notes/agents/documents/technical/personal-hub-design/setup-log.md`
+- WSL: `/mnt/c/Notes/agents/documents/technical/personal-hub-design/setup-log.md`
+
+Create the file if it does not exist.
+
+Log only environment and infrastructure work, such as:
+
+- Authentication (for example, Google OAuth, Better Auth dashboard)
+- Logging, monitoring, and error tracking (for example, Sentry)
+- Analytics
+- Database and storage
+- Deployments, CI/CD, domains, and environment variables
+
+Do not log regular application features, UI changes, new buttons, refactors, or bug fixes.
+
+Keep each entry short, one to three lines, with:
+
+- Date (`YYYY-MM-DD`) and area
+- What was set up and where (service name, env var names without secret values, PR or commit if known)
+- Optional note on what is left or comes next
+
+When the user asks to continue setup from where things stand, read this log first.
