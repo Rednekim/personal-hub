@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authClient } from "@/features/auth/lib/auth-client";
 import { signInSchema, signUpSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
@@ -11,9 +12,14 @@ import { useLocale } from "@/lib/i18n/context";
 interface AuthFormProps {
   googleEnabled?: boolean;
   redirectTo?: string;
+  turnstileSiteKey?: string;
 }
 
-export function AuthForm({ googleEnabled = false, redirectTo = "/expenses" }: AuthFormProps) {
+export function AuthForm({
+  googleEnabled = false,
+  redirectTo = "/expenses",
+  turnstileSiteKey,
+}: AuthFormProps) {
   const router = useRouter();
   const { t } = useLocale();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -22,10 +28,43 @@ export function AuthForm({ googleEnabled = false, redirectTo = "/expenses" }: Au
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  const handleTurnstileToken = (token: string) => {
+    setCaptchaToken(token);
+  };
+
+  const handleTurnstileExpire = () => {
+    setCaptchaToken(null);
+  };
+
+  const handleTurnstileError = () => {
+    setCaptchaToken(null);
+    setError(t.auth.captchaError);
+  };
+
+  function resetCaptcha() {
+    if (!turnstileSiteKey) {
+      return;
+    }
+    setCaptchaToken(null);
+    setTurnstileReset((current) => current + 1);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+
+    if (turnstileSiteKey && !captchaToken) {
+      setError(t.auth.captchaRequired);
+      return;
+    }
+
+    const fetchOptions =
+      turnstileSiteKey && captchaToken
+        ? { headers: { "x-captcha-response": captchaToken } }
+        : undefined;
 
     if (mode === "sign-up") {
       const parsed = signUpSchema.safeParse({ name, email, password });
@@ -39,8 +78,10 @@ export function AuthForm({ googleEnabled = false, redirectTo = "/expenses" }: Au
         name: parsed.data.name,
         email: parsed.data.email,
         password: parsed.data.password,
+        fetchOptions,
       });
       setPending(false);
+      resetCaptcha();
 
       if (result.error) {
         setError(result.error.message ?? t.auth.couldNotCreate);
@@ -62,11 +103,23 @@ export function AuthForm({ googleEnabled = false, redirectTo = "/expenses" }: Au
     const result = await authClient.signIn.email({
       email: parsed.data.email,
       password: parsed.data.password,
+      fetchOptions,
     });
     setPending(false);
+    resetCaptcha();
 
     if (result.error) {
       setError(result.error.message ?? t.auth.couldNotSignIn);
+      return;
+    }
+
+    // Navigate directly so the safe `next` destination is preserved across 2FA verification.
+    if (result.data && "twoFactorRedirect" in result.data && result.data.twoFactorRedirect) {
+      const target =
+        redirectTo && redirectTo !== "/expenses"
+          ? `/account/two-factor?next=${encodeURIComponent(redirectTo)}`
+          : "/account/two-factor";
+      router.push(target);
       return;
     }
 
@@ -158,13 +211,27 @@ export function AuthForm({ googleEnabled = false, redirectTo = "/expenses" }: Au
           />
         </div>
 
+        {turnstileSiteKey ? (
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            resetSignal={turnstileReset}
+            onToken={handleTurnstileToken}
+            onExpire={handleTurnstileExpire}
+            onError={handleTurnstileError}
+          />
+        ) : null}
+
         {error ? (
           <p role="alert" className="text-[13px] font-medium text-destructive">
             {error}
           </p>
         ) : null}
 
-        <Button type="submit" className="h-10 w-full" disabled={pending}>
+        <Button
+          type="submit"
+          className="h-10 w-full"
+          disabled={pending || Boolean(turnstileSiteKey && !captchaToken)}
+        >
           {pending ? t.auth.working : mode === "sign-up" ? t.auth.createAccount : t.auth.signIn}
         </Button>
       </form>
