@@ -11,6 +11,7 @@ export interface StoredUserRecord {
   email: string;
   emailVerified: boolean;
   image: string | null;
+  defaultCurrency?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,6 +42,10 @@ export interface StoredExpenseExportRecord {
   category: string;
   amountCents: number;
   currency: string;
+  convertedAmountCents?: number | null;
+  convertedCurrency?: string | null;
+  fxRate?: string | null;
+  fxRateDate?: string | null;
   createdAt: Date;
 }
 
@@ -123,6 +128,7 @@ export async function buildUserDataExport(
       email: userRecord.email,
       emailVerified: userRecord.emailVerified,
       image: userRecord.image,
+      defaultCurrency: userRecord.defaultCurrency ?? "EUR",
       createdAt: userRecord.createdAt.toISOString(),
       updatedAt: userRecord.updatedAt.toISOString(),
     },
@@ -145,6 +151,10 @@ export async function buildUserDataExport(
       category: item.category,
       amountCents: item.amountCents,
       currency: item.currency,
+      convertedAmountCents: item.convertedAmountCents ?? null,
+      convertedCurrency: item.convertedCurrency ?? null,
+      fxRate: item.fxRate ?? null,
+      fxRateDate: item.fxRateDate ?? null,
       createdAt: item.createdAt.toISOString(),
     })),
     reminders: reminderRecords.map((item) => ({

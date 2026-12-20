@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Upload } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import type { ExpensesPageData } from "@/features/expenses/queries";
 import { formatMoney, formatMonthLabel } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 
+import { AddExpensePanel } from "./add-expense-panel";
 import { ExpenseLedger } from "./expense-ledger";
 import { ExpensesFilters } from "./expenses-filters";
 import { ImportStatementPanel } from "./import-statement-panel";
@@ -25,6 +26,7 @@ interface ExpensesOverviewProps {
 export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps) {
   const { locale, t } = useLocale();
   const [importOpen, setImportOpen] = useState(data.allExpensesCount === 0);
+  const [addOpen, setAddOpen] = useState(false);
   const topDriver = data.breakdown[0];
   const categoryLabels = t.categories as Record<string, string>;
 
@@ -47,22 +49,45 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant={importOpen ? "outline" : "default"}
-          onClick={() => setImportOpen((open) => !open)}
-          aria-expanded={importOpen}
-        >
-          <Upload className="h-4 w-4" aria-hidden="true" />
-          <span>{t.expenses.importStatement}</span>
-          {importOpen ? (
-            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={addOpen ? "outline" : "default"}
+            onClick={() => {
+              setAddOpen((open) => !open);
+              if (!addOpen) {
+                setImportOpen(false);
+              }
+            }}
+            aria-expanded={addOpen}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t.expenses.addExpense}</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setImportOpen((open) => !open);
+              if (!importOpen) {
+                setAddOpen(false);
+              }
+            }}
+            aria-expanded={importOpen}
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            <span>{t.expenses.importStatement}</span>
+            {importOpen ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
+        </div>
       </div>
 
+      {addOpen ? <AddExpensePanel defaultCurrency={data.defaultCurrency} /> : null}
       {importOpen ? <ImportStatementPanel recentImports={data.recentImports} /> : null}
 
       <section aria-label={t.expenses.totalSpent} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -126,7 +151,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
         activeMerchant={activeFilters.merchant}
       />
 
-      <ExpenseLedger expenses={data.filteredExpenses} />
+      <ExpenseLedger expenses={data.filteredExpenses} defaultCurrency={data.defaultCurrency} />
     </div>
   );
 }

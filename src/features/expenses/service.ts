@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { formatMonthLabel } from "@/lib/format";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
@@ -15,6 +16,10 @@ export interface ExpenseRecord {
   category: string;
   amountCents: number;
   currency: string;
+  convertedAmountCents?: number | null;
+  convertedCurrency?: string | null;
+  fxRate?: string | null;
+  fxRateDate?: string | null;
   createdAt: string;
 }
 
@@ -101,38 +106,64 @@ export async function prepareStatementImport(params: {
   const fileType: "csv" | "pdf" = isPdf ? "pdf" : "csv";
 
   let parsedRows: ParsedExpenseRow[];
+  const defaultCurrency = normalizeCurrency(params.defaultCurrency ?? DEFAULT_CURRENCY);
   if (isPdf) {
-    parsedRows = parsePdfExpenseStatement(params.bytes, params.defaultCurrency ?? "CHF").rows;
+    parsedRows = parsePdfExpenseStatement(params.bytes, defaultCurrency).rows;
   } else {
     const csvText = new TextDecoder("utf-8").decode(params.bytes);
-    parsedRows = parseCsvExpenses(csvText, params.defaultCurrency ?? "CHF");
+    parsedRows = parseCsvExpenses(csvText, defaultCurrency);
   }
 
   const hashedRows = await assignOccurrenceHashes(params.userId, parsedRows);
   return { fileType, rows: hashedRows };
 }
 
-/** Computes headline currency total and secondary currency totals without mixing currencies. */
-export function computeCurrencySummary(expenses: ExpenseRecord[]): CurrencySummary {
+/** Returns the expense amount in targetCurrency using the historical snapshot when available. */
+export function getEffectiveAmount(item: ExpenseRecord, targetCurrency: string): number | null {
+  const target = normalizeCurrency(targetCurrency);
+  if (
+    item.convertedCurrency &&
+    normalizeCurrency(item.convertedCurrency) === target &&
+    typeof item.convertedAmountCents === "number"
+  ) {
+    return item.convertedAmountCents;
+  }
+  if (normalizeCurrency(item.currency) === target) {
+    return item.amountCents;
+  }
+  return null;
+}
+
+/** Computes headline currency total and unconverted secondary currency totals. */
+export function computeCurrencySummary(
+  expenses: ExpenseRecord[],
+  defaultCurrency: string = DEFAULT_CURRENCY,
+): CurrencySummary {
+  const primaryCurrency = normalizeCurrency(defaultCurrency);
   if (expenses.length === 0) {
     return {
-      primaryCurrency: "CHF",
+      primaryCurrency,
       primaryTotalCents: 0,
       secondaryTotals: [],
       transactionCount: 0,
     };
   }
 
-  const totalsByCurrency = new Map<string, number>();
+  let primaryTotalCents = 0;
+  const secondaryByCurrency = new Map<string, number>();
+
   for (const item of expenses) {
-    const ccy = item.currency.toUpperCase();
-    totalsByCurrency.set(ccy, (totalsByCurrency.get(ccy) ?? 0) + item.amountCents);
+    const effective = getEffectiveAmount(item, primaryCurrency);
+    if (effective !== null) {
+      primaryTotalCents += effective;
+      continue;
+    }
+    const ccy = normalizeCurrency(item.currency);
+    secondaryByCurrency.set(ccy, (secondaryByCurrency.get(ccy) ?? 0) + item.amountCents);
   }
 
-  const sorted = Array.from(totalsByCurrency.entries()).toSorted((a, b) => b[1] - a[1]);
-  const [primaryCurrency, primaryTotalCents] = sorted[0] ?? ["CHF", 0];
-  const secondaryTotals = sorted
-    .slice(1)
+  const secondaryTotals = Array.from(secondaryByCurrency.entries())
+    .toSorted((a, b) => b[1] - a[1])
     .map(([currency, totalCents]) => ({ currency, totalCents }));
 
   return {
@@ -220,7 +251,7 @@ export function buildPeriodSeries(params: {
     ];
 
     const monthExpenses = allExpenses.filter(
-      (item) => item.monthKey === activeMonth && item.currency.toUpperCase() === primaryCurrency,
+      (item) => item.monthKey === activeMonth && getEffectiveAmount(item, primaryCurrency) !== null,
     );
 
     const buckets = definitions.map((def) => {
@@ -232,7 +263,10 @@ export function buildPeriodSeries(params: {
         key: def.key,
         label: def.label,
         shortLabel: def.shortLabel,
-        totalCents: matching.reduce((acc, row) => acc + row.amountCents, 0),
+        totalCents: matching.reduce(
+          (acc, row) => acc + (getEffectiveAmount(row, primaryCurrency) ?? 0),
+          0,
+        ),
         count: matching.length,
         currency: primaryCurrency,
         isPeak: false,
@@ -244,11 +278,12 @@ export function buildPeriodSeries(params: {
 
   const totalsByMonth = new Map<string, { totalCents: number; count: number }>();
   for (const item of allExpenses) {
-    if (item.currency.toUpperCase() !== primaryCurrency) {
+    const effective = getEffectiveAmount(item, primaryCurrency);
+    if (effective === null) {
       continue;
     }
     const existing = totalsByMonth.get(item.monthKey) ?? { totalCents: 0, count: 0 };
-    existing.totalCents += item.amountCents;
+    existing.totalCents += effective;
     existing.count += 1;
     totalsByMonth.set(item.monthKey, existing);
   }
@@ -299,17 +334,24 @@ export function buildBreakdown(
   breakdownBy: ExpenseBreakdownBy,
   primaryCurrency: string,
 ): BreakdownItem[] {
-  const scoped = expenses.filter((item) => item.currency.toUpperCase() === primaryCurrency);
-  const grandTotal = scoped.reduce((sum, item) => sum + item.amountCents, 0);
+  const scoped: Array<{ item: ExpenseRecord; effectiveCents: number }> = [];
+  for (const item of expenses) {
+    const effective = getEffectiveAmount(item, primaryCurrency);
+    if (effective !== null) {
+      scoped.push({ item, effectiveCents: effective });
+    }
+  }
+
+  const grandTotal = scoped.reduce((sum, entry) => sum + entry.effectiveCents, 0);
   if (grandTotal <= 0) {
     return [];
   }
 
   const groups = new Map<string, { totalCents: number; count: number }>();
-  for (const item of scoped) {
+  for (const { item, effectiveCents } of scoped) {
     const key = breakdownBy === "category" ? item.category : item.merchant;
     const current = groups.get(key) ?? { totalCents: 0, count: 0 };
-    current.totalCents += item.amountCents;
+    current.totalCents += effectiveCents;
     current.count += 1;
     groups.set(key, current);
   }

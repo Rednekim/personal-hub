@@ -1,3 +1,5 @@
+import { DEFAULT_CURRENCY } from "@/lib/currency";
+
 import type { ParsedExpenseRow } from "../schemas";
 import {
   categorizeExpense,
@@ -56,7 +58,10 @@ function parseStatementLine(line: string, defaultCurrency: string) {
 }
 
 /** Parses extracted PDF statement lines into normalized expense rows. */
-export function parsePdfStatementText(text: string, defaultCurrency = "CHF"): ParsedExpenseRow[] {
+export function parsePdfStatementText(
+  text: string,
+  defaultCurrency = DEFAULT_CURRENCY,
+): ParsedExpenseRow[] {
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
@@ -102,7 +107,7 @@ export function parsePdfStatementText(text: string, defaultCurrency = "CHF"): Pa
 /** Extracts text from PDF bytes and parses expense rows deterministically. */
 export function parsePdfExpenseStatement(
   pdfBytes: Uint8Array,
-  defaultCurrency = "CHF",
+  defaultCurrency = DEFAULT_CURRENCY,
 ): { rows: ParsedExpenseRow[]; extractedText: string } {
   const extractedText = extractTextFromPdfBytes(pdfBytes);
   const rows = parsePdfStatementText(extractedText, defaultCurrency);

@@ -2,6 +2,7 @@ import { dash } from "@better-auth/infra";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins";
 
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
@@ -35,11 +36,20 @@ export const auth = betterAuth({
       }
     : {}),
   user: {
+    additionalFields: {
+      defaultCurrency: {
+        type: "string",
+        defaultValue: "EUR",
+        required: false,
+        input: false,
+      },
+    },
     deleteUser: {
       enabled: true,
     },
   },
   plugins: [
+    admin(),
     ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
     nextCookies(),
   ],

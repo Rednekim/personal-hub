@@ -7,14 +7,36 @@ import { useState, useTransition } from "react";
 import { deleteExpenseAction, updateExpenseCategoryAction } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES } from "@/features/expenses/schemas";
 import type { ExpenseRecord } from "@/features/expenses/service";
+import { normalizeCurrency } from "@/lib/currency";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 
 interface ExpenseLedgerProps {
   expenses: ExpenseRecord[];
+  defaultCurrency: string;
 }
 
-export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
+function formatFxRateLabel(rate: string): string {
+  const num = Number(rate);
+  if (!Number.isFinite(num)) {
+    return rate;
+  }
+  if (num > 0 && num < 0.001) {
+    return num.toPrecision(4);
+  }
+  return num.toFixed(4).replace(/\.?0+$/, "");
+}
+
+function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boolean {
+  if (typeof item.convertedAmountCents !== "number" || !item.convertedCurrency) {
+    return false;
+  }
+  const orig = normalizeCurrency(item.currency);
+  const conv = normalizeCurrency(item.convertedCurrency);
+  return orig !== conv && conv === normalizeCurrency(defaultCurrency);
+}
+
+export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -122,7 +144,27 @@ export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
                         </select>
                       </td>
                       <td className="tabular-nums whitespace-nowrap px-3 py-3 text-right font-medium text-foreground">
-                        {formatMoney(item.amountCents, item.currency, locale)}
+                        {hasConvertedSnapshot(item, defaultCurrency) &&
+                        typeof item.convertedAmountCents === "number" &&
+                        item.convertedCurrency ? (
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-foreground">
+                              {formatMoney(
+                                item.convertedAmountCents,
+                                item.convertedCurrency,
+                                locale,
+                              )}
+                            </p>
+                            <p className="text-[12px] font-normal text-muted-foreground">
+                              {formatMoney(item.amountCents, item.currency, locale)}
+                              {item.fxRate
+                                ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(item.convertedCurrency)}`
+                                : ""}
+                            </p>
+                          </div>
+                        ) : (
+                          formatMoney(item.amountCents, item.currency, locale)
+                        )}
                       </td>
                       <td className="px-5 py-3 text-right">
                         <button
@@ -156,9 +198,27 @@ export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
                         {formatIsoDate(item.occurredDate, locale)}
                       </p>
                     </div>
-                    <span className="tabular-nums shrink-0 text-[15px] font-semibold text-foreground">
-                      {formatMoney(item.amountCents, item.currency, locale)}
-                    </span>
+                    <div className="tabular-nums shrink-0 text-right">
+                      {hasConvertedSnapshot(item, defaultCurrency) &&
+                      typeof item.convertedAmountCents === "number" &&
+                      item.convertedCurrency ? (
+                        <div className="space-y-0.5">
+                          <span className="block text-[15px] font-semibold text-foreground">
+                            {formatMoney(item.convertedAmountCents, item.convertedCurrency, locale)}
+                          </span>
+                          <span className="block text-[12px] text-muted-foreground">
+                            {formatMoney(item.amountCents, item.currency, locale)}
+                            {item.fxRate
+                              ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(item.convertedCurrency)}`
+                              : ""}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-[15px] font-semibold text-foreground">
+                          {formatMoney(item.amountCents, item.currency, locale)}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-3">

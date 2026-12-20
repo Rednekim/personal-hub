@@ -1,8 +1,10 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
+import { normalizeCurrency } from "@/lib/currency";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import {
@@ -14,10 +16,20 @@ import {
   session,
   user,
 } from "@/server/db/schema";
+import {
+  convertMinorUnits,
+  getHistoricalRatesRange,
+  resolveRateFromRange,
+} from "@/server/fx/frankfurter";
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject } from "@/server/storage/attachments";
 
-import type { DeleteAccountInput, UserDataExport } from "./schemas";
+import {
+  type DeleteAccountInput,
+  type UpdateDefaultCurrencyInput,
+  updateDefaultCurrencySchema,
+  type UserDataExport,
+} from "./schemas";
 import { AccountError, buildUserDataExport, deleteUserAccount } from "./service";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -38,6 +50,7 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
               email: user.email,
               emailVerified: user.emailVerified,
               image: user.image,
+              defaultCurrency: user.defaultCurrency,
               createdAt: user.createdAt,
               updatedAt: user.updatedAt,
             })
@@ -75,6 +88,10 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
               category: expense.category,
               amountCents: expense.amountCents,
               currency: expense.currency,
+              convertedAmountCents: expense.convertedAmountCents,
+              convertedCurrency: expense.convertedCurrency,
+              fxRate: expense.fxRate,
+              fxRateDate: expense.fxRateDate,
               createdAt: expense.createdAt,
             })
             .from(expense)
@@ -118,6 +135,146 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
     }
     logger.error("account.data_export_failed", { error });
     return { ok: false, error: "Could not export account data." };
+  }
+}
+
+/** Updates the user's default currency and recalculates historical snapshots for all expenses. */
+export async function updateDefaultCurrencyAction(
+  input: UpdateDefaultCurrencyInput,
+): Promise<ActionResult<{ defaultCurrency: string; updatedExpenses: number }>> {
+  try {
+    const requestHeaders = await headers();
+    const currentSession = await auth.api.getSession({ headers: requestHeaders });
+    if (!currentSession) {
+      return { ok: false, error: "Authentication required." };
+    }
+
+    const parsed = updateDefaultCurrencySchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid currency code." };
+    }
+
+    const targetCurrency = normalizeCurrency(parsed.data.currency);
+    const userId = currentSession.user.id;
+
+    const rows = await db
+      .select({
+        id: expense.id,
+        occurredDate: expense.occurredDate,
+        amountCents: expense.amountCents,
+        currency: expense.currency,
+      })
+      .from(expense)
+      .where(eq(expense.userId, userId));
+
+    const foreignRows = rows.filter((row) => normalizeCurrency(row.currency) !== targetCurrency);
+    const foreignCurrencies = Array.from(
+      new Set(foreignRows.map((row) => normalizeCurrency(row.currency))),
+    );
+
+    const rangeMap =
+      foreignRows.length > 0
+        ? await (() => {
+            const dates = foreignRows
+              .map((row) => row.occurredDate)
+              .toSorted((a, b) => a.localeCompare(b));
+            const minDate = dates[0] ?? new Date().toISOString().slice(0, 10);
+            const maxDate = dates[dates.length - 1] ?? minDate;
+            return getHistoricalRatesRange(minDate, maxDate, foreignCurrencies, targetCurrency);
+          })()
+        : new Map();
+
+    // Resolve all snapshots before mutating the database so a partial fetch failure never
+    // leaves user.defaultCurrency out of sync with stored expense snapshots.
+    const pendingUpdates: Array<{
+      id: string;
+      convertedAmountCents: number | null;
+      convertedCurrency: string | null;
+      fxRate: string | null;
+      fxRateDate: string | null;
+    }> = [];
+
+    for (const row of rows) {
+      const rowCurrency = normalizeCurrency(row.currency);
+      if (rowCurrency === targetCurrency) {
+        pendingUpdates.push({
+          id: row.id,
+          convertedAmountCents: row.amountCents,
+          convertedCurrency: targetCurrency,
+          fxRate: "1",
+          fxRateDate: row.occurredDate,
+        });
+        continue;
+      }
+
+      const resolved = await resolveRateFromRange(
+        rangeMap,
+        row.occurredDate,
+        rowCurrency,
+        targetCurrency,
+      );
+
+      if (resolved) {
+        const converted = convertMinorUnits(row.amountCents, resolved.rate);
+        if (Number.isSafeInteger(converted) && converted <= 2_147_483_647) {
+          pendingUpdates.push({
+            id: row.id,
+            convertedAmountCents: converted,
+            convertedCurrency: targetCurrency,
+            fxRate: resolved.rate,
+            fxRateDate: resolved.effectiveDate,
+          });
+          continue;
+        }
+      }
+
+      pendingUpdates.push({
+        id: row.id,
+        convertedAmountCents: null,
+        convertedCurrency: null,
+        fxRate: null,
+        fxRateDate: null,
+      });
+    }
+
+    const UPDATE_CONCURRENCY = 10;
+    for (let i = 0; i < pendingUpdates.length; i += UPDATE_CONCURRENCY) {
+      const chunk = pendingUpdates.slice(i, i + UPDATE_CONCURRENCY);
+      await Promise.all(
+        chunk.map((item) =>
+          db
+            .update(expense)
+            .set({
+              convertedAmountCents: item.convertedAmountCents,
+              convertedCurrency: item.convertedCurrency,
+              fxRate: item.fxRate,
+              fxRateDate: item.fxRateDate,
+            })
+            .where(and(eq(expense.id, item.id), eq(expense.userId, userId))),
+        ),
+      );
+    }
+
+    // Update user.defaultCurrency last so it reflects completed recalculation.
+    await db
+      .update(user)
+      .set({ defaultCurrency: targetCurrency, updatedAt: new Date() })
+      .where(eq(user.id, userId));
+
+    const updatedExpenses = pendingUpdates.length;
+
+    logger.info("account.currency_updated", {
+      userId,
+      defaultCurrency: targetCurrency,
+      updatedExpenses,
+    });
+
+    revalidatePath("/account");
+    revalidatePath("/expenses");
+    return { ok: true, data: { defaultCurrency: targetCurrency, updatedExpenses } };
+  } catch (error) {
+    logger.error("account.currency_update_failed", { error });
+    return { ok: false, error: "Could not update default currency." };
   }
 }
 

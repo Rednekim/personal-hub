@@ -1,8 +1,9 @@
 import { desc, eq } from "drizzle-orm";
 
+import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { db } from "@/server/db";
-import { expense, expenseImport } from "@/server/db/schema";
+import { expense, expenseImport, user } from "@/server/db/schema";
 
 import type { ExpenseBreakdownBy, ExpenseGroupBy } from "./schemas";
 import {
@@ -16,6 +17,7 @@ import {
 } from "./service";
 
 export interface ExpensesPageData {
+  defaultCurrency: string;
   activeMonth: string;
   isLatestActiveFallback: boolean;
   availableMonths: string[];
@@ -43,7 +45,12 @@ export async function getExpensesPageData(
   },
   locale: AppLocale = DEFAULT_LOCALE,
 ): Promise<ExpensesPageData> {
-  const [rawExpenses, rawImports] = await Promise.all([
+  const [userRows, rawExpenses, rawImports] = await Promise.all([
+    db
+      .select({ defaultCurrency: user.defaultCurrency })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
     db
       .select({
         id: expense.id,
@@ -54,6 +61,10 @@ export async function getExpensesPageData(
         category: expense.category,
         amountCents: expense.amountCents,
         currency: expense.currency,
+        convertedAmountCents: expense.convertedAmountCents,
+        convertedCurrency: expense.convertedCurrency,
+        fxRate: expense.fxRate,
+        fxRateDate: expense.fxRateDate,
         createdAt: expense.createdAt,
       })
       .from(expense)
@@ -102,7 +113,9 @@ export async function getExpensesPageData(
     monthKey: activeMonth,
   });
 
-  const summary = computeCurrencySummary(monthFiltered);
+  const defaultCurrency = normalizeCurrency(userRows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
+
+  const summary = computeCurrencySummary(monthFiltered, defaultCurrency);
   const periodSeries = buildPeriodSeries({
     allExpenses:
       filters.category || filters.merchant || filters.q
@@ -128,6 +141,7 @@ export async function getExpensesPageData(
   );
 
   return {
+    defaultCurrency,
     activeMonth,
     isLatestActiveFallback,
     availableMonths: availableMonths.length > 0 ? availableMonths : [currentMonth],

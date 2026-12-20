@@ -1,3 +1,5 @@
+import { DEFAULT_CURRENCY } from "@/lib/currency";
+
 import type { ExpenseCategory, ParsedExpenseRow } from "../schemas";
 
 const CATEGORY_RULES: ReadonlyArray<{ category: ExpenseCategory; pattern: RegExp }> = [
@@ -293,7 +295,10 @@ function normalizeCategory(
 }
 
 /** Parses CSV or semicolon-separated bank/expense statements into normalized expense rows. */
-export function parseCsvExpenses(csvText: string, defaultCurrency = "CHF"): ParsedExpenseRow[] {
+export function parseCsvExpenses(
+  csvText: string,
+  defaultCurrency = DEFAULT_CURRENCY,
+): ParsedExpenseRow[] {
   const cleanText = csvText.replace(/^\uFEFF/, "");
   const lines = cleanText
     .split(/\r?\n/)
