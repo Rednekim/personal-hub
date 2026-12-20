@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { isSupportedCurrency, normalizeCurrency } from "./currency";
 import {
   formatIsoDate,
   formatMoney,
@@ -24,6 +25,14 @@ describe("format utilities", () => {
     expect(enChf).toContain("240.50");
     expect(itChf).toContain("CHF");
     expect(itChf).toContain("240.50");
+
+    expect(formatMoney(1000, "USD", "en")).toContain("$");
+    expect(formatMoney(1000, "USD", "it")).toContain("10,00");
+    expect(normalizeCurrency("  usd ")).toBe("USD");
+    expect(normalizeCurrency("invalid")).toBe("EUR");
+    expect(normalizeCurrency(null)).toBe("EUR");
+    expect(isSupportedCurrency("eur")).toBe(true);
+    expect(isSupportedCurrency("JPY")).toBe(false);
   });
 
   it("formats compact chart axis labels without overflowing", () => {

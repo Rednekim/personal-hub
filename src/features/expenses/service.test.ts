@@ -13,6 +13,8 @@ import {
   buildPeriodSeries,
   computeCurrencySummary,
   type ExpenseRecord,
+  filterExpensesList,
+  getEffectiveAmount,
   resolveActiveMonth,
 } from "./service";
 
@@ -218,5 +220,33 @@ describe("expenses domain service", () => {
         isTop: true,
       },
     ]);
+
+    expect(computeCurrencySummary([], "EUR")).toEqual({
+      primaryCurrency: "EUR",
+      primaryTotalCents: 0,
+      secondaryTotals: [],
+      transactionCount: 0,
+    });
+    const [day1, , eurNative, unconvertedJpy] = records;
+    if (day1 && eurNative && unconvertedJpy) {
+      expect(getEffectiveAmount(day1, "EUR")).toBe(9800);
+      expect(getEffectiveAmount(eurNative, "EUR")).toBe(5000);
+      expect(getEffectiveAmount(unconvertedJpy, "EUR")).toBeNull();
+    }
+
+    const monthly = buildPeriodSeries({
+      allExpenses: records,
+      activeMonth: "2026-12",
+      groupBy: "month",
+      primaryCurrency: "EUR",
+      locale: "it",
+    });
+    expect(monthly.map((b) => b.key)).toEqual(["2026-11", "2026-12"]);
+    expect(monthly[0]?.totalCents).toBe(24500);
+    expect(monthly[0]?.isPeak).toBe(true);
+
+    expect(filterExpensesList(records, { q: "coop" })).toHaveLength(1);
+    expect(filterExpensesList(records, { merchant: "Migros" })).toHaveLength(1);
+    expect(filterExpensesList(records, { category: "Dining" })).toHaveLength(1);
   });
 });

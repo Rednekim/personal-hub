@@ -24,7 +24,7 @@ function formatFxRateLabel(rate: string): string {
   if (num > 0 && num < 0.001) {
     return num.toPrecision(4);
   }
-  return num.toFixed(4).replace(/\.?0+$/, "");
+  return num.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
 }
 
 function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boolean {

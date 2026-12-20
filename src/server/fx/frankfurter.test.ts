@@ -284,4 +284,44 @@ describe("frankfurter FX service", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ rate: "1.09", effectiveDate: "2026-12-20" });
   });
+
+  it("returns empty map when no foreign currencies are requested and leaves map empty on non-404 range failure", async () => {
+    const fetchImpl = vi.fn();
+    const empty = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["EUR"], "EUR", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(empty.size).toBe(0);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    const failingFetch = vi.fn(async () => new Response("Server Error", { status: 500 }));
+    const failed = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["CHF"], "EUR", {
+      fetchImpl: failingFetch as unknown as typeof fetch,
+      todayUtc: () => "2026-12-20",
+    });
+    expect(failed.get("CHF")?.size).toBe(0);
+  });
+
+  it("rejects invalid ISO dates and formats very small positive rates cleanly", async () => {
+    await expect(getHistoricalRate("2026/12/01", "CHF", "EUR")).rejects.toThrow("Invalid ISO date");
+
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            amount: 1,
+            base: "IDR",
+            date: "2026-12-10",
+            rates: { EUR: 0.0000581234 },
+          }),
+          { status: 200 },
+        ),
+    );
+    const result = await getHistoricalRate("2026-12-10", "IDR", "EUR", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      findExactRate: async () => null,
+      upsertRates: async () => {},
+      todayUtc: () => "2026-12-20",
+    });
+    expect(result).toEqual({ rate: "0.0000581234", effectiveDate: "2026-12-10" });
+  });
 });

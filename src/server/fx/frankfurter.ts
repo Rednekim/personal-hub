@@ -77,7 +77,8 @@ function formatDecimalRate(value: number): string {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`Invalid FX rate value: ${value}`);
   }
-  const fixed = value < 0.001 ? value.toPrecision(6) : value.toFixed(6).replace(/\.?0+$/, "");
+  const fixed =
+    value < 0.001 ? value.toPrecision(6) : value.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
   return fixed;
 }
 
