@@ -81,6 +81,7 @@ describe("reminders domain service", () => {
   it("dispatches due alerts to email and push preview logs and marks alerts sent", async () => {
     const logs: Array<{ channel: string; mode: string; status: string }> = [];
     const sentAlertIds: string[] = [];
+    const idempotencyKeys: Array<string | undefined> = [];
 
     const result = await dispatchDueAlertsBatch(
       [
@@ -99,7 +100,10 @@ describe("reminders domain service", () => {
         },
       ],
       {
-        sendEmail: async () => ({ mode: "preview", status: "logged" }),
+        sendEmail: async (input) => {
+          idempotencyKeys.push(input.idempotencyKey);
+          return { mode: "preview", status: "logged" };
+        },
         sendPush: async () => ({ mode: "preview", status: "logged" }),
         recordLog: async (entry) => {
           logs.push({ channel: entry.channel, mode: entry.mode, status: entry.status });
@@ -111,6 +115,7 @@ describe("reminders domain service", () => {
     );
 
     expect(result).toEqual({ processed: 1, emailCount: 1, pushCount: 1 });
+    expect(idempotencyKeys).toEqual(["reminder-alert/alert-1"]);
     expect(logs).toEqual([
       { channel: "email", mode: "preview", status: "logged" },
       { channel: "push", mode: "preview", status: "logged" },
