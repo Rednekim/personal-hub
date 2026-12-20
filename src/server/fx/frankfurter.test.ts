@@ -324,4 +324,59 @@ describe("frankfurter FX service", () => {
     });
     expect(result).toEqual({ rate: "0.0000581234", effectiveDate: "2026-12-10" });
   });
+
+  it("caches valid latest rates, ignores invalid entries, and handles historical non-200 responses", async () => {
+    const stored: FxCacheRow[] = [];
+    const latestFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            amount: 1,
+            base: "EUR",
+            date: "2026-12-18",
+            rates: { CHF: 0.94, BAD: -1, ZERO: 0 },
+          }),
+          { status: 200 },
+        ),
+    );
+
+    const latest = await getLatestRates("eur", {
+      fetchImpl: latestFetch as unknown as typeof fetch,
+      upsertRates: async (rows) => {
+        stored.push(...rows);
+      },
+      todayUtc: () => "2026-12-20",
+    });
+    expect(latest.rates).toEqual({ CHF: { rate: "0.94", effectiveDate: "2026-12-18" } });
+    expect(stored).toHaveLength(1);
+
+    const notFound = vi.fn(async () => new Response("Not Found", { status: 404 }));
+    const fallback = await getHistoricalRate("2026-12-10", "CHF", "EUR", {
+      fetchImpl: notFound as unknown as typeof fetch,
+      findExactRate: async () => null,
+      findClosestRate: async () => ({ rate: "1.06", effectiveDate: "2026-12-09" }),
+      todayUtc: () => "2026-12-20",
+    });
+    expect(fallback).toEqual({ rate: "1.06", effectiveDate: "2026-12-09" });
+
+    // Non-positive or missing rate payload in 200 response falls back to closest cached rate.
+    const emptyRates = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ amount: 1, base: "CHF", date: "2026-12-10", rates: {} }), {
+          status: 200,
+        }),
+    );
+    const missingFallback = await getHistoricalRate("2026-12-10", "CHF", "EUR", {
+      fetchImpl: emptyRates as unknown as typeof fetch,
+      findExactRate: async () => null,
+      findClosestRate: async () => ({ rate: "1.05", effectiveDate: "2026-12-08" }),
+      todayUtc: () => "2026-12-20",
+    });
+    expect(missingFallback).toEqual({ rate: "1.05", effectiveDate: "2026-12-08" });
+
+    expect(await resolveRateFromRange(new Map(), "2026-12-10", "EUR", "eur")).toEqual({
+      rate: "1",
+      effectiveDate: "2026-12-10",
+    });
+  });
 });
