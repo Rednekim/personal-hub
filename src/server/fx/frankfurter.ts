@@ -77,9 +77,14 @@ function formatDecimalRate(value: number): string {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`Invalid FX rate value: ${value}`);
   }
-  const fixed =
-    value < 0.001 ? value.toPrecision(6) : value.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-  return fixed;
+  if (value < 0.001) {
+    return value.toPrecision(6);
+  }
+  let fixed = value.toFixed(6);
+  while (fixed.endsWith("0")) {
+    fixed = fixed.slice(0, -1);
+  }
+  return fixed.endsWith(".") ? fixed.slice(0, -1) : fixed;
 }
 
 function invertRate(quoteRate: number): string {

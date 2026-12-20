@@ -8,6 +8,7 @@ import {
   SAMPLE_INITIAL_CSV,
   SAMPLE_OVERLAP_CSV,
 } from "./lib/sample-statements";
+import { createManualExpenseSchema } from "./schemas";
 import {
   buildBreakdown,
   buildPeriodSeries,
@@ -248,5 +249,37 @@ describe("expenses domain service", () => {
     expect(filterExpensesList(records, { q: "coop" })).toHaveLength(1);
     expect(filterExpensesList(records, { merchant: "Migros" })).toHaveLength(1);
     expect(filterExpensesList(records, { category: "Dining" })).toHaveLength(1);
+  });
+
+  it("validates calendar dates and inputs in createManualExpenseSchema", () => {
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-12-20",
+        merchant: "Coop",
+        category: "Groceries",
+        amount: "42.50",
+        currency: "chf",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-02-31",
+        merchant: "Coop",
+        category: "Groceries",
+        amount: "42.50",
+        currency: "EUR",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-12-20",
+        merchant: "",
+        category: "Groceries",
+        amount: "10",
+        currency: "EUR",
+      }).success,
+    ).toBe(false);
   });
 });
