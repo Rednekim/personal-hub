@@ -92,6 +92,7 @@ export interface DispatchDependencies {
     to: string;
     subject: string;
     text: string;
+    idempotencyKey?: string;
   }) => Promise<{ mode: "live" | "preview"; status: "sent" | "logged" | "failed" }>;
   sendPush: (
     endpoint: string,
@@ -132,6 +133,7 @@ export async function dispatchDueAlertsBatch(
         to: item.userEmail,
         subject,
         text: bodyPreview,
+        idempotencyKey: `reminder-alert/${item.alertId}`,
       });
       await deps.recordLog({
         userId: item.userId,
