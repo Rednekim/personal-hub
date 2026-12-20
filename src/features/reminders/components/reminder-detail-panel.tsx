@@ -108,7 +108,7 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
           const registration = await navigator.serviceWorker.ready;
           await registration.showNotification(`PersonalHub: ${reminder.title}`, {
             body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
-            icon: "/icons/icon-192.svg",
+            icon: "/icons/icon-192.png",
             data: { url: "/reminders" },
           });
         } else {

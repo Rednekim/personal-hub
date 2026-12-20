@@ -58,6 +58,11 @@ export async function generateMetadata(): Promise<Metadata> {
       title: t.meta.titleDefault,
       description: t.meta.description,
     },
+    twitter: {
+      card: "summary_large_image",
+      title: t.meta.titleDefault,
+      description: t.meta.description,
+    },
   };
 }
 

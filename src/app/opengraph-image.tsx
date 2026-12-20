@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 
+import { BentoHubIcon } from "@/components/layout/bento-hub-icon";
+
 export const size = {
   width: 1200,
   height: 630,
@@ -26,12 +28,13 @@ export default function OpenGraphImage() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: "16px",
-          fontSize: 28,
+          gap: "18px",
+          fontSize: 32,
           fontWeight: 700,
+          letterSpacing: "-0.03em",
         }}
       >
-        <div style={{ width: 24, height: 24, backgroundColor: "#E52620" }} />
+        <BentoHubIcon size={56} />
         <span>PersonalHub</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
