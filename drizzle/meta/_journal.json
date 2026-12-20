@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797803356578,
+      "tag": "0000_sour_purifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797803470149,
+      "tag": "0001_add_admin_plugin_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797803545086,
+      "tag": "0002_add_fx_and_currency_columns",
+      "breakpoints": true
+    }
+  ]
+}
