@@ -2,7 +2,7 @@ import { dash } from "@better-auth/infra";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { admin } from "better-auth/plugins";
+import { admin, captcha, haveIBeenPwned, twoFactor } from "better-auth/plugins";
 
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
@@ -15,6 +15,18 @@ export const isGoogleAuthConfigured = Boolean(
   !env.GOOGLE_CLIENT_SECRET.startsWith("your-"),
 );
 
+export const isTurnstileConfigured = Boolean(
+  env.TURNSTILE_SECRET_KEY && env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+);
+
+const authHostname = (() => {
+  try {
+    return new URL(env.BETTER_AUTH_URL).hostname;
+  } catch {
+    return undefined;
+  }
+})();
+
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
@@ -22,6 +34,9 @@ export const auth = betterAuth({
     provider: "pg",
     schema,
   }),
+  account: {
+    encryptOAuthTokens: true,
+  },
   emailAndPassword: {
     enabled: true,
   },
@@ -50,6 +65,20 @@ export const auth = betterAuth({
   },
   plugins: [
     admin(),
+    haveIBeenPwned(),
+    twoFactor({
+      issuer: "PersonalHub",
+    }),
+    ...(isTurnstileConfigured && env.TURNSTILE_SECRET_KEY && authHostname
+      ? [
+          captcha({
+            provider: "cloudflare-turnstile",
+            secretKey: env.TURNSTILE_SECRET_KEY,
+            allowedHostnames: [authHostname],
+            endpoints: ["/sign-up/email", "/sign-in/email"],
+          }),
+        ]
+      : []),
     ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
     nextCookies(),
   ],

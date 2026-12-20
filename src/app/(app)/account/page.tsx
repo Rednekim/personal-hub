@@ -10,9 +10,12 @@ import { AccountControls } from "@/features/account/components/account-controls"
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
 import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
 import { AuthForm } from "@/features/auth/components/auth-form";
+import { SecurityControls } from "@/features/auth/components/security-controls";
 import { normalizeCurrency } from "@/lib/currency";
+import { env } from "@/lib/env";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
-import { auth, isGoogleAuthConfigured } from "@/server/auth";
+import { resolveSafeRedirect } from "@/lib/redirect";
+import { auth, isGoogleAuthConfigured, isTurnstileConfigured } from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
 
 export const dynamic = "force-dynamic";
@@ -30,17 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function resolveSafeRedirect(rawNext: string | undefined): string {
-  if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//")) {
-    return "/expenses";
-  }
-  return rawNext;
-}
-
 async function AccountContent({ nextPath, locale }: { nextPath: string; locale: AppLocale }) {
   const t = getDictionary(locale);
+  const requestHeaders = await headers();
   const session = await auth.api.getSession({
-    headers: await headers(),
+    headers: requestHeaders,
   });
 
   if (!session) {
@@ -51,11 +48,23 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
           <CardDescription>{t.auth.signInDescription}</CardDescription>
         </CardHeader>
         <CardContent>
-          <AuthForm googleEnabled={isGoogleAuthConfigured} redirectTo={nextPath} />
+          <AuthForm
+            googleEnabled={isGoogleAuthConfigured}
+            redirectTo={nextPath}
+            turnstileSiteKey={
+              isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
+            }
+          />
         </CardContent>
       </Card>
     );
   }
+
+  const accounts = await auth.api.listUserAccounts({ headers: requestHeaders });
+  const hasPassword = accounts.some((acc) => acc.providerId === "credential");
+  const twoFactorEnabled = Boolean(
+    (session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled,
+  );
 
   return (
     <div className="space-y-6">
@@ -96,6 +105,20 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
             initialCurrency={normalizeCurrency(
               (session.user as { defaultCurrency?: string | null }).defaultCurrency,
             )}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.security.title}</CardTitle>
+          <CardDescription>{t.security.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SecurityControls
+            hasPassword={hasPassword}
+            initialTwoFactorEnabled={twoFactorEnabled}
+            initialSessionId={session.session.id}
           />
         </CardContent>
       </Card>
