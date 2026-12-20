@@ -1,10 +1,15 @@
+import { Resend } from "resend";
+
 import { env } from "@/lib/env";
 import { logger } from "@/server/logger";
+
+export const DEFAULT_EMAIL_FROM = "PersonalHub <onboarding@resend.dev>";
 
 export interface EmailDeliveryInput {
   to: string;
   subject: string;
   text: string;
+  idempotencyKey?: string;
 }
 
 export interface DeliveryOutcome {
@@ -13,7 +18,7 @@ export interface DeliveryOutcome {
 }
 
 /**
- * Sends a transactional reminder email via Resend when RESEND_API_KEY is configured.
+ * Sends a transactional reminder email via the official Resend SDK when RESEND_API_KEY is set.
  * Falls back to structured console logging + in-app preview mode when unset.
  */
 export async function sendReminderEmail(input: EmailDeliveryInput): Promise<DeliveryOutcome> {
@@ -26,29 +31,32 @@ export async function sendReminderEmail(input: EmailDeliveryInput): Promise<Deli
     return { mode: "preview", status: "logged" };
   }
 
-  const from = env.EMAIL_FROM ?? "PersonalHub <reminders@personalhub.local>";
+  const from = env.EMAIL_FROM ?? DEFAULT_EMAIL_FROM;
+  const resend = new Resend(apiKey);
+
   try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    const { data, error } = await resend.emails.send(
+      {
         from,
         to: [input.to],
         subject: input.subject,
         text: input.text,
-      }),
-    });
+      },
+      input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined,
+    );
 
-    if (!response.ok) {
-      logger.warn("notifications.email_http_error", {
-        status: response.status,
+    if (error) {
+      logger.warn("notifications.email_error", {
+        name: error.name,
+        message: error.message,
+        statusCode: error.statusCode,
       });
       return { mode: "live", status: "failed" };
     }
 
+    logger.info("notifications.email_sent", {
+      id: data?.id,
+    });
     return { mode: "live", status: "sent" };
   } catch (error) {
     logger.error("notifications.email_failed", { error });

@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockEnv, mockSend, mockResendCtor, mockLogger } = vi.hoisted(() => ({
+  mockEnv: {
+    RESEND_API_KEY: undefined as string | undefined,
+    EMAIL_FROM: undefined as string | undefined,
+  },
+  mockSend: vi.fn(),
+  mockResendCtor: vi.fn(),
+  mockLogger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock("@/lib/env", () => ({ env: mockEnv }));
+vi.mock("@/server/logger", () => ({ logger: mockLogger }));
+vi.mock("resend", () => ({
+  Resend: class MockResend {
+    emails = { send: mockSend };
+    constructor(apiKey: string) {
+      mockResendCtor(apiKey);
+    }
+  },
+}));
+
+import { DEFAULT_EMAIL_FROM, sendReminderEmail } from "./email";
+
+describe("sendReminderEmail", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockEnv.RESEND_API_KEY = undefined;
+    mockEnv.EMAIL_FROM = undefined;
+  });
+
+  it("falls back to preview mode when RESEND_API_KEY is unset", async () => {
+    const outcome = await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Reminder: Rent",
+      text: "Rent is due tomorrow.",
+    });
+
+    expect(outcome).toEqual({ mode: "preview", status: "logged" });
+    expect(mockResendCtor).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("sends via Resend SDK with default sender, idempotency key, and logs the email ID", async () => {
+    mockEnv.RESEND_API_KEY = "re_test_key";
+    mockSend.mockResolvedValue({ data: { id: "em_123" }, error: null });
+
+    const outcome = await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Reminder: Rent",
+      text: "Rent is due tomorrow.",
+      idempotencyKey: "reminder-alert/alert-1",
+    });
+
+    expect(outcome).toEqual({ mode: "live", status: "sent" });
+    expect(mockResendCtor).toHaveBeenCalledWith("re_test_key");
+    expect(mockSend).toHaveBeenCalledWith(
+      {
+        from: DEFAULT_EMAIL_FROM,
+        to: ["user@example.com"],
+        subject: "Reminder: Rent",
+        text: "Rent is due tomorrow.",
+      },
+      { idempotencyKey: "reminder-alert/alert-1" },
+    );
+    expect(mockLogger.info).toHaveBeenCalledWith("notifications.email_sent", { id: "em_123" });
+  });
+
+  it("returns failed when the Resend SDK returns an error object", async () => {
+    mockEnv.RESEND_API_KEY = "re_test_key";
+    mockEnv.EMAIL_FROM = "PersonalHub <reminders@mail.example.com>";
+    mockSend.mockResolvedValue({
+      data: null,
+      error: { name: "validation_error", message: "Invalid domain", statusCode: 403 },
+    });
+
+    const outcome = await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Reminder: Rent",
+      text: "Rent is due tomorrow.",
+    });
+
+    expect(outcome).toEqual({ mode: "live", status: "failed" });
+    expect(mockLogger.warn).toHaveBeenCalledWith("notifications.email_error", {
+      name: "validation_error",
+      message: "Invalid domain",
+      statusCode: 403,
+    });
+  });
+});
