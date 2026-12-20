@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from "@/lib/currency";
+
+export const updateDefaultCurrencySchema = z.object({
+  currency: z.string().trim().toUpperCase().pipe(z.enum(SUPPORTED_CURRENCIES)),
+});
+
+export type UpdateDefaultCurrencyInput = z.infer<typeof updateDefaultCurrencySchema>;
+
 export const deleteAccountInputSchema = z.object({
   confirmation: z.literal("DELETE"),
 });
@@ -12,6 +20,7 @@ export const exportedUserSchema = z.object({
   email: z.string().email(),
   emailVerified: z.boolean(),
   image: z.string().nullable(),
+  defaultCurrency: z.string().default(DEFAULT_CURRENCY),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -37,6 +46,10 @@ export const exportedExpenseSchema = z.object({
   category: z.string(),
   amountCents: z.number().int(),
   currency: z.string(),
+  convertedAmountCents: z.number().int().nullable().optional(),
+  convertedCurrency: z.string().nullable().optional(),
+  fxRate: z.string().nullable().optional(),
+  fxRateDate: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
 });
 

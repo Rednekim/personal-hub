@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { isSupportedCurrency, normalizeCurrency } from "./currency";
 import {
   formatIsoDate,
   formatMoney,
@@ -9,16 +10,33 @@ import {
 } from "./format";
 
 describe("format utilities", () => {
-  it("formats currency amounts with de-CH and it-CH tabular formatting", () => {
-    const enFormatted = formatMoney(124050, "CHF", "en");
-    const itFormatted = formatMoney(124050, "CHF", "it");
-    expect(enFormatted).toContain("CHF");
-    expect(enFormatted).toContain("240.50");
-    expect(itFormatted).toContain("CHF");
-    expect(itFormatted).toContain("240.50");
+  it("formats EUR by default with currency-aware locales and keeps CHF in Swiss locales", () => {
+    const defaultEur = formatMoney(124050);
+    expect(defaultEur).toContain("€");
+
+    const enEur = formatMoney(124050, "EUR", "en");
+    const itEur = formatMoney(124050, "EUR", "it");
+    expect(enEur).toContain("€");
+    expect(itEur).toContain("€");
+
+    const enChf = formatMoney(124050, "CHF", "en");
+    const itChf = formatMoney(124050, "CHF", "it");
+    expect(enChf).toContain("CHF");
+    expect(enChf).toContain("240.50");
+    expect(itChf).toContain("CHF");
+    expect(itChf).toContain("240.50");
+
+    expect(formatMoney(1000, "USD", "en")).toContain("$");
+    expect(formatMoney(1000, "USD", "it")).toContain("10,00");
+    expect(normalizeCurrency("  usd ")).toBe("USD");
+    expect(normalizeCurrency("invalid")).toBe("EUR");
+    expect(normalizeCurrency(null)).toBe("EUR");
+    expect(isSupportedCurrency("eur")).toBe(true);
+    expect(isSupportedCurrency("JPY")).toBe(false);
   });
 
   it("formats compact chart axis labels without overflowing", () => {
+    expect(formatMoneyCompact(146000)).toBe("EUR 1.5k");
     expect(formatMoneyCompact(146000, "CHF")).toBe("CHF 1.5k");
     expect(formatMoneyCompact(8500, "EUR")).toBe("EUR 85");
   });

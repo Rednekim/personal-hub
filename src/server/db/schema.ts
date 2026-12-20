@@ -14,6 +14,11 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  defaultCurrency: text("default_currency").notNull().default("EUR"),
+  role: text("role").default("user"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -26,6 +31,7 @@ export const session = pgTable("session", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
+  impersonatedBy: text("impersonated_by"),
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
@@ -89,7 +95,11 @@ export const expense = pgTable(
     description: text("description").notNull(),
     category: text("category").notNull(),
     amountCents: integer("amount_cents").notNull(),
-    currency: text("currency").notNull().default("CHF"),
+    currency: text("currency").notNull().default("EUR"),
+    convertedAmountCents: integer("converted_amount_cents"),
+    convertedCurrency: text("converted_currency"),
+    fxRate: text("fx_rate"),
+    fxRateDate: text("fx_rate_date"),
     dedupeHash: text("dedupe_hash").notNull(),
     sourceLine: text("source_line"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -195,4 +205,29 @@ export const notificationLog = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("notification_log_user_created_idx").on(table.userId, table.createdAt)],
+);
+
+export const exchangeRate = pgTable(
+  "exchange_rate",
+  {
+    id: text("id").primaryKey(),
+    rateDate: text("rate_date").notNull(),
+    effectiveDate: text("effective_date").notNull(),
+    baseCurrency: text("base_currency").notNull(),
+    quoteCurrency: text("quote_currency").notNull(),
+    rate: text("rate").notNull(),
+    fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("exchange_rate_date_pair_uidx").on(
+      table.rateDate,
+      table.baseCurrency,
+      table.quoteCurrency,
+    ),
+    index("exchange_rate_pair_date_idx").on(
+      table.baseCurrency,
+      table.quoteCurrency,
+      table.rateDate,
+    ),
+  ],
 );

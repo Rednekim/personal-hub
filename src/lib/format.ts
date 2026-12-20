@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
 const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
@@ -5,15 +6,25 @@ const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
   it: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
 };
 
-/** Formats integer minor units (for example 12450 cents) in de-CH or it-CH locale. */
+function resolveIntlLocale(currency: string, locale: AppLocale): string {
+  if (currency === "CHF") {
+    return locale === "it" ? "it-CH" : "de-CH";
+  }
+  if (currency === "EUR") {
+    return locale === "it" ? "it-IT" : "en-IE";
+  }
+  return locale === "it" ? "it-IT" : "en-US";
+}
+
+/** Formats integer minor units (for example 12450 cents) using a locale matching the currency. */
 export function formatMoney(
   amountCents: number,
-  currency = "CHF",
+  currency = DEFAULT_CURRENCY,
   locale: AppLocale = DEFAULT_LOCALE,
 ): string {
-  const safeCurrency = currency.toUpperCase() || "CHF";
+  const safeCurrency = normalizeCurrency(currency);
   const amount = amountCents / 100;
-  const intlLocale = locale === "it" ? "it-CH" : "de-CH";
+  const intlLocale = resolveIntlLocale(safeCurrency, locale);
   try {
     return new Intl.NumberFormat(intlLocale, {
       style: "currency",
@@ -26,9 +37,9 @@ export function formatMoney(
   }
 }
 
-/** Formats integer minor units compactly for chart axes (for example CHF 1.4k). */
-export function formatMoneyCompact(amountCents: number, currency = "CHF"): string {
-  const safeCurrency = currency.toUpperCase() || "CHF";
+/** Formats integer minor units compactly for chart axes (for example EUR 1.4k). */
+export function formatMoneyCompact(amountCents: number, currency = DEFAULT_CURRENCY): string {
+  const safeCurrency = normalizeCurrency(currency);
   const amount = amountCents / 100;
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : "";

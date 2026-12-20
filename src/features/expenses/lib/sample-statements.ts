@@ -12,6 +12,7 @@ export const SAMPLE_INITIAL_CSV = `Booking date;Description;Debit;Credit;Currenc
 2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF
 2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF
 2026-11-15;SBB CFF FFS Bern Return;68.00;;CHF
+2026-11-17;Esselunga Milano Groceries;52.40;;EUR
 2026-11-19;Apotheke Bellevue;44.50;;CHF
 `;
 
@@ -20,6 +21,7 @@ export const SAMPLE_OVERLAP_CSV = `Booking date;Description;Debit;Credit;Currenc
 2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF
 2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF
 2026-11-15;SBB CFF FFS Bern Return;68.00;;CHF
+2026-11-17;Esselunga Milano Groceries;52.40;;EUR
 2026-11-19;Apotheke Bellevue;44.50;;CHF
 2026-11-22;Migros City Groceries;78.90;;CHF
 2026-11-25;Swisscom Mobile & Fiber;89.00;;CHF

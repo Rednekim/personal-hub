@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountControls } from "@/features/account/components/account-controls";
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
+import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
 import { AuthForm } from "@/features/auth/components/auth-form";
+import { normalizeCurrency } from "@/lib/currency";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
 import { auth, isGoogleAuthConfigured } from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
@@ -81,6 +83,20 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
         </CardHeader>
         <CardContent>
           <LocaleSwitcher />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.account.currencyTitle}</CardTitle>
+          <CardDescription>{t.account.currencyDescription}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CurrencySwitcher
+            initialCurrency={normalizeCurrency(
+              (session.user as { defaultCurrency?: string | null }).defaultCurrency,
+            )}
+          />
         </CardContent>
       </Card>
 

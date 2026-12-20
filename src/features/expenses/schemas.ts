@@ -58,3 +58,33 @@ export const updateExpenseCategorySchema = z.object({
 export const deleteExpenseSchema = z.object({
   id: z.string().min(1),
 });
+
+function isValidIsoCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
+export const createManualExpenseSchema = z.object({
+  occurredDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidIsoCalendarDate, "Enter a valid calendar date."),
+  merchant: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(300).optional(),
+  category: expenseCategorySchema,
+  amount: z.union([z.number().positive(), z.string().trim().min(1)]),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/),
+});
+
+export type CreateManualExpenseInput = z.infer<typeof createManualExpenseSchema>;

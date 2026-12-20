@@ -14,6 +14,7 @@ describe("account service", () => {
           email: "ada@example.ch",
           emailVerified: true,
           image: null,
+          defaultCurrency: "EUR",
           createdAt: new Date("2026-01-01T00:00:00.000Z"),
           updatedAt: new Date("2026-01-02T00:00:00.000Z"),
         }),
@@ -46,6 +47,10 @@ describe("account service", () => {
             category: "Groceries",
             amountCents: 4250,
             currency: "CHF",
+            convertedAmountCents: 4505,
+            convertedCurrency: "EUR",
+            fxRate: "1.06",
+            fxRateDate: "2026-11-05",
             createdAt: new Date("2026-11-05T10:00:00.000Z"),
           },
         ],
@@ -70,7 +75,16 @@ describe("account service", () => {
 
     const serialized = JSON.stringify(exported);
     expect(exported.user.email).toBe("ada@example.ch");
+    expect(exported.user.defaultCurrency).toBe("EUR");
     expect(exported.expenses).toHaveLength(1);
+    expect(exported.expenses[0]).toMatchObject({
+      amountCents: 4250,
+      currency: "CHF",
+      convertedAmountCents: 4505,
+      convertedCurrency: "EUR",
+      fxRate: "1.06",
+      fxRateDate: "2026-11-05",
+    });
     expect(exported.reminders).toHaveLength(1);
     expect(exported.linkedProviders).toEqual([
       {

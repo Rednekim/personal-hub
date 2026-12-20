@@ -8,11 +8,14 @@ import {
   SAMPLE_INITIAL_CSV,
   SAMPLE_OVERLAP_CSV,
 } from "./lib/sample-statements";
+import { createManualExpenseSchema } from "./schemas";
 import {
   buildBreakdown,
   buildPeriodSeries,
   computeCurrencySummary,
   type ExpenseRecord,
+  filterExpensesList,
+  getEffectiveAmount,
   resolveActiveMonth,
 } from "./service";
 
@@ -57,7 +60,7 @@ describe("expenses domain service", () => {
     const skipped = hashedOverlap.filter((row) => initialHashSet.has(row.dedupeHash));
     const inserted = hashedOverlap.filter((row) => !initialHashSet.has(row.dedupeHash));
 
-    expect(skipped).toHaveLength(5);
+    expect(skipped).toHaveLength(6);
     expect(inserted).toHaveLength(3);
   });
 
@@ -122,7 +125,7 @@ describe("expenses domain service", () => {
       },
     ];
 
-    const summary = computeCurrencySummary(records);
+    const summary = computeCurrencySummary(records, "CHF");
     expect(summary.primaryCurrency).toBe("CHF");
     expect(summary.primaryTotalCents).toBe(176400);
     expect(summary.secondaryTotals).toEqual([{ currency: "EUR", totalCents: 1600 }]);
@@ -140,5 +143,143 @@ describe("expenses domain service", () => {
     const breakdown = buildBreakdown(records, "category", "CHF");
     expect(breakdown[0]).toMatchObject({ label: "Housing", isTop: true, sharePercent: 95 });
     expect(breakdown[1]).toMatchObject({ label: "Groceries", isTop: false, sharePercent: 5 });
+  });
+
+  it("sums converted historical snapshots across currencies and preserves per-day rates", () => {
+    const records: ExpenseRecord[] = [
+      {
+        id: "day-1",
+        occurredDate: "2026-11-01",
+        monthKey: "2026-11",
+        merchant: "Coop",
+        description: "Day 1",
+        category: "Groceries",
+        amountCents: 10000,
+        currency: "CHF",
+        convertedAmountCents: 9800,
+        convertedCurrency: "EUR",
+        fxRate: "0.98",
+        fxRateDate: "2026-11-01",
+        createdAt: "2026-11-01T10:00:00.000Z",
+      },
+      {
+        id: "day-2",
+        occurredDate: "2026-11-02",
+        monthKey: "2026-11",
+        merchant: "Migros",
+        description: "Day 2",
+        category: "Groceries",
+        amountCents: 10000,
+        currency: "CHF",
+        convertedAmountCents: 9700,
+        convertedCurrency: "EUR",
+        fxRate: "0.97",
+        fxRateDate: "2026-11-02",
+        createdAt: "2026-11-02T10:00:00.000Z",
+      },
+      {
+        id: "eur-native",
+        occurredDate: "2026-11-03",
+        monthKey: "2026-11",
+        merchant: "Esselunga",
+        description: "Native EUR",
+        category: "Groceries",
+        amountCents: 5000,
+        currency: "EUR",
+        convertedAmountCents: 5000,
+        convertedCurrency: "EUR",
+        fxRate: "1",
+        fxRateDate: "2026-11-03",
+        createdAt: "2026-11-03T10:00:00.000Z",
+      },
+      {
+        id: "unconverted-jpy",
+        occurredDate: "2026-11-04",
+        monthKey: "2026-11",
+        merchant: "Tokyo Cafe",
+        description: "No rate",
+        category: "Dining",
+        amountCents: 1200,
+        currency: "JPY",
+        createdAt: "2026-11-04T10:00:00.000Z",
+      },
+    ];
+
+    const summary = computeCurrencySummary(records, "EUR");
+    expect(summary.primaryCurrency).toBe("EUR");
+    expect(summary.primaryTotalCents).toBe(24500);
+    expect(summary.secondaryTotals).toEqual([{ currency: "JPY", totalCents: 1200 }]);
+
+    const breakdown = buildBreakdown(records, "category", "EUR");
+    expect(breakdown).toEqual([
+      {
+        label: "Groceries",
+        totalCents: 24500,
+        count: 3,
+        sharePercent: 100,
+        currency: "EUR",
+        isTop: true,
+      },
+    ]);
+
+    expect(computeCurrencySummary([], "EUR")).toEqual({
+      primaryCurrency: "EUR",
+      primaryTotalCents: 0,
+      secondaryTotals: [],
+      transactionCount: 0,
+    });
+    const [day1, , eurNative, unconvertedJpy] = records;
+    if (day1 && eurNative && unconvertedJpy) {
+      expect(getEffectiveAmount(day1, "EUR")).toBe(9800);
+      expect(getEffectiveAmount(eurNative, "EUR")).toBe(5000);
+      expect(getEffectiveAmount(unconvertedJpy, "EUR")).toBeNull();
+    }
+
+    const monthly = buildPeriodSeries({
+      allExpenses: records,
+      activeMonth: "2026-12",
+      groupBy: "month",
+      primaryCurrency: "EUR",
+      locale: "it",
+    });
+    expect(monthly.map((b) => b.key)).toEqual(["2026-11", "2026-12"]);
+    expect(monthly[0]?.totalCents).toBe(24500);
+    expect(monthly[0]?.isPeak).toBe(true);
+
+    expect(filterExpensesList(records, { q: "coop" })).toHaveLength(1);
+    expect(filterExpensesList(records, { merchant: "Migros" })).toHaveLength(1);
+    expect(filterExpensesList(records, { category: "Dining" })).toHaveLength(1);
+  });
+
+  it("validates calendar dates and inputs in createManualExpenseSchema", () => {
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-12-20",
+        merchant: "Coop",
+        category: "Groceries",
+        amount: "42.50",
+        currency: "chf",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-02-31",
+        merchant: "Coop",
+        category: "Groceries",
+        amount: "42.50",
+        currency: "EUR",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createManualExpenseSchema.safeParse({
+        occurredDate: "2026-12-20",
+        merchant: "",
+        category: "Groceries",
+        amount: "10",
+        currency: "EUR",
+      }).success,
+    ).toBe(false);
   });
 });
