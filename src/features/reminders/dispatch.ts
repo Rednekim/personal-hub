@@ -29,7 +29,7 @@ interface AttachmentMetadataRow {
 }
 
 /** Loads attachment binaries from R2/local storage up to the per-email byte cap. */
-async function loadEmailAttachments(rows: AttachmentMetadataRow[]): Promise<{
+export async function loadEmailAttachments(rows: AttachmentMetadataRow[]): Promise<{
   attachments: EmailAttachment[];
   skippedFilenames: string[];
 }> {
