@@ -106,7 +106,7 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
         <Card>
           <CardHeader>
             <CardTitle as="h2">{t.account.currencyTitle}</CardTitle>
@@ -121,7 +121,7 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="lg:hidden">
           <CardHeader>
             <CardTitle as="h2">{t.account.languageTitle}</CardTitle>
             <CardDescription>{t.account.languageDescription}</CardDescription>
