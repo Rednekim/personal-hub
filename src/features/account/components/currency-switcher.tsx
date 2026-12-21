@@ -46,7 +46,7 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
         router.refresh();
       });
     } catch {
-      setError("Could not update default currency.");
+      setError(t.account.currencyUpdateError);
     } finally {
       setIsUpdating(false);
     }
@@ -72,7 +72,7 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
                 aria-pressed={active}
                 onClick={() => handleSelect(code)}
                 className={cn(
-                  "h-8 rounded-sm px-3 text-[13px] font-medium uppercase transition-colors duration-150",
+                  "min-h-11 rounded-sm px-3.5 text-[13px] font-medium uppercase transition-colors duration-150 md:min-h-8 md:px-3",
                   active
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",

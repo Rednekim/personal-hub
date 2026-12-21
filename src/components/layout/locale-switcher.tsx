@@ -58,7 +58,8 @@ export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherPr
             aria-pressed={active}
             onClick={() => handleSelect(code)}
             className={cn(
-              "h-7 rounded-sm px-2.5 text-[13px] font-medium uppercase transition-colors duration-150",
+              "rounded-sm px-2.5 text-[13px] font-medium uppercase transition-colors duration-150",
+              inverted ? "h-7" : "min-h-11 px-3.5 md:min-h-8 md:px-2.5",
               active
                 ? inverted
                   ? "bg-background text-foreground"
