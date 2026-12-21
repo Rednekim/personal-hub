@@ -1,15 +1,15 @@
 "use client";
 
-import { BellRing, LogOut, Receipt, UserCircle2 } from "lucide-react";
+import { BellRing, Receipt, UserCircle2 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brand-mark";
 import { LocaleSwitcher } from "./locale-switcher";
+import { SignOutButton } from "./sign-out-button";
 
 interface AppShellProps {
   userName: string;
@@ -20,30 +20,13 @@ interface AppShellProps {
 /** Authenticated workspace shell with an Ink Black desktop sidebar and mobile bottom bar. */
 export function AppShell({ userName, userEmail, children }: AppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { t } = useLocale();
-  const [signingOut, setSigningOut] = useState(false);
 
   const navItems = [
     { href: "/expenses", label: t.nav.expenses, icon: Receipt },
     { href: "/reminders", label: t.nav.reminders, icon: BellRing },
     { href: "/account", label: t.nav.account, icon: UserCircle2 },
   ] as const;
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await fetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-    } finally {
-      setSigningOut(false);
-      router.push("/");
-      router.refresh();
-    }
-  }
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -92,15 +75,7 @@ export function AppShell({ userName, userEmail, children }: AppShellProps) {
             <p className="truncate text-[13px] text-[#B8B2A6]">{userEmail}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="inline-flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium text-[#D6CFC2] transition-colors duration-150 hover:bg-[#2C2C29] hover:text-primary-foreground disabled:opacity-50"
-          >
-            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{signingOut ? t.nav.signingOut : t.nav.signOut}</span>
-          </button>
+          <SignOutButton variant="sidebar" />
         </div>
       </aside>
 

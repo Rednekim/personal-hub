@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
-import { Button } from "@/components/ui/button";
+import { SignOutButton } from "@/components/layout/sign-out-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountControls } from "@/features/account/components/account-controls";
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
+import { AccountTabs } from "@/features/account/components/account-tabs";
 import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { SecurityControls } from "@/features/auth/components/security-controls";
@@ -42,21 +42,28 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
 
   if (!session) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.auth.signInTitle}</CardTitle>
-          <CardDescription>{t.auth.signInDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AuthForm
-            googleEnabled={isGoogleAuthConfigured}
-            redirectTo={nextPath}
-            turnstileSiteKey={
-              isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
-            }
-          />
-        </CardContent>
-      </Card>
+      <article className="mx-auto max-w-md space-y-6">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-[-0.03em]">{t.account.title}</h1>
+          <p className="text-[15px] text-muted-foreground">{t.account.subtitle}</p>
+        </header>
+
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">{t.auth.signInTitle}</CardTitle>
+            <CardDescription>{t.auth.signInDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AuthForm
+              googleEnabled={isGoogleAuthConfigured}
+              redirectTo={nextPath}
+              turnstileSiteKey={
+                isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
+              }
+            />
+          </CardContent>
+        </Card>
+      </article>
     );
   }
 
@@ -65,74 +72,94 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
   const twoFactorEnabled = Boolean(
     (session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled,
   );
+  const signInMethod = hasPassword ? t.account.signInMethodPassword : t.account.signInMethodGoogle;
 
-  return (
+  const preferencesPanel = (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>{session.user.name}</CardTitle>
+          <CardTitle as="h2">{t.account.profileTitle}</CardTitle>
           <CardDescription>
-            {t.account.signedInAs} {session.user.email}
+            <span>{t.account.signedInAs}</span>{" "}
+            <span className="font-medium text-foreground">{session.user.email}</span>
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/expenses">{t.account.openExpenses}</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/reminders">{t.account.openReminders}</Link>
-          </Button>
+        <CardContent>
+          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+            <div className="space-y-0.5">
+              <dt className="text-xs text-muted-foreground">{t.account.displayNameLabel}</dt>
+              <dd className="font-medium">{session.user.name}</dd>
+            </div>
+            <div className="space-y-0.5">
+              <dt className="text-xs text-muted-foreground">{t.account.emailLabel}</dt>
+              <dd className="truncate font-medium">{session.user.email}</dd>
+            </div>
+            <div className="space-y-0.5">
+              <dt className="text-xs text-muted-foreground">{t.account.signInMethodLabel}</dt>
+              <dd>
+                <span className="inline-block rounded bg-muted px-2 py-0.5 text-xs font-medium">
+                  {signInMethod}
+                </span>
+              </dd>
+            </div>
+          </dl>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.account.languageTitle}</CardTitle>
-          <CardDescription>{t.account.languageDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LocaleSwitcher />
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">{t.account.currencyTitle}</CardTitle>
+            <CardDescription>{t.account.currencyDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CurrencySwitcher
+              initialCurrency={normalizeCurrency(
+                (session.user as { defaultCurrency?: string | null }).defaultCurrency,
+              )}
+            />
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.account.currencyTitle}</CardTitle>
-          <CardDescription>{t.account.currencyDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CurrencySwitcher
-            initialCurrency={normalizeCurrency(
-              (session.user as { defaultCurrency?: string | null }).defaultCurrency,
-            )}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.security.title}</CardTitle>
-          <CardDescription>{t.security.description}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SecurityControls
-            hasPassword={hasPassword}
-            initialTwoFactorEnabled={twoFactorEnabled}
-            initialSessionId={session.session.id}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.account.gdprTitle}</CardTitle>
-          <CardDescription>{t.account.gdprDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AccountControls />
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">{t.account.languageTitle}</CardTitle>
+            <CardDescription>{t.account.languageDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LocaleSwitcher />
+          </CardContent>
+        </Card>
+      </div>
     </div>
+  );
+
+  const securityPanel = (
+    <SecurityControls
+      hasPassword={hasPassword}
+      initialTwoFactorEnabled={twoFactorEnabled}
+      initialSessionId={session.session.id}
+    />
+  );
+
+  const dataPanel = <AccountControls />;
+
+  return (
+    <article className="mx-auto max-w-3xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-[-0.03em]">{t.account.title}</h1>
+          <p className="text-[15px] text-muted-foreground">
+            <span>{session.user.name}</span>
+            {" · "}
+            <span>{session.user.email}</span>
+          </p>
+        </div>
+        <SignOutButton />
+      </header>
+
+      <AccountTabs preferences={preferencesPanel} security={securityPanel} data={dataPanel} />
+    </article>
   );
 }
 
@@ -142,19 +169,11 @@ export default async function AccountPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const [params, locale] = await Promise.all([searchParams, getServerLocale()]);
-  const t = getDictionary(locale);
   const nextPath = resolveSafeRedirect(params.next);
 
   return (
-    <article className="mx-auto max-w-xl space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-[-0.03em]">{t.account.title}</h1>
-        <p className="text-[15px] text-muted-foreground">{t.account.subtitle}</p>
-      </header>
-
-      <Suspense fallback={<AccountSummarySkeleton />}>
-        <AccountContent nextPath={nextPath} locale={locale} />
-      </Suspense>
-    </article>
+    <Suspense fallback={<AccountSummarySkeleton />}>
+      <AccountContent nextPath={nextPath} locale={locale} />
+    </Suspense>
   );
 }
