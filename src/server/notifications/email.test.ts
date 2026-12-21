@@ -92,4 +92,43 @@ describe("sendReminderEmail", () => {
       statusCode: 403,
     });
   });
+
+  it("passes html and attachments through to the Resend SDK when provided", async () => {
+    mockEnv.RESEND_API_KEY = "re_test_key";
+    mockSend.mockResolvedValue({ data: { id: "em_456" }, error: null });
+    const bytes = new Uint8Array([1, 2, 3]);
+
+    const outcome = await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Reminder: Bill",
+      text: "Bill is due tomorrow.",
+      html: "<p>Bill is due tomorrow.</p>",
+      attachments: [
+        {
+          filename: "bill.pdf",
+          content: bytes,
+          contentType: "application/pdf",
+        },
+      ],
+    });
+
+    expect(outcome).toEqual({ mode: "live", status: "sent" });
+    expect(mockSend).toHaveBeenCalledWith(
+      {
+        from: DEFAULT_EMAIL_FROM,
+        to: ["user@example.com"],
+        subject: "Reminder: Bill",
+        text: "Bill is due tomorrow.",
+        html: "<p>Bill is due tomorrow.</p>",
+        attachments: [
+          {
+            filename: "bill.pdf",
+            content: bytes,
+            contentType: "application/pdf",
+          },
+        ],
+      },
+      undefined,
+    );
+  });
 });

@@ -81,7 +81,12 @@ describe("reminders domain service", () => {
   it("dispatches due alerts to email and push preview logs and marks alerts sent", async () => {
     const logs: Array<{ channel: string; mode: string; status: string }> = [];
     const sentAlertIds: string[] = [];
-    const idempotencyKeys: Array<string | undefined> = [];
+    const sentEmails: Array<{
+      html?: string;
+      attachmentNames: string[];
+      idempotencyKey?: string;
+    }> = [];
+    const pdfBytes = buildSamplePaymentSlipPdfBytes();
 
     const result = await dispatchDueAlertsBatch(
       [
@@ -97,11 +102,23 @@ describe("reminders domain service", () => {
           notifyEmail: true,
           notifyPush: true,
           pushEndpoints: [],
+          attachments: [
+            {
+              filename: "slip.pdf",
+              content: pdfBytes,
+              contentType: "application/pdf",
+            },
+          ],
         },
       ],
       {
+        appUrl: "https://hub.example.ch",
         sendEmail: async (input) => {
-          idempotencyKeys.push(input.idempotencyKey);
+          sentEmails.push({
+            html: input.html,
+            attachmentNames: input.attachments?.map((a) => a.filename) ?? [],
+            idempotencyKey: input.idempotencyKey,
+          });
           return { mode: "preview", status: "logged" };
         },
         sendPush: async () => ({ mode: "preview", status: "logged" }),
@@ -115,7 +132,11 @@ describe("reminders domain service", () => {
     );
 
     expect(result).toEqual({ processed: 1, emailCount: 1, pushCount: 1 });
-    expect(idempotencyKeys).toEqual(["reminder-alert/alert-1"]);
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.idempotencyKey).toBe("reminder-alert/alert-1");
+    expect(sentEmails[0]?.attachmentNames).toEqual(["slip.pdf"]);
+    expect(sentEmails[0]?.html).toContain("https://hub.example.ch/icons/icon-192.png");
+    expect(sentEmails[0]?.html).toContain("Electricity bill");
     expect(logs).toEqual([
       { channel: "email", mode: "preview", status: "logged" },
       { channel: "push", mode: "preview", status: "logged" },
