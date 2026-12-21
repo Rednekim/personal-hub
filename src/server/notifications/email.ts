@@ -5,10 +5,18 @@ import { logger } from "@/server/logger";
 
 export const DEFAULT_EMAIL_FROM = "PersonalHub <onboarding@resend.dev>";
 
+export interface EmailAttachment {
+  filename: string;
+  content: Uint8Array;
+  contentType: string;
+}
+
 export interface EmailDeliveryInput {
   to: string;
   subject: string;
   text: string;
+  html?: string;
+  attachments?: EmailAttachment[];
   idempotencyKey?: string;
 }
 
@@ -35,13 +43,25 @@ export async function sendReminderEmail(input: EmailDeliveryInput): Promise<Deli
   const resend = new Resend(apiKey);
 
   try {
+    const payload = {
+      from,
+      to: [input.to],
+      subject: input.subject,
+      text: input.text,
+      ...(input.html ? { html: input.html } : {}),
+      ...(input.attachments && input.attachments.length > 0
+        ? {
+            attachments: input.attachments.map((attachment) => ({
+              filename: attachment.filename,
+              content: attachment.content,
+              contentType: attachment.contentType,
+            })),
+          }
+        : {}),
+    };
+
     const { data, error } = await resend.emails.send(
-      {
-        from,
-        to: [input.to],
-        subject: input.subject,
-        text: input.text,
-      },
+      payload,
       input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined,
     );
 

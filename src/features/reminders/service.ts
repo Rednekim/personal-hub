@@ -1,3 +1,6 @@
+import type { EmailAttachment } from "@/server/notifications/email";
+import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
+
 import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-schedule";
 import {
   ALLOWED_ATTACHMENT_MIMES,
@@ -85,13 +88,18 @@ export interface DueAlertRecord {
   notifyEmail: boolean;
   notifyPush: boolean;
   pushEndpoints: string[];
+  attachments?: EmailAttachment[];
+  skippedAttachmentNames?: string[];
 }
 
 export interface DispatchDependencies {
+  appUrl?: string;
   sendEmail: (input: {
     to: string;
     subject: string;
     text: string;
+    html?: string;
+    attachments?: EmailAttachment[];
     idempotencyKey?: string;
   }) => Promise<{ mode: "live" | "preview"; status: "sent" | "logged" | "failed" }>;
   sendPush: (
@@ -129,10 +137,21 @@ export async function dispatchDueAlertsBatch(
     }`;
 
     if (item.notifyEmail) {
+      const rendered = renderReminderEmail({
+        title: item.reminderTitle,
+        dueDate: dueIso,
+        alertLabel: item.alertLabel,
+        notes: item.reminderNotes,
+        appUrl: deps.appUrl,
+        attachedFilenames: item.attachments?.map((attachment) => attachment.filename),
+        skippedFilenames: item.skippedAttachmentNames,
+      });
       const emailOutcome = await deps.sendEmail({
         to: item.userEmail,
         subject,
-        text: bodyPreview,
+        text: rendered.text,
+        html: rendered.html,
+        attachments: item.attachments,
         idempotencyKey: `reminder-alert/${item.alertId}`,
       });
       await deps.recordLog({

@@ -1,18 +1,64 @@
 import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 
+import { env } from "@/lib/env";
 import { db } from "@/server/db";
 import {
   notificationLog,
   pushSubscription,
   reminder,
   reminderAlert,
+  reminderAttachment,
   user,
 } from "@/server/db/schema";
 import { logger } from "@/server/logger";
-import { sendReminderEmail } from "@/server/notifications/email";
+import { type EmailAttachment, sendReminderEmail } from "@/server/notifications/email";
+import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
 import { sendTickleWebPush } from "@/server/notifications/web-push";
+import { getAttachmentObject } from "@/server/storage/attachments";
 
 import { dispatchDueAlertsBatch, type DueAlertRecord } from "./service";
+
+/** Cap total raw email attachment bytes to stay well below Resend's 40 MB encoded limit and Worker memory. */
+export const MAX_EMAIL_ATTACHMENTS_BYTES = 15 * 1024 * 1024;
+
+interface AttachmentMetadataRow {
+  storageKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+/** Loads attachment binaries from R2/local storage up to the per-email byte cap. */
+export async function loadEmailAttachments(rows: AttachmentMetadataRow[]): Promise<{
+  attachments: EmailAttachment[];
+  skippedFilenames: string[];
+}> {
+  const attachments: EmailAttachment[] = [];
+  const skippedFilenames: string[] = [];
+  let totalBytes = 0;
+
+  for (const row of rows) {
+    if (totalBytes + row.sizeBytes > MAX_EMAIL_ATTACHMENTS_BYTES) {
+      skippedFilenames.push(row.filename);
+      continue;
+    }
+
+    const bytes = await getAttachmentObject(row.storageKey);
+    if (!bytes || totalBytes + bytes.byteLength > MAX_EMAIL_ATTACHMENTS_BYTES) {
+      skippedFilenames.push(row.filename);
+      continue;
+    }
+
+    attachments.push({
+      filename: row.filename,
+      content: bytes,
+      contentType: row.contentType,
+    });
+    totalBytes += bytes.byteLength;
+  }
+
+  return { attachments, skippedFilenames };
+}
 
 /** Dispatches all pending due reminder alerts (optionally scoped to one user) and records logs. */
 export async function dispatchPendingDueAlerts(options?: {
@@ -68,14 +114,52 @@ export async function dispatchPendingDueAlerts(options?: {
     endpointsByUser.set(sub.userId, existing);
   }
 
-  const batch: DueAlertRecord[] = rows.map((row) => ({
-    ...row,
-    pushEndpoints: endpointsByUser.get(row.userId) ?? [],
-  }));
+  const emailReminderIds = Array.from(
+    new Set(rows.filter((r) => r.notifyEmail).map((r) => r.reminderId)),
+  );
+  const loadedAttachmentsByReminder = new Map<
+    string,
+    { attachments: EmailAttachment[]; skippedFilenames: string[] }
+  >();
+
+  if (emailReminderIds.length > 0) {
+    const attachmentRows = await db
+      .select({
+        reminderId: reminderAttachment.reminderId,
+        storageKey: reminderAttachment.storageKey,
+        filename: reminderAttachment.filename,
+        contentType: reminderAttachment.contentType,
+        sizeBytes: reminderAttachment.sizeBytes,
+      })
+      .from(reminderAttachment)
+      .where(inArray(reminderAttachment.reminderId, emailReminderIds));
+
+    const metaByReminder = new Map<string, AttachmentMetadataRow[]>();
+    for (const att of attachmentRows) {
+      const list = metaByReminder.get(att.reminderId) ?? [];
+      list.push(att);
+      metaByReminder.set(att.reminderId, list);
+    }
+
+    for (const [reminderId, metaList] of metaByReminder) {
+      loadedAttachmentsByReminder.set(reminderId, await loadEmailAttachments(metaList));
+    }
+  }
+
+  const batch: DueAlertRecord[] = rows.map((row) => {
+    const loaded = loadedAttachmentsByReminder.get(row.reminderId);
+    return {
+      ...row,
+      pushEndpoints: endpointsByUser.get(row.userId) ?? [],
+      attachments: loaded?.attachments,
+      skippedAttachmentNames: loaded?.skippedFilenames,
+    };
+  });
 
   const summary = await dispatchDueAlertsBatch(
     batch,
     {
+      appUrl: env.NEXT_PUBLIC_APP_URL,
       sendEmail: sendReminderEmail,
       sendPush: sendTickleWebPush,
       recordLog: async (entry) => {
@@ -135,10 +219,34 @@ export async function dispatchTestNotificationForReminder(params: {
   let pushCount = 0;
 
   if (target.notifyEmail) {
+    const attachmentRows = await db
+      .select({
+        storageKey: reminderAttachment.storageKey,
+        filename: reminderAttachment.filename,
+        contentType: reminderAttachment.contentType,
+        sizeBytes: reminderAttachment.sizeBytes,
+      })
+      .from(reminderAttachment)
+      .where(eq(reminderAttachment.reminderId, target.id));
+
+    const { attachments, skippedFilenames } = await loadEmailAttachments(attachmentRows);
+    const rendered = renderReminderEmail({
+      title: target.title,
+      dueDate: dueIso,
+      alertLabel: "Test alert",
+      notes: target.notes,
+      appUrl: env.NEXT_PUBLIC_APP_URL,
+      isTest: true,
+      attachedFilenames: attachments.map((attachment) => attachment.filename),
+      skippedFilenames,
+    });
+
     const emailOutcome = await sendReminderEmail({
       to: params.userEmail,
       subject,
-      text: bodyPreview,
+      text: rendered.text,
+      html: rendered.html,
+      attachments,
     });
     await db.insert(notificationLog).values({
       id: crypto.randomUUID(),
