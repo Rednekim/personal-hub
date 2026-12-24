@@ -16,18 +16,20 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { createReminderAction, toggleReminderStatusAction } from "@/features/reminders/actions";
 import type { RemindersPageData, ReminderView } from "@/features/reminders/queries";
+import { getLocalIsoDateMonthOffset, getLocalIsoDateOffset } from "@/lib/date";
 import { formatRelativeCountdown, formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 import { NotificationCenter } from "./notification-center";
 import { getCountdownBadgeClass, ReminderDetailPanel } from "./reminder-detail-panel";
-import { localDateTimeToUtcParts, ReminderForm, toLocalDateInput } from "./reminder-form";
+import { localDateTimeToUtcParts, ReminderForm } from "./reminder-form";
 
 interface RemindersWorkspaceProps {
   data: RemindersPageData;
@@ -41,9 +43,7 @@ type SheetState =
   | { kind: "edit"; reminderId: string };
 
 function getTomorrowLocalDate(): string {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  return toLocalDateInput(tomorrow);
+  return getLocalIsoDateOffset(1);
 }
 
 /** Focused triage list with inline quick-add, time grouping, 1-tap slip access, and slide-over sheet. */
@@ -296,14 +296,19 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
           aria-label={t.reminders.titleLabel}
           className="min-w-[200px] flex-1 px-4"
         />
-        <Input
-          type="date"
+        <DatePicker
           shape="pill"
           controlSize="lg"
           value={quickDate}
-          onChange={(event) => setQuickDate(event.target.value)}
-          aria-label={t.reminders.dueDateLabel}
-          className="tabular-nums w-[152px] px-3 text-[14px]"
+          onChange={setQuickDate}
+          ariaLabel={t.reminders.dueDateLabel}
+          presets={[
+            { label: t.datePicker.presetToday, value: getLocalIsoDateOffset(0) },
+            { label: t.datePicker.presetTomorrow, value: getLocalIsoDateOffset(1) },
+            { label: t.datePicker.presetNextWeek, value: getLocalIsoDateOffset(7) },
+            { label: t.datePicker.presetNextMonth, value: getLocalIsoDateMonthOffset(1) },
+          ]}
+          className="w-[172px] px-3.5 text-[14px]"
         />
         <Button type="submit" disabled={busy} className="h-10 px-4">
           <Plus className="h-4 w-4" aria-hidden="true" />

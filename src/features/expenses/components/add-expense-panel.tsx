@@ -6,10 +6,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input, Select } from "@/components/ui/input";
 import { createManualExpenseAction } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/schemas";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
+import { getLocalIsoDateOffset } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -18,8 +20,8 @@ interface AddExpensePanelProps {
   onSaved?: () => void;
 }
 
-function getTodayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+function getTodayLocalIsoDate(): string {
+  return getLocalIsoDateOffset(0);
 }
 
 /** Collapsible inline form for creating a single manual expense with historical FX conversion. */
@@ -28,7 +30,7 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
   const { t } = useLocale();
   const categoryLabels = t.categories as Record<string, string>;
 
-  const [occurredDate, setOccurredDate] = useState(getTodayIsoDate);
+  const [occurredDate, setOccurredDate] = useState(getTodayLocalIsoDate);
   const [merchant, setMerchant] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<ExpenseCategory>("Groceries");
@@ -85,16 +87,22 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
         onSubmit={handleSubmit}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6"
       >
-        <label className="space-y-1.5 text-[13px] font-medium text-foreground">
-          <span>{t.expenses.fieldDate}</span>
-          <Input
-            type="date"
+        <div className="space-y-1.5 text-[13px] font-medium text-foreground">
+          <label htmlFor="expense-occurred-date" className="block">
+            {t.expenses.fieldDate}
+          </label>
+          <DatePicker
+            id="expense-occurred-date"
             required
             value={occurredDate}
-            onChange={(event) => setOccurredDate(event.target.value)}
+            onChange={setOccurredDate}
+            presets={[
+              { label: t.datePicker.presetToday, value: getLocalIsoDateOffset(0) },
+              { label: t.datePicker.presetYesterday, value: getLocalIsoDateOffset(-1) },
+            ]}
             className="w-full"
           />
-        </label>
+        </div>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground lg:col-span-2">
           <span>{t.expenses.fieldMerchant}</span>
