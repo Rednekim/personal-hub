@@ -44,12 +44,35 @@ export function getCountdownToneClass(
   }
   const diffDays = Math.ceil((new Date(dueAtIso).getTime() - nowMs) / (1000 * 60 * 60 * 24));
   if (diffDays <= 3) {
-    return "text-accent-red font-semibold";
+    return "text-destructive font-semibold";
   }
   if (diffDays <= 14) {
     return "text-foreground font-medium";
   }
   return "text-muted-foreground font-normal";
+}
+
+/** Returns pill chip classes for reminder countdown badges in the triage list. */
+export function getCountdownBadgeClass(
+  dueAtIso: string,
+  status: "active" | "completed",
+  nowMs: number,
+): string {
+  if (status === "completed") {
+    return "bg-muted text-muted-foreground font-normal";
+  }
+  const dueMs = new Date(dueAtIso).getTime();
+  if (dueMs < nowMs) {
+    return "bg-danger-soft text-destructive font-semibold";
+  }
+  const diffDays = Math.ceil((dueMs - nowMs) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 3) {
+    return "bg-danger-soft text-destructive font-semibold";
+  }
+  if (diffDays <= 14) {
+    return "bg-muted text-foreground font-medium";
+  }
+  return "bg-muted text-muted-foreground font-normal";
 }
 
 interface ReminderDetailPanelProps {
@@ -340,7 +363,7 @@ export function ReminderDetailPanel({
           <div
             role="alertdialog"
             aria-label={t.reminders.deleteReminder}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-[13px]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-[13px]"
           >
             <span className="font-medium text-destructive">{t.reminders.confirmDeletePrompt}</span>
             <div className="flex items-center gap-2">
@@ -508,7 +531,7 @@ export function ReminderDetailPanel({
                       href={fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                      className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.reminders.openInNewTab}</span>
@@ -516,7 +539,7 @@ export function ReminderDetailPanel({
 
                     <a
                       href={downloadUrl}
-                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                      className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.reminders.download}</span>
@@ -534,7 +557,7 @@ export function ReminderDetailPanel({
                   </div>
 
                   {isPreviewOpen && isImage ? (
-                    <div className="overflow-hidden rounded-sm border border-border bg-card p-2">
+                    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background p-2">
                       <Image
                         src={fileUrl}
                         alt={att.filename}
@@ -547,7 +570,7 @@ export function ReminderDetailPanel({
                   ) : null}
 
                   {isPreviewOpen && isPdf ? (
-                    <div className="overflow-hidden rounded-sm border border-border bg-white">
+                    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background">
                       <object
                         data={pdfEmbedUrl}
                         type="application/pdf"

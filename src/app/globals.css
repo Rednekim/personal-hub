@@ -1,10 +1,16 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --background: #f2ebdd;
   --foreground: #20201e;
   --card: #f8f3e9;
   --card-foreground: #20201e;
+  --sidebar: #ebe3d2;
+  --sidebar-active: #f8f3e9;
+  --sidebar-foreground: #4a4843;
+  --sidebar-border: #d5cbb8;
   --primary: #20201e;
   --primary-foreground: #f2ebdd;
   --secondary: #e7dec9;
@@ -16,10 +22,50 @@
   --accent-red: #e52620;
   --destructive: #b81d18;
   --destructive-foreground: #ffffff;
+  --danger-soft: rgba(229, 38, 32, 0.1);
   --border: #d5cbb8;
   --input: #c9bea9;
   --ring: #20201e;
-  --radius: 0.375rem;
+  --radius: 0.625rem;
+  --chart-1: #e52620;
+  --chart-2: #20201e;
+  --chart-3: #4a4843;
+  --chart-4: #757168;
+  --chart-5: #9f988b;
+  --chart-6: #bfb6a5;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #121110;
+  --foreground: #f5f2eb;
+  --card: #1a1816;
+  --card-foreground: #f5f2eb;
+  --sidebar: #171514;
+  --sidebar-active: #24211e;
+  --sidebar-foreground: #a8a29e;
+  --sidebar-border: #2c2825;
+  --primary: #f2ede4;
+  --primary-foreground: #121110;
+  --secondary: #24211e;
+  --secondary-foreground: #f5f2eb;
+  --muted: #24211e;
+  --muted-foreground: #a8a29e;
+  --accent: #24211e;
+  --accent-foreground: #f5f2eb;
+  --accent-red: #f87171;
+  --destructive: #f87171;
+  --destructive-foreground: #121110;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --border: #2c2825;
+  --input: #3d3834;
+  --ring: #f2ede4;
+  --chart-1: #f87171;
+  --chart-2: #f2ede4;
+  --chart-3: #cdc5b8;
+  --chart-4: #a8a29e;
+  --chart-5: #7c756e;
+  --chart-6: #57514c;
 }
 
 @theme inline {
@@ -27,6 +73,10 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -38,6 +88,7 @@
   --color-accent-red: var(--accent-red);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-danger-soft: var(--danger-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -84,6 +135,30 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+#cc-main {
+  --cc-bg: var(--card);
+  --cc-primary-color: var(--foreground);
+  --cc-secondary-color: var(--muted-foreground);
+  --cc-btn-primary-bg: var(--primary);
+  --cc-btn-primary-color: var(--primary-foreground);
+  --cc-btn-primary-border-color: var(--primary);
+  --cc-btn-primary-hover-bg: var(--primary);
+  --cc-btn-primary-hover-color: var(--primary-foreground);
+  --cc-btn-secondary-bg: var(--secondary);
+  --cc-btn-secondary-color: var(--secondary-foreground);
+  --cc-btn-secondary-border-color: var(--border);
+  --cc-btn-secondary-hover-bg: var(--muted);
+  --cc-btn-secondary-hover-color: var(--foreground);
+  --cc-separator-border-color: var(--border);
+  --cc-cookie-category-block-bg: var(--background);
+  --cc-cookie-category-block-border: var(--border);
+  --cc-cookie-category-block-hover-bg: var(--muted);
+  --cc-cookie-category-block-hover-border: var(--input);
+  --cc-footer-bg: var(--background);
+  --cc-footer-color: var(--muted-foreground);
+  --cc-footer-border-color: var(--border);
 }
 
 @media (prefers-reduced-motion: reduce) {

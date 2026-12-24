@@ -51,7 +51,7 @@ export function SignOutButton({ variant = "outline", className }: SignOutButtonP
         onClick={handleSignOut}
         disabled={signingOut}
         className={cn(
-          "inline-flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium text-[#D6CFC2] transition-colors duration-150 hover:bg-[#2C2C29] hover:text-primary-foreground disabled:opacity-50",
+          "inline-flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-sidebar-foreground transition-colors duration-150 hover:bg-sidebar-active hover:text-foreground disabled:opacity-50",
           className,
         )}
       >

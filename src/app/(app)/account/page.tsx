@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import { ThemeSelector } from "@/components/theme/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountControls } from "@/features/account/components/account-controls";
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
@@ -106,7 +107,17 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">{t.account.themeTitle}</CardTitle>
+            <CardDescription>{t.account.themeDescription}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ThemeSelector />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle as="h2">{t.account.currencyTitle}</CardTitle>
@@ -121,7 +132,7 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
           </CardContent>
         </Card>
 
-        <Card className="lg:hidden">
+        <Card className="sm:col-span-2 lg:hidden">
           <CardHeader>
             <CardTitle as="h2">{t.account.languageTitle}</CardTitle>
             <CardDescription>{t.account.languageDescription}</CardDescription>

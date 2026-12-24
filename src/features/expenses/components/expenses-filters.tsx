@@ -85,7 +85,7 @@ export function ExpensesFilters({
     <section
       aria-label={t.expenses.timeGrouping}
       className={cn(
-        "space-y-3 rounded-md border border-border bg-card p-4 transition-opacity duration-150",
+        "space-y-3 rounded-[var(--radius)] border border-border bg-card p-3.5 sm:p-4 transition-opacity duration-150",
         isPending && "opacity-75",
       )}
     >
@@ -96,7 +96,7 @@ export function ExpensesFilters({
             aria-label={t.expenses.olderMonth}
             disabled={!olderMonth}
             onClick={() => updateParams({ month: olderMonth })}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -108,7 +108,7 @@ export function ExpensesFilters({
             id="expenses-month-select"
             value={activeMonth}
             onChange={(event) => updateParams({ month: event.target.value })}
-            className="tabular-nums h-9 rounded-md border border-input bg-background px-3 text-[14px] font-medium text-foreground"
+            className="tabular-nums h-9 rounded-full border border-input bg-background px-3.5 text-[14px] font-medium text-foreground"
           >
             {availableMonths.map((monthKey) => (
               <option key={monthKey} value={monthKey}>
@@ -122,25 +122,25 @@ export function ExpensesFilters({
             aria-label={t.expenses.newerMonth}
             disabled={!newerMonth}
             onClick={() => updateParams({ month: newerMonth })}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <fieldset
             aria-label={t.expenses.timeGrouping}
-            className="inline-flex rounded-md border border-border bg-muted p-0.5"
+            className="inline-flex rounded-full border border-border bg-muted p-0.5"
           >
             <button
               type="button"
               aria-pressed={groupBy === "week"}
               onClick={() => updateParams({ groupBy: "week" })}
               className={cn(
-                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
                 groupBy === "week"
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -151,9 +151,9 @@ export function ExpensesFilters({
               aria-pressed={groupBy === "month"}
               onClick={() => updateParams({ groupBy: "month" })}
               className={cn(
-                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
                 groupBy === "month"
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -163,16 +163,16 @@ export function ExpensesFilters({
 
           <fieldset
             aria-label={t.expenses.breakdownGrouping}
-            className="inline-flex rounded-md border border-border bg-muted p-0.5"
+            className="inline-flex rounded-full border border-border bg-muted p-0.5"
           >
             <button
               type="button"
               aria-pressed={breakdownBy === "category"}
               onClick={() => updateParams({ breakdownBy: "category" })}
               className={cn(
-                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
                 breakdownBy === "category"
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -183,9 +183,9 @@ export function ExpensesFilters({
               aria-pressed={breakdownBy === "merchant"}
               onClick={() => updateParams({ breakdownBy: "merchant" })}
               className={cn(
-                "h-8 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
                 breakdownBy === "merchant"
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -204,7 +204,7 @@ export function ExpensesFilters({
             id="expenses-category-filter"
             value={activeCategory ?? ""}
             onChange={(event) => updateParams({ category: event.target.value || undefined })}
-            className="h-9 rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground"
+            className="h-9 rounded-full border border-input bg-background px-3 text-[13px] text-foreground"
           >
             <option value="">{t.expenses.allCategories}</option>
             {categoriesPresent.map((cat) => (
@@ -222,9 +222,9 @@ export function ExpensesFilters({
           <label htmlFor="expenses-merchant-search" className="sr-only">
             {t.expenses.searchPlaceholder}
           </label>
-          <div className="relative flex-1 min-w-0">
+          <div className="relative min-w-0 flex-1">
             <Search
-              className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
             <input
@@ -240,12 +240,12 @@ export function ExpensesFilters({
                 }
               }}
               placeholder={t.expenses.searchPlaceholder}
-              className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-3 text-[13px] text-foreground"
+              className="h-9 w-full rounded-full border border-input bg-background pl-9 pr-3 text-[13px] text-foreground"
             />
           </div>
           <button
             type="submit"
-            className="h-9 shrink-0 rounded-md border border-input bg-background px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="h-9 shrink-0 rounded-full border border-input bg-background px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             {t.expenses.apply}
           </button>
@@ -255,7 +255,7 @@ export function ExpensesFilters({
           <button
             type="button"
             onClick={() => updateParams({ merchant: undefined })}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 text-[13px] font-medium text-foreground hover:bg-background"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-muted px-3 text-[13px] font-medium text-foreground hover:bg-background"
           >
             <span>
               {t.expenses.merchantLabel}: {activeMerchant}
@@ -276,7 +276,7 @@ export function ExpensesFilters({
                 q: undefined,
               });
             }}
-            className="text-[13px] font-medium text-accent-red underline-offset-4 hover:underline"
+            className="text-[13px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
           >
             {t.expenses.resetFilters}
           </button>

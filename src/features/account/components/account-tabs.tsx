@@ -89,7 +89,7 @@ export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
               className={cn(
                 "relative min-h-11 shrink-0 whitespace-nowrap border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isActive
-                  ? "border-accent-red font-semibold text-foreground"
+                  ? "border-foreground font-semibold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >

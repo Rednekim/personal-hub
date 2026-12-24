@@ -3,6 +3,8 @@ import { DM_Sans, Space_Grotesk } from "next/font/google";
 import type { WebApplication, WithContext } from "schema-dts";
 
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { THEME_INIT_SCRIPT } from "@/components/theme/theme-constants";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { CookieConsentManager } from "@/features/privacy/components/cookie-consent-manager";
 import { env } from "@/lib/env";
@@ -28,7 +30,10 @@ const spaceGrotesk = Space_Grotesk({
 const appUrl = env.NEXT_PUBLIC_APP_URL;
 
 export const viewport: Viewport = {
-  themeColor: "#20201E",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2ebdd" },
+    { media: "(prefers-color-scheme: dark)", color: "#121110" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -81,15 +86,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getServerLocale();
 
   return (
-    <html lang={locale} className={`${dmSans.variable} ${spaceGrotesk.variable}`}>
+    <html
+      lang={locale}
+      suppressHydrationWarning
+      className={`${dmSans.variable} ${spaceGrotesk.variable}`}
+    >
+      <head>
+        <script
+          // oxlint-disable-next-line react/no-danger -- Static theme initialization script with no user input.
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+      </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <JsonLd data={webAppJsonLd} />
-        <LocaleProvider locale={locale}>
-          <CookieConsentManager locale={locale} />
-          <ServiceWorkerRegister />
-          {children}
-          <Toaster />
-        </LocaleProvider>
+        <ThemeProvider>
+          <LocaleProvider locale={locale}>
+            <CookieConsentManager locale={locale} />
+            <ServiceWorkerRegister />
+            {children}
+            <Toaster />
+          </LocaleProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

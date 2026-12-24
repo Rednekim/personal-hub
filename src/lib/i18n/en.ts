@@ -16,6 +16,10 @@ export const enDictionary = {
     signingOut: "Signing out...",
     signOutError: "Could not sign out. Try again.",
     language: "Language",
+    theme: "Theme",
+    toggleTheme: "Switch color theme",
+    switchToDark: "Switch to dark mode",
+    switchToLight: "Switch to light mode",
     localeUpdateError: "Could not update language. Try again.",
     privacyPolicy: "Privacy Policy",
     accountAndExport: "Account & Export",
@@ -163,6 +167,11 @@ export const enDictionary = {
     signInMethodGoogle: "Google",
     languageTitle: "Interface language",
     languageDescription: "Switch PersonalHub between English and Italian across every screen.",
+    themeTitle: "Appearance",
+    themeDescription: "Choose Light, Dark, or follow your device color scheme.",
+    themeLight: "Light",
+    themeDark: "Dark",
+    themeSystem: "System",
     currencyTitle: "Default currency",
     currencyDescription:
       "Expenses in other currencies are converted using the ECB historical rate from each transaction date.",
@@ -238,6 +247,10 @@ export const enDictionary = {
     importPanelTitle: "Import statement",
     importPanelDesc:
       "Upload a CSV or PDF bank statement. Overlapping rows are skipped automatically.",
+    closeImportModal: "Close import dialog",
+    emptyExpensesTitle: "No expenses yet",
+    emptyExpensesBody:
+      "Import a CSV or PDF bank statement or add a manual entry to see weekly totals and category breakdowns.",
     loadSampleCsv: "Load Oct-Nov CSV",
     testOverlapCsv: "Test overlapping CSV",
     loadSamplePdf: "Load sample PDF",

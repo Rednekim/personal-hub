@@ -222,16 +222,16 @@ export function ReminderForm({
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
       <fieldset
         aria-label={mode === "edit" ? t.reminders.editTitle : t.reminders.createTitle}
-        className="grid grid-cols-2 rounded-md border border-border bg-muted p-0.5"
+        className="grid grid-cols-2 rounded-full border border-border bg-muted p-0.5"
       >
         <button
           type="button"
           aria-pressed={kind === "one_off"}
           onClick={() => setKind("one_off")}
           className={cn(
-            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+            "min-h-[38px] rounded-full px-3 text-[13px] font-medium transition-colors duration-150",
             kind === "one_off"
-              ? "bg-primary text-primary-foreground"
+              ? "bg-primary text-primary-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -242,9 +242,9 @@ export function ReminderForm({
           aria-pressed={kind === "deadline"}
           onClick={() => setKind("deadline")}
           className={cn(
-            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+            "min-h-[38px] rounded-full px-3 text-[13px] font-medium transition-colors duration-150",
             kind === "deadline"
-              ? "bg-primary text-primary-foreground"
+              ? "bg-primary text-primary-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -346,7 +346,7 @@ export function ReminderForm({
                   aria-pressed={active}
                   onClick={() => toggleDeadlineAlert(preset)}
                   className={cn(
-                    "min-h-[36px] rounded-md border px-3 text-[13px] font-medium transition-colors duration-150",
+                    "min-h-[36px] rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-input bg-background text-foreground hover:bg-muted",
@@ -362,7 +362,7 @@ export function ReminderForm({
               return (
                 <span
                   key={label}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-[13px] font-medium text-primary-foreground"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-primary bg-primary px-3.5 text-[13px] font-medium text-primary-foreground"
                 >
                   <span>{label}</span>
                   {deadlineAlerts.length > 1 ? (

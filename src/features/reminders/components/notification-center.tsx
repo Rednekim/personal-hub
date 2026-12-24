@@ -148,7 +148,7 @@ export function NotificationCenter({
       className={
         embedded
           ? "space-y-4 border-t border-border bg-background/60 p-4 sm:p-5"
-          : "space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+          : "space-y-5 rounded-[var(--radius)] border border-border bg-card p-5 sm:p-6"
       }
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
@@ -208,7 +208,7 @@ export function NotificationCenter({
         {logs.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">{t.reminders.noLogsYet}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius)] border border-border bg-card">
             {logs.map((entry) => (
               <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">

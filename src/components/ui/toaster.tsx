@@ -3,11 +3,15 @@
 import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { Toaster as SonnerToaster } from "sonner";
 
-/** App-wide toast container styled with PersonalHub warm paper and ink tokens. */
+import { useTheme } from "@/components/theme/theme-provider";
+
+/** App-wide toast container styled with PersonalHub unified light and dark tokens. */
 export function Toaster() {
+  const { resolvedTheme } = useTheme();
+
   return (
     <SonnerToaster
-      theme="light"
+      theme={resolvedTheme}
       position="bottom-right"
       visibleToasts={3}
       duration={4000}

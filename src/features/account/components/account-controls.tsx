@@ -99,7 +99,7 @@ export function AccountControls() {
         </CardContent>
       </Card>
 
-      <Card className="border-destructive/40 bg-destructive/[0.04]">
+      <Card className="border-destructive/40 bg-danger-soft">
         <CardHeader>
           <CardTitle as="h2" className="text-destructive">
             {t.account.dangerZoneTitle}

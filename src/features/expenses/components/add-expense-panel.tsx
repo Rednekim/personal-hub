@@ -74,7 +74,7 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
   return (
     <section
       aria-label={t.expenses.addExpenseTitle}
-      className="rounded-md border border-border bg-card p-5"
+      className="rounded-[var(--radius)] border border-border bg-card p-5"
     >
       <div className="mb-4 space-y-1">
         <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.expenses.addExpenseTitle}</h2>

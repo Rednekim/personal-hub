@@ -55,7 +55,7 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
         <fieldset
           aria-label={t.account.currencyTitle}
           className={cn(
-            "inline-flex rounded-md border border-border bg-muted p-0.5 transition-opacity duration-150",
+            "inline-flex rounded-full border border-border bg-muted p-0.5 transition-opacity duration-150",
             busy && "opacity-70",
           )}
         >
@@ -69,9 +69,9 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
                 aria-pressed={active}
                 onClick={() => handleSelect(code)}
                 className={cn(
-                  "min-h-11 rounded-sm px-3.5 text-[13px] font-medium uppercase transition-colors duration-150 md:min-h-8 md:px-3",
+                  "min-h-11 rounded-full px-3.5 text-[13px] font-medium uppercase transition-colors duration-150 md:min-h-8 md:px-3",
                   active
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

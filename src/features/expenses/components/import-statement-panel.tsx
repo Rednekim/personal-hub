@@ -17,10 +17,15 @@ import { useLocale } from "@/lib/i18n/context";
 
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
+  embedded?: boolean;
   onImportDone?: () => void;
 }
 
-export function ImportStatementPanel({ recentImports, onImportDone }: ImportStatementPanelProps) {
+export function ImportStatementPanel({
+  recentImports,
+  embedded = false,
+  onImportDone,
+}: ImportStatementPanelProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -104,15 +109,21 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
   return (
     <section
       aria-label={t.expenses.importPanelTitle}
-      className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+      className={
+        embedded
+          ? "space-y-5"
+          : "space-y-5 rounded-[var(--radius)] border border-border bg-card p-5 sm:p-6"
+      }
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">
-            {t.expenses.importPanelTitle}
-          </h2>
-          <p className="text-[15px] text-muted-foreground">{t.expenses.importPanelDesc}</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {!embedded ? (
+          <div className="space-y-1">
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">
+              {t.expenses.importPanelTitle}
+            </h2>
+            <p className="text-[15px] text-muted-foreground">{t.expenses.importPanelDesc}</p>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap gap-2">
           <Button
@@ -152,15 +163,15 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-3 rounded-md border border-dashed px-4 py-7 text-center transition-colors duration-150 ${
-          dragActive ? "border-accent-red bg-muted/80" : "border-input bg-background/70"
+        className={`flex flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed px-4 py-7 text-center transition-colors duration-150 ${
+          dragActive ? "border-foreground bg-muted/80" : "border-input bg-background/70"
         }`}
       >
         <Upload className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
         <div className="space-y-1">
           <label
             htmlFor="statement-upload-input"
-            className="cursor-pointer text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+            className="cursor-pointer text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
           >
             {busy ? t.expenses.parsingStatement : t.expenses.chooseFile}
           </label>

@@ -9,12 +9,12 @@ import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 interface LocaleSwitcherProps {
-  inverted?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
 /** Segmented EN / IT toggle persisting the user's locale cookie and refreshing RSC routes. */
-export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherProps) {
+export function LocaleSwitcher({ compact = false, className }: LocaleSwitcherProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const [isUpdating, setIsUpdating] = useState(false);
@@ -57,8 +57,7 @@ export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherPr
     <fieldset
       aria-label={t.nav.language}
       className={cn(
-        "inline-flex rounded-md border p-0.5 transition-opacity duration-150",
-        inverted ? "border-[#3A3A35] bg-[#2A2A27]" : "border-border bg-muted",
+        "inline-flex rounded-full border border-border bg-muted p-0.5 transition-opacity duration-150",
         busy && "opacity-70",
         className,
       )}
@@ -73,15 +72,11 @@ export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherPr
             aria-pressed={active}
             onClick={() => handleSelect(code)}
             className={cn(
-              "rounded-sm px-2.5 text-[13px] font-medium uppercase transition-colors duration-150",
-              inverted ? "h-7" : "min-h-11 px-3.5 md:min-h-8 md:px-2.5",
+              "rounded-full text-[13px] font-medium uppercase transition-colors duration-150",
+              compact ? "h-7 px-2.5" : "min-h-11 px-3.5 md:min-h-7 md:px-2.5",
               active
-                ? inverted
-                  ? "bg-background text-foreground"
-                  : "bg-primary text-primary-foreground"
-                : inverted
-                  ? "text-[#B8B2A6] hover:text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {code}

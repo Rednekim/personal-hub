@@ -16,6 +16,10 @@ export const itDictionary: Dictionary = {
     signingOut: "Uscita...",
     signOutError: "Impossibile uscire. Riprova.",
     language: "Lingua",
+    theme: "Tema",
+    toggleTheme: "Cambia tema colore",
+    switchToDark: "Passa alla modalita scura",
+    switchToLight: "Passa alla modalita chiara",
     localeUpdateError: "Impossibile cambiare lingua. Riprova.",
     privacyPolicy: "Informativa Privacy",
     accountAndExport: "Account ed Esportazione",
@@ -165,6 +169,11 @@ export const itDictionary: Dictionary = {
     signInMethodGoogle: "Google",
     languageTitle: "Lingua dell'interfaccia",
     languageDescription: "Passa da inglese a italiano in tutte le schermate di PersonalHub.",
+    themeTitle: "Aspetto",
+    themeDescription: "Scegli Chiaro, Scuro o segui il tema del dispositivo.",
+    themeLight: "Chiaro",
+    themeDark: "Scuro",
+    themeSystem: "Sistema",
     currencyTitle: "Valuta predefinita",
     currencyDescription:
       "Le spese in altre valute vengono convertite usando il tasso storico BCE della data di ogni movimento.",
@@ -240,6 +249,10 @@ export const itDictionary: Dictionary = {
     importPanelTitle: "Importa estratto conto",
     importPanelDesc:
       "Carica un estratto conto bancario CSV o PDF. Le righe gia presenti vengono saltate automaticamente.",
+    closeImportModal: "Chiudi finestra importazione",
+    emptyExpensesTitle: "Nessuna spesa registrata",
+    emptyExpensesBody:
+      "Importa un estratto conto CSV o PDF oppure aggiungi una spesa manuale per vedere i totali settimanali e le categorie.",
     loadSampleCsv: "Carica CSV Ott-Nov",
     testOverlapCsv: "Prova CSV sovrapposto",
     loadSamplePdf: "Carica PDF di prova",

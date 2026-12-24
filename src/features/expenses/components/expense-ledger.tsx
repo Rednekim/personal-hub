@@ -96,10 +96,12 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
   return (
     <section
       aria-label={t.expenses.ledgerTitle}
-      className="rounded-md border border-border bg-card"
+      className="overflow-hidden rounded-[var(--radius)] border border-border bg-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.expenses.ledgerTitle}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+        <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
+          {t.expenses.ledgerTitle}
+        </h2>
         <span className="tabular-nums text-[13px] text-muted-foreground">
           {expenses.length}{" "}
           {expenses.length === 1 ? t.expenses.entrySingular : t.expenses.entryPlural}
@@ -145,7 +147,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                           value={item.category}
                           disabled={busy}
                           onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                          className="h-8 rounded-md border border-input bg-background px-2 text-[13px] text-foreground disabled:opacity-50"
+                          className="h-8 rounded-full border border-input bg-background px-2.5 text-[13px] text-foreground disabled:opacity-50"
                         >
                           {EXPENSE_CATEGORIES.map((cat) => (
                             <option key={cat} value={cat}>
@@ -183,7 +185,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                           aria-label={`${t.expenses.remove} ${item.merchant}`}
                           disabled={busy}
                           onClick={() => handleDelete(item.id)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-destructive disabled:opacity-50"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-danger-soft hover:text-destructive disabled:opacity-50"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -238,7 +240,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                       value={item.category}
                       disabled={busy}
                       onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                      className="h-9 rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground disabled:opacity-50"
+                      className="h-9 rounded-full border border-input bg-background px-3 text-[13px] text-foreground disabled:opacity-50"
                     >
                       {EXPENSE_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -251,7 +253,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                       aria-label={`${t.expenses.remove} ${item.merchant}`}
                       disabled={busy}
                       onClick={() => handleDelete(item.id)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-destructive disabled:opacity-50"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                       <span>{t.expenses.remove}</span>
