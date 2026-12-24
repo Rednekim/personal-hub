@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { createManualExpenseAction } from "@/features/expenses/actions";
@@ -31,14 +32,12 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency.toUpperCase());
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [, startTransition] = useTransition();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setSuccess(null);
     setIsSubmitting(true);
 
     try {
@@ -59,14 +58,14 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
       setMerchant("");
       setDescription("");
       setAmount("");
-      setSuccess(t.expenses.expenseSaved);
+      toast.success(t.expenses.expenseSaved);
 
       startTransition(() => {
         router.refresh();
       });
       onSaved?.();
     } catch {
-      setError("Could not save the expense.");
+      setError(t.expenses.expenseSaveError);
     } finally {
       setIsSubmitting(false);
     }
@@ -177,7 +176,6 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
           {error}
         </p>
       ) : null}
-      {success ? <p className="mt-3 text-[13px] text-muted-foreground">{success}</p> : null}
     </section>
   );
 }

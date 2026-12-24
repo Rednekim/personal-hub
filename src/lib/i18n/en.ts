@@ -16,6 +16,7 @@ export const enDictionary = {
     signingOut: "Signing out...",
     signOutError: "Could not sign out. Try again.",
     language: "Language",
+    localeUpdateError: "Could not update language. Try again.",
     privacyPolicy: "Privacy Policy",
     accountAndExport: "Account & Export",
   },
@@ -72,6 +73,7 @@ export const enDictionary = {
     haveAccount: "Already have an account? Sign in",
     invalidSignUp: "Invalid sign-up details.",
     couldNotCreate: "Could not create account.",
+    accountCreated: "Account created.",
     invalidCredentials: "Invalid credentials.",
     couldNotSignIn: "Could not sign in.",
     couldNotGoogle: "Could not start Google sign-in.",
@@ -142,6 +144,8 @@ export const enDictionary = {
     sessionsLoadError: "Could not load active sessions.",
     sessionsFreshRequired: "Sign out and back in to view or manage active sessions.",
     sessionsRevokeError: "Could not revoke session.",
+    sessionRevoked: "Session revoked.",
+    otherSessionsRevoked: "Signed out all other devices.",
   },
   account: {
     title: "Account & profile",
@@ -186,6 +190,7 @@ export const enDictionary = {
     deletingButton: "Deleting...",
     deleteErrorConfirm: 'Type "DELETE" to confirm permanent account removal.',
     deleteError: "Could not delete account.",
+    accountDeleted: "Account deleted.",
   },
   categories: {
     Groceries: "Groceries",
@@ -217,6 +222,11 @@ export const enDictionary = {
     savingExpense: "Saving...",
     saveExpense: "Save expense",
     expenseSaved: "Expense saved.",
+    expenseSaveError: "Could not save the expense.",
+    expenseDeleted: "Expense removed.",
+    expenseDeleteError: "Could not remove the expense.",
+    categoryUpdateError: "Could not update expense category.",
+    importError: "Could not import the statement. Try again.",
     totalSpent: "Total spent",
     otherCurrencies: "Other currencies",
     transactions: "Transactions",
@@ -417,6 +427,7 @@ export const enDictionary = {
     toastDeleted: "Reminder deleted",
     toastAttachmentRemoved: "Attachment removed",
     toastSamplesLoaded: "Sample reminders loaded",
+    toastTestAlertError: "Could not send test alert. Please try again.",
   },
 } as const;
 

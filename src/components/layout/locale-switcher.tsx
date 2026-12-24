@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { type AppLocale, SUPPORTED_LOCALES } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/context";
@@ -16,26 +17,40 @@ interface LocaleSwitcherProps {
 export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
+  const [isUpdating, setIsUpdating] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const busy = isUpdating || isPending;
 
   async function handleSelect(nextLocale: AppLocale) {
-    if (nextLocale === locale) {
+    if (nextLocale === locale || busy) {
       return;
     }
 
-    await fetch("/api/locale", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ locale: nextLocale }),
-    });
+    setIsUpdating(true);
+    try {
+      const response = await fetch("/api/locale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: nextLocale }),
+      });
 
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = nextLocale;
+      if (!response.ok) {
+        toast.error(t.nav.localeUpdateError);
+        return;
+      }
+
+      if (typeof document !== "undefined") {
+        document.documentElement.lang = nextLocale;
+      }
+
+      startTransition(() => {
+        router.refresh();
+      });
+    } catch {
+      toast.error(t.nav.localeUpdateError);
+    } finally {
+      setIsUpdating(false);
     }
-
-    startTransition(() => {
-      router.refresh();
-    });
   }
 
   return (
@@ -44,7 +59,7 @@ export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherPr
       className={cn(
         "inline-flex rounded-md border p-0.5 transition-opacity duration-150",
         inverted ? "border-[#3A3A35] bg-[#2A2A27]" : "border-border bg-muted",
-        isPending && "opacity-70",
+        busy && "opacity-70",
         className,
       )}
     >
@@ -54,7 +69,7 @@ export function LocaleSwitcher({ inverted = false, className }: LocaleSwitcherPr
           <button
             key={code}
             type="button"
-            disabled={isPending}
+            disabled={busy}
             aria-pressed={active}
             onClick={() => handleSelect(code)}
             className={cn(

@@ -128,41 +128,48 @@ export function ReminderDetailPanel({
     setStatusMessage(null);
     setBusy(true);
 
-    const result = await sendTestNotificationAction({ reminderId: reminder.id });
-    setBusy(false);
+    try {
+      const result = await sendTestNotificationAction({ reminderId: reminder.id });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      try {
-        if ("serviceWorker" in navigator) {
-          const registration = await navigator.serviceWorker.ready;
-          await registration.showNotification(`PersonalHub: ${reminder.title}`, {
-            body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
-            icon: "/icons/icon-192.png",
-            data: { url: "/reminders" },
-          });
-        } else {
-          const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
-            body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
-          });
-          void fallbackNotification;
-        }
-      } catch {
-        // Notification display fallback is already recorded in the in-app delivery log.
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
       }
-    }
 
-    const message = `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
-    setStatusMessage(message);
-    toast.success(message);
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          if ("serviceWorker" in navigator) {
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification(`PersonalHub: ${reminder.title}`, {
+              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+              icon: "/icons/icon-192.png",
+              data: { url: "/reminders" },
+            });
+          } else {
+            const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
+              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+            });
+            void fallbackNotification;
+          }
+        } catch {
+          // Notification display fallback is already recorded in the in-app delivery log.
+        }
+      }
+
+      const message = `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
+      setStatusMessage(message);
+      toast.success(message);
+    } catch {
+      setError(t.reminders.toastTestAlertError);
+      toast.error(t.reminders.toastTestAlertError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleAttachmentUpload(event: React.ChangeEvent<HTMLInputElement>) {

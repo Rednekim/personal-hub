@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { deleteExpenseAction, updateExpenseCategoryAction } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES } from "@/features/expenses/schemas";
@@ -44,40 +45,52 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
   const router = useRouter();
   const { locale, t } = useLocale();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
   const categoryLabels = t.categories as Record<string, string>;
 
   async function handleCategoryChange(id: string, category: string) {
-    setError(null);
-    setPendingId(id);
-    const result = await updateExpenseCategoryAction({ id, category });
-    setPendingId(null);
-
-    if (!result.ok) {
-      setError(result.error);
+    if (pendingId !== null || isPending) {
       return;
     }
+    setPendingId(id);
+    try {
+      const result = await updateExpenseCategoryAction({ id, category });
+      if (!result.ok) {
+        toast.error(result.error || t.expenses.categoryUpdateError);
+        return;
+      }
 
-    startTransition(() => {
-      router.refresh();
-    });
+      startTransition(() => {
+        router.refresh();
+      });
+    } catch {
+      toast.error(t.expenses.categoryUpdateError);
+    } finally {
+      setPendingId(null);
+    }
   }
 
   async function handleDelete(id: string) {
-    setError(null);
-    setPendingId(id);
-    const result = await deleteExpenseAction({ id });
-    setPendingId(null);
-
-    if (!result.ok) {
-      setError(result.error);
+    if (pendingId !== null || isPending) {
       return;
     }
+    setPendingId(id);
+    try {
+      const result = await deleteExpenseAction({ id });
+      if (!result.ok) {
+        toast.error(result.error || t.expenses.expenseDeleteError);
+        return;
+      }
 
-    startTransition(() => {
-      router.refresh();
-    });
+      toast.success(t.expenses.expenseDeleted);
+      startTransition(() => {
+        router.refresh();
+      });
+    } catch {
+      toast.error(t.expenses.expenseDeleteError);
+    } finally {
+      setPendingId(null);
+    }
   }
 
   return (
@@ -92,12 +105,6 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
           {expenses.length === 1 ? t.expenses.entrySingular : t.expenses.entryPlural}
         </span>
       </div>
-
-      {error ? (
-        <p role="alert" className="border-b border-border px-5 py-2.5 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
 
       {expenses.length === 0 ? (
         <div className="px-5 py-10 text-center text-[15px] text-muted-foreground">
@@ -118,7 +125,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
               </thead>
               <tbody className="divide-y divide-border text-[15px]">
                 {expenses.map((item) => {
-                  const busy = pendingId === item.id;
+                  const busy = pendingId === item.id || isPending;
                   return (
                     <tr key={item.id} className="transition-colors duration-150 hover:bg-muted/40">
                       <td className="tabular-nums whitespace-nowrap px-5 py-3 text-[13px] text-muted-foreground">

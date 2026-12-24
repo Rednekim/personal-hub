@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,6 @@ export function SecurityControls({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordBusy, setPasswordBusy] = useState(false);
 
@@ -67,7 +67,6 @@ export function SecurityControls({
   const [totpUri, setTotpUri] = useState<string | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [verifyCode, setVerifyCode] = useState("");
-  const [twoFactorStatus, setTwoFactorStatus] = useState<string | null>(null);
   const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
   const [twoFactorBusy, setTwoFactorBusy] = useState(false);
 
@@ -154,7 +153,6 @@ export function SecurityControls({
   async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordError(null);
-    setPasswordStatus(null);
 
     const parsed = changePasswordSchema.safeParse({
       currentPassword,
@@ -182,14 +180,13 @@ export function SecurityControls({
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-    setPasswordStatus(t.security.passwordChanged);
+    toast.success(t.security.passwordChanged);
     void loadSessions();
   }
 
   async function handleEnableTwoFactor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTwoFactorError(null);
-    setTwoFactorStatus(null);
 
     if (!twoFactorPassword) {
       setTwoFactorError(t.security.twoFactorPasswordRequired);
@@ -219,13 +216,11 @@ export function SecurityControls({
     setVerifyCode("");
     setBackupCodes(null);
     setTwoFactorError(null);
-    setTwoFactorStatus(null);
   }
 
   async function handleVerifySetup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTwoFactorError(null);
-    setTwoFactorStatus(null);
 
     const parsed = totpCodeSchema.safeParse(verifyCode);
     if (!parsed.success) {
@@ -245,14 +240,13 @@ export function SecurityControls({
     setVerifyCode("");
     setTotpUri(null);
     setTwoFactorEnabled(true);
-    setTwoFactorStatus(t.security.twoFactorEnabled);
+    toast.success(t.security.twoFactorEnabled);
     void loadSessions();
   }
 
   async function handleRegenerateBackupCodes(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTwoFactorError(null);
-    setTwoFactorStatus(null);
 
     if (!twoFactorPassword) {
       setTwoFactorError(t.security.twoFactorPasswordRequired);
@@ -271,14 +265,13 @@ export function SecurityControls({
     setTwoFactorPassword("");
     if (result.data && Array.isArray(result.data.backupCodes)) {
       setBackupCodes(result.data.backupCodes);
-      setTwoFactorStatus(t.security.backupCodesRegenerated);
+      toast.success(t.security.backupCodesRegenerated);
     }
   }
 
   async function handleDisableTwoFactor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTwoFactorError(null);
-    setTwoFactorStatus(null);
 
     if (!disablePassword) {
       setTwoFactorError(t.security.twoFactorPasswordRequired);
@@ -300,7 +293,7 @@ export function SecurityControls({
     setTotpUri(null);
     setBackupCodes(null);
     setTwoFactorEnabled(false);
-    setTwoFactorStatus(t.security.twoFactorDisabled);
+    toast.success(t.security.twoFactorDisabled);
     void loadSessions();
   }
 
@@ -311,12 +304,17 @@ export function SecurityControls({
     try {
       const result = await authClient.revokeSession({ token });
       if (result.error) {
-        applySessionsError(result.error, t.security.sessionsRevokeError);
+        if (result.error.code === "SESSION_NOT_FRESH") {
+          applySessionsError(result.error, t.security.sessionsRevokeError);
+        } else {
+          toast.error(result.error.message ?? t.security.sessionsRevokeError);
+        }
         return;
       }
+      toast.success(t.security.sessionRevoked);
       void loadSessions();
     } catch {
-      setSessionsError(t.security.sessionsRevokeError);
+      toast.error(t.security.sessionsRevokeError);
     } finally {
       setSessionsBusy(false);
     }
@@ -329,12 +327,17 @@ export function SecurityControls({
     try {
       const result = await authClient.revokeOtherSessions();
       if (result.error) {
-        applySessionsError(result.error, t.security.sessionsRevokeError);
+        if (result.error.code === "SESSION_NOT_FRESH") {
+          applySessionsError(result.error, t.security.sessionsRevokeError);
+        } else {
+          toast.error(result.error.message ?? t.security.sessionsRevokeError);
+        }
         return;
       }
+      toast.success(t.security.otherSessionsRevoked);
       void loadSessions();
     } catch {
-      setSessionsError(t.security.sessionsRevokeError);
+      toast.error(t.security.sessionsRevokeError);
     } finally {
       setSessionsBusy(false);
     }
@@ -400,7 +403,6 @@ export function SecurityControls({
                   />
                 </div>
               </div>
-              {passwordStatus ? <output className="block text-sm">{passwordStatus}</output> : null}
               {passwordError ? (
                 <p role="alert" className="text-sm text-destructive">
                   {passwordError}
@@ -611,7 +613,6 @@ export function SecurityControls({
             </div>
           ) : null}
 
-          {twoFactorStatus ? <output className="block text-sm">{twoFactorStatus}</output> : null}
           {twoFactorError ? (
             <p role="alert" className="text-sm text-destructive">
               {twoFactorError}

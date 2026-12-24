@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,8 +14,6 @@ export function AccountControls() {
   const router = useRouter();
   const { t } = useLocale();
   const [confirmation, setConfirmation] = useState("");
-  const [exportStatus, setExportStatus] = useState<string | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"export" | "delete" | null>(null);
 
@@ -22,14 +21,12 @@ export function AccountControls() {
     if (busy !== null) {
       return;
     }
-    setExportError(null);
-    setExportStatus(null);
     setBusy("export");
 
     try {
       const result = await exportUserData();
       if (!result.ok) {
-        setExportError(result.error);
+        toast.error(result.error);
         return;
       }
 
@@ -42,9 +39,9 @@ export function AccountControls() {
       link.download = `account-export-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       URL.revokeObjectURL(url);
-      setExportStatus(t.account.exportSuccess);
+      toast.success(t.account.exportSuccess);
     } catch {
-      setExportError(t.account.exportError);
+      toast.error(t.account.exportError);
     } finally {
       setBusy(null);
     }
@@ -70,6 +67,7 @@ export function AccountControls() {
         return;
       }
 
+      toast.success(t.account.accountDeleted);
       router.push("/");
       router.refresh();
     } catch {
@@ -98,14 +96,6 @@ export function AccountControls() {
           >
             {busy === "export" ? t.account.exportingButton : t.account.exportButton}
           </Button>
-          {exportStatus ? (
-            <output className="block text-sm text-foreground">{exportStatus}</output>
-          ) : null}
-          {exportError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {exportError}
-            </p>
-          ) : null}
         </CardContent>
       </Card>
 
