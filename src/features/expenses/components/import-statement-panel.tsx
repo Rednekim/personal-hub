@@ -7,11 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
-import {
-  type ImportOutcome,
-  importStatementAction,
-  loadSampleStatementAction,
-} from "@/features/expenses/actions";
+import { type ImportOutcome, importStatementAction } from "@/features/expenses/actions";
 import type { ExpenseImportRecord } from "@/features/expenses/service";
 import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -83,76 +79,19 @@ export function ImportStatementPanel({
     }
   }
 
-  async function handleSample(mode: "initial" | "overlap" | "pdf") {
-    setError(null);
-    setOutcome(null);
-    setBusy(true);
-
-    try {
-      const result = await loadSampleStatementAction(mode);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
-      setOutcome(result.data);
-      toast.success(result.data.filename, {
-        description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
-      });
-      router.refresh();
-      onImportDone?.();
-    } catch {
-      setError(t.expenses.importError);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <section
       aria-label={t.expenses.importPanelTitle}
       className={embedded ? "space-y-5" : cn(cardSurfaceClass, "space-y-5 p-5 sm:p-6")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {!embedded ? (
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              {t.expenses.importPanelTitle}
-            </h2>
-            <p className="text-[15px] text-muted-foreground">{t.expenses.importPanelDesc}</p>
-          </div>
-        ) : null}
-
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => handleSample("initial")}
-          >
-            {t.expenses.loadSampleCsv}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => handleSample("overlap")}
-          >
-            {t.expenses.testOverlapCsv}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => handleSample("pdf")}
-          >
-            {t.expenses.loadSamplePdf}
-          </Button>
+      {!embedded ? (
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-[-0.02em]">
+            {t.expenses.importPanelTitle}
+          </h2>
+          <p className="text-[15px] text-muted-foreground">{t.expenses.importPanelDesc}</p>
         </div>
-      </div>
+      ) : null}
 
       <div
         onDragOver={(event) => {

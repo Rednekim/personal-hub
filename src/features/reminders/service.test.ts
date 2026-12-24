@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { computeAlertTriggerAt } from "./lib/alert-schedule";
 import {
-  buildSampleDocumentCardPngBytes,
-  buildSamplePaymentSlipPdfBytes,
-} from "./lib/sample-reminders";
-import {
   dispatchDueAlertsBatch,
   prepareReminderPlan,
   ReminderValidationError,
@@ -86,7 +82,7 @@ describe("reminders domain service", () => {
       attachmentNames: string[];
       idempotencyKey?: string;
     }> = [];
-    const pdfBytes = buildSamplePaymentSlipPdfBytes();
+    const pdfBytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
 
     const result = await dispatchDueAlertsBatch(
       [
@@ -142,12 +138,5 @@ describe("reminders domain service", () => {
       { channel: "push", mode: "preview", status: "logged" },
     ]);
     expect(sentAlertIds).toEqual(["alert-1"]);
-  });
-
-  it("builds valid sample PDF and PNG attachment binaries", () => {
-    const pdf = buildSamplePaymentSlipPdfBytes();
-    const png = buildSampleDocumentCardPngBytes();
-    expect(new TextDecoder().decode(pdf.subarray(0, 8))).toBe("%PDF-1.4");
-    expect(Array.from(png.subarray(0, 4))).toEqual([137, 80, 78, 71]);
   });
 });

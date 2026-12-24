@@ -272,9 +272,6 @@ export const enDictionary = {
     emptyExpensesTitle: "No expenses yet",
     emptyExpensesBody:
       "Import a CSV or PDF bank statement or add a manual entry to see weekly totals and category breakdowns.",
-    loadSampleCsv: "Load Oct-Nov CSV",
-    testOverlapCsv: "Test overlapping CSV",
-    loadSamplePdf: "Load sample PDF",
     parsingStatement: "Parsing statement...",
     chooseFile: "Choose a CSV or PDF file",
     fileHelp:
@@ -331,7 +328,6 @@ export const enDictionary = {
   reminders: {
     title: "Reminders",
     subtitle: "Multi-stage deadlines, one-off bills, and attached payment slips in one hub.",
-    loadSamples: "Load sample reminders",
     newReminder: "New reminder",
     closeForm: "Close form",
     createTitle: "Create reminder",
@@ -364,13 +360,12 @@ export const enDictionary = {
     tabCompleted: "Completed",
     reminderSingular: "reminder",
     reminderPlural: "reminders",
-    emptyList: 'No reminders in this view. Create one above or click "Load sample reminders".',
+    emptyList: "No reminders in this view. Create one to get started.",
     doneLabel: "Done",
     alertSingular: "alert",
     alertPlural: "alerts",
     fileUnit: "file(s)",
-    emptyDetail:
-      "Select a reminder or load the sample deadlines to inspect advance alerts and attachments.",
+    emptyDetail: "Select a reminder to inspect advance alerts and attachments.",
     kindDeadline: "Deadline",
     kindOneOff: "One-off reminder",
     duePrefix: "Due",
@@ -460,7 +455,6 @@ export const enDictionary = {
     toastUpdated: "Reminder updated",
     toastDeleted: "Reminder deleted",
     toastAttachmentRemoved: "Attachment removed",
-    toastSamplesLoaded: "Sample reminders loaded",
     toastTestAlertError: "Could not send test alert. Please try again.",
   },
 } as const;

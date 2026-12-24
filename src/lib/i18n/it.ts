@@ -274,9 +274,6 @@ export const itDictionary: Dictionary = {
     emptyExpensesTitle: "Nessuna spesa registrata",
     emptyExpensesBody:
       "Importa un estratto conto CSV o PDF oppure aggiungi una spesa manuale per vedere i totali settimanali e le categorie.",
-    loadSampleCsv: "Carica CSV Ott-Nov",
-    testOverlapCsv: "Prova CSV sovrapposto",
-    loadSamplePdf: "Carica PDF di prova",
     parsingStatement: "Analisi estratto...",
     chooseFile: "Scegli un file CSV o PDF",
     fileHelp:
@@ -333,7 +330,6 @@ export const itDictionary: Dictionary = {
   reminders: {
     title: "Promemoria",
     subtitle: "Scadenze multi-avviso, pagamenti singoli e ricevute allegate in un solo posto.",
-    loadSamples: "Carica esempi",
     newReminder: "Nuovo promemoria",
     closeForm: "Chiudi modulo",
     createTitle: "Crea promemoria",
@@ -366,13 +362,12 @@ export const itDictionary: Dictionary = {
     tabCompleted: "Completati",
     reminderSingular: "promemoria",
     reminderPlural: "promemoria",
-    emptyList: 'Nessun promemoria in questa vista. Creane uno o clicca "Carica esempi".',
+    emptyList: "Nessun promemoria in questa vista. Creane uno per iniziare.",
     doneLabel: "Fatto",
     alertSingular: "avviso",
     alertPlural: "avvisi",
     fileUnit: "file",
-    emptyDetail:
-      "Seleziona un promemoria o carica gli esempi per vedere gli avvisi programmati e gli allegati.",
+    emptyDetail: "Seleziona un promemoria per vedere gli avvisi programmati e gli allegati.",
     kindDeadline: "Scadenza",
     kindOneOff: "Promemoria singolo",
     duePrefix: "Scade il",
@@ -463,7 +458,6 @@ export const itDictionary: Dictionary = {
     toastUpdated: "Promemoria aggiornato",
     toastDeleted: "Promemoria eliminato",
     toastAttachmentRemoved: "Allegato rimosso",
-    toastSamplesLoaded: "Promemoria di esempio caricati",
     toastTestAlertError: "Impossibile inviare l'avviso di prova. Riprova.",
   },
 };
