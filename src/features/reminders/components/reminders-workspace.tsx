@@ -16,6 +16,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import {
   createReminderAction,
@@ -306,22 +309,26 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       {/* Single calm quick-add entry point */}
       <form
         onSubmit={handleQuickAdd}
-        className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-border bg-card p-2.5"
+        className={cn(cardSurfaceClass, "flex flex-wrap items-center gap-2 p-2.5")}
       >
-        <input
+        <Input
           type="text"
+          shape="pill"
+          controlSize="lg"
           value={quickTitle}
           onChange={(event) => setQuickTitle(event.target.value)}
           placeholder={t.reminders.quickAddPlaceholder}
           aria-label={t.reminders.titleLabel}
-          className="h-10 min-w-[200px] flex-1 rounded-full border border-input bg-background px-4 text-[15px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-[200px] flex-1 px-4"
         />
-        <input
+        <Input
           type="date"
+          shape="pill"
+          controlSize="lg"
           value={quickDate}
           onChange={(event) => setQuickDate(event.target.value)}
           aria-label={t.reminders.dueDateLabel}
-          className="tabular-nums h-10 w-[152px] rounded-full border border-input bg-background px-3 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tabular-nums w-[152px] px-3 text-[14px]"
         />
         <Button type="submit" disabled={busy} className="h-10 px-4">
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -348,7 +355,10 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       {reminders.length === 0 ? (
         <section
           aria-label={t.reminders.title}
-          className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius)] border border-border bg-card px-6 py-14 text-center"
+          className={cn(
+            cardSurfaceClass,
+            "flex flex-col items-center justify-center gap-4 px-6 py-14 text-center",
+          )}
         >
           <div className="space-y-1">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
@@ -372,50 +382,32 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <fieldset
-              aria-label={t.reminders.title}
-              className="inline-flex max-w-full overflow-x-auto rounded-full border border-border bg-muted p-0.5 sm:w-auto"
-            >
-              {(
-                [
-                  { id: "all", label: t.reminders.tabAllActive, count: counts.all },
-                  { id: "deadline", label: t.reminders.tabDeadlines, count: counts.deadline },
-                  { id: "one_off", label: t.reminders.tabOneOff, count: counts.one_off },
-                  { id: "completed", label: t.reminders.tabCompleted, count: counts.completed },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={filterTab === tab.id}
-                  onClick={() => setFilterTab(tab.id)}
-                  className={cn(
-                    "inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-150 sm:min-h-[32px] sm:gap-1.5 sm:px-3.5 sm:text-[13px]",
-                    filterTab === tab.id
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span className="tabular-nums text-[11.5px] opacity-75 sm:text-[12px]">
-                    {tab.count}
-                  </span>
-                </button>
-              ))}
-            </fieldset>
+            <SegmentedControl
+              ariaLabel={t.reminders.title}
+              value={filterTab}
+              options={[
+                { value: "all", label: t.reminders.tabAllActive, count: counts.all },
+                { value: "deadline", label: t.reminders.tabDeadlines, count: counts.deadline },
+                { value: "one_off", label: t.reminders.tabOneOff, count: counts.one_off },
+                { value: "completed", label: t.reminders.tabCompleted, count: counts.completed },
+              ]}
+              onChange={setFilterTab}
+              size="default"
+            />
 
             <div className="relative w-full sm:w-56">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
-              <input
+              <Input
                 type="search"
+                shape="pill"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={t.reminders.searchPlaceholder}
                 aria-label={t.reminders.searchPlaceholder}
-                className="h-9 w-full rounded-full border border-input bg-background pl-9 pr-3 text-[13px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full pl-9 text-[13px]"
               />
             </div>
           </div>
@@ -423,7 +415,10 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
           {filteredReminders.length === 0 ? (
             <section
               aria-label={t.reminders.title}
-              className="rounded-[var(--radius)] border border-border bg-card px-6 py-10 text-center text-[15px] text-muted-foreground"
+              className={cn(
+                cardSurfaceClass,
+                "px-6 py-10 text-center text-[15px] text-muted-foreground",
+              )}
             >
               {normalizedQuery
                 ? t.reminders.emptySearch
@@ -451,7 +446,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
                     </h2>
                   </div>
 
-                  <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+                  <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
                     {group.items.map((item) => {
                       const isDone = item.status === "completed";
                       const countdown = formatRelativeCountdown(
@@ -548,7 +543,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
                                 type="button"
                                 onClick={() => setSheet({ kind: "detail", reminderId: item.id })}
                                 className={cn(
-                                  "tabular-nums order-1 inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[12.5px] transition-opacity hover:opacity-85 sm:order-2",
+                                  "order-1 shrink-0 transition-opacity hover:opacity-85 sm:order-2",
                                   getCountdownBadgeClass(item.dueAt, item.status, nowMs),
                                 )}
                               >
@@ -568,7 +563,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       )}
 
       {/* Collapsed single-line delivery strip */}
-      <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+      <div className={cn(cardSurfaceClass, "overflow-hidden")}>
         <button
           type="button"
           aria-expanded={deliveryOpen}

@@ -18,7 +18,9 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
 import {
   deleteAttachmentAction,
   deleteReminderAction,
@@ -59,20 +61,20 @@ export function getCountdownBadgeClass(
   nowMs: number,
 ): string {
   if (status === "completed") {
-    return "bg-muted text-muted-foreground font-normal";
+    return badgeVariants({ variant: "muted", size: "md" });
   }
   const dueMs = new Date(dueAtIso).getTime();
   if (dueMs < nowMs) {
-    return "bg-danger-soft text-destructive font-semibold";
+    return badgeVariants({ variant: "danger", size: "md" });
   }
   const diffDays = Math.ceil((dueMs - nowMs) / (1000 * 60 * 60 * 24));
   if (diffDays <= 3) {
-    return "bg-danger-soft text-destructive font-semibold";
+    return badgeVariants({ variant: "danger", size: "md" });
   }
   if (diffDays <= 14) {
-    return "bg-muted text-foreground font-medium";
+    return badgeVariants({ variant: "neutral", size: "md" });
   }
-  return "bg-muted text-muted-foreground font-normal";
+  return badgeVariants({ variant: "muted", size: "md" });
 }
 
 interface ReminderDetailPanelProps {
@@ -331,7 +333,10 @@ export function ReminderDetailPanel({
             {menuOpen ? (
               <div
                 role="menu"
-                className="absolute right-0 top-full z-20 mt-1 w-48 rounded-md border border-border bg-card p-1 shadow-md"
+                className={cn(
+                  cardSurfaceClass,
+                  "absolute right-0 top-full z-20 mt-1 w-48 p-1 shadow-md",
+                )}
               >
                 <button
                   type="button"

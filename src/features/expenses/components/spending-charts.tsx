@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { Card } from "@/components/ui/card";
 import type { ExpenseBreakdownBy, ExpenseGroupBy } from "@/features/expenses/schemas";
 import type { BreakdownItem, PeriodBucket } from "@/features/expenses/service";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
@@ -94,7 +95,7 @@ export function SpendingCharts({
       aria-label={t.expenses.weeklySpending}
       className="grid grid-cols-1 gap-5 lg:grid-cols-12"
     >
-      <div className="min-w-0 rounded-[var(--radius)] border border-border bg-card p-4 sm:p-5 lg:col-span-7">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
           <div>
             <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
@@ -206,9 +207,9 @@ export function SpendingCharts({
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="min-w-0 rounded-[var(--radius)] border border-border bg-card p-4 sm:p-5 lg:col-span-5">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-5">
         <div className="flex items-baseline justify-between gap-2 border-b border-border pb-3">
           <div>
             <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
@@ -291,7 +292,7 @@ export function SpendingCharts({
             ) : null}
           </div>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

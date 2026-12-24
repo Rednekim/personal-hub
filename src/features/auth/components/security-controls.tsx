@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/features/auth/lib/auth-client";
 import {
@@ -361,14 +363,14 @@ export function SecurityControls({
                 <label htmlFor="sec-current-password" className="text-[13px] font-medium">
                   {t.security.currentPassword}
                 </label>
-                <input
+                <Input
                   id="sec-current-password"
                   type="password"
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
                   required
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9"
+                  className="h-10 w-full sm:h-9"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -376,7 +378,7 @@ export function SecurityControls({
                   <label htmlFor="sec-new-password" className="text-[13px] font-medium">
                     {t.security.newPassword}
                   </label>
-                  <input
+                  <Input
                     id="sec-new-password"
                     type="password"
                     autoComplete="new-password"
@@ -384,14 +386,14 @@ export function SecurityControls({
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9"
+                    className="h-10 w-full sm:h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="sec-confirm-password" className="text-[13px] font-medium">
                     {t.security.confirmPassword}
                   </label>
-                  <input
+                  <Input
                     id="sec-confirm-password"
                     type="password"
                     autoComplete="new-password"
@@ -399,7 +401,7 @@ export function SecurityControls({
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9"
+                    className="h-10 w-full sm:h-9"
                   />
                 </div>
               </div>
@@ -423,9 +425,9 @@ export function SecurityControls({
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle as="h2">{t.security.twoFactorTitle}</CardTitle>
-            <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium">
+            <Badge variant={twoFactorEnabled ? "default" : "muted"} size="sm">
               {twoFactorEnabled ? t.security.enabledBadge : t.security.disabledBadge}
-            </span>
+            </Badge>
           </div>
           <CardDescription>{t.security.twoFactorDescription}</CardDescription>
         </CardHeader>
@@ -451,7 +453,7 @@ export function SecurityControls({
                   <label htmlFor="sec-totp-verify" className="text-[13px] font-medium">
                     {t.twoFactor.totpCodeLabel}
                   </label>
-                  <input
+                  <Input
                     id="sec-totp-verify"
                     type="text"
                     inputMode="numeric"
@@ -460,7 +462,7 @@ export function SecurityControls({
                     onChange={(event) => setVerifyCode(event.target.value)}
                     placeholder="123456"
                     required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 font-mono text-sm tracking-widest sm:h-9 sm:max-w-[180px]"
+                    className="h-10 w-full font-mono tracking-widest sm:h-9 sm:max-w-[180px]"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -487,14 +489,14 @@ export function SecurityControls({
                   <label htmlFor="sec-twofactor-regen-password" className="text-[13px] font-medium">
                     {t.security.currentPassword}
                   </label>
-                  <input
+                  <Input
                     id="sec-twofactor-regen-password"
                     type="password"
                     autoComplete="current-password"
                     value={twoFactorPassword}
                     onChange={(event) => setTwoFactorPassword(event.target.value)}
                     required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9 sm:max-w-xs"
+                    className="h-10 w-full sm:h-9 sm:max-w-xs"
                   />
                 </div>
                 <Button
@@ -524,14 +526,14 @@ export function SecurityControls({
                       >
                         {t.security.currentPassword}
                       </label>
-                      <input
+                      <Input
                         id="sec-twofactor-disable-password"
                         type="password"
                         autoComplete="current-password"
                         value={disablePassword}
                         onChange={(event) => setDisablePassword(event.target.value)}
                         required
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9 sm:max-w-xs"
+                        className="h-10 w-full sm:h-9 sm:max-w-xs"
                       />
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -578,14 +580,14 @@ export function SecurityControls({
                   {t.security.currentPassword}
                 </label>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <input
+                  <Input
                     id="sec-twofactor-enable-password"
                     type="password"
                     autoComplete="current-password"
                     value={twoFactorPassword}
                     onChange={(event) => setTwoFactorPassword(event.target.value)}
                     required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9 sm:max-w-xs"
+                    className="h-10 w-full sm:h-9 sm:max-w-xs"
                   />
                   <Button
                     type="submit"
@@ -666,9 +668,9 @@ export function SecurityControls({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{deviceLabel}</span>
                         {isCurrent ? (
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
+                          <Badge variant="neutral" size="xs">
                             {t.security.currentSessionBadge}
-                          </span>
+                          </Badge>
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">

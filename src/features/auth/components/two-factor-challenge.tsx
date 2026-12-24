@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { authClient } from "@/features/auth/lib/auth-client";
 import { backupCodeSchema, totpCodeSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
@@ -77,16 +78,17 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
         <label htmlFor="two-factor-code" className="text-[13px] font-medium">
           {useBackup ? t.twoFactor.backupCodeLabel : t.twoFactor.totpCodeLabel}
         </label>
-        <input
+        <Input
           id="two-factor-code"
           type="text"
+          controlSize="lg"
           inputMode={useBackup ? "text" : "numeric"}
           autoComplete="one-time-code"
           value={code}
           onChange={(event) => setCode(event.target.value)}
           placeholder={useBackup ? "xxxxxxxx" : "123456"}
           required
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 font-mono text-[15px] tracking-widest"
+          className="w-full font-mono tracking-widest"
         />
       </div>
 

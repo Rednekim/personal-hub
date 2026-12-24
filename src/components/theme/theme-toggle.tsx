@@ -2,6 +2,7 @@
 
 import { Monitor, Moon, Sun } from "lucide-react";
 
+import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -50,41 +51,32 @@ export function ThemeSelector({ className }: ThemeSelectorProps) {
   const { theme, setTheme } = useTheme();
   const { t } = useLocale();
 
-  const options: ReadonlyArray<{ id: ThemeMode; label: string; icon: typeof Sun }> = [
-    { id: "light", label: t.account.themeLight, icon: Sun },
-    { id: "dark", label: t.account.themeDark, icon: Moon },
-    { id: "system", label: t.account.themeSystem, icon: Monitor },
+  const options: ReadonlyArray<SegmentedOption<ThemeMode>> = [
+    {
+      value: "light",
+      label: t.account.themeLight,
+      icon: <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    },
+    {
+      value: "dark",
+      label: t.account.themeDark,
+      icon: <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    },
+    {
+      value: "system",
+      label: t.account.themeSystem,
+      icon: <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    },
   ];
 
   return (
-    <fieldset
-      aria-label={t.account.themeTitle}
-      className={cn(
-        "inline-flex flex-wrap rounded-full border border-border bg-muted p-0.5",
-        className,
-      )}
-    >
-      {options.map((option) => {
-        const Icon = option.icon;
-        const active = theme === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setTheme(option.id)}
-            className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150 md:min-h-8 md:px-3",
-              active
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{option.label}</span>
-          </button>
-        );
-      })}
-    </fieldset>
+    <SegmentedControl
+      ariaLabel={t.account.themeTitle}
+      value={theme}
+      options={options}
+      onChange={setTheme}
+      size="responsive"
+      className={className}
+    />
   );
 }

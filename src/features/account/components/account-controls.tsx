@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { deleteAccount, exportUserData } from "@/features/account/actions";
 import { useLocale } from "@/lib/i18n/context";
 
@@ -117,13 +118,13 @@ export function AccountControls() {
                 {t.account.deleteConfirmLabel}
               </label>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <input
+                <Input
                   id="delete-account-confirm"
                   type="text"
                   value={confirmation}
                   onChange={(event) => setConfirmation(event.target.value)}
                   placeholder="DELETE"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm sm:h-9 sm:max-w-xs"
+                  className="h-10 w-full sm:h-9 sm:max-w-xs"
                 />
                 <Button
                   type="submit"

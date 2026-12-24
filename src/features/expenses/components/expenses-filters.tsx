@@ -4,6 +4,10 @@ import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { ExpenseBreakdownBy, ExpenseGroupBy } from "@/features/expenses/schemas";
 import { formatMonthLabel } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -85,113 +89,75 @@ export function ExpensesFilters({
     <section
       aria-label={t.expenses.timeGrouping}
       className={cn(
-        "space-y-3 rounded-[var(--radius)] border border-border bg-card p-3.5 sm:p-4 transition-opacity duration-150",
+        cardSurfaceClass,
+        "space-y-3 p-3.5 transition-opacity duration-150 sm:p-4",
         isPending && "opacity-75",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             aria-label={t.expenses.olderMonth}
             disabled={!olderMonth}
             onClick={() => updateParams({ month: olderMonth })}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+            className="bg-background"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
 
           <label htmlFor="expenses-month-select" className="sr-only">
             {t.expenses.selectMonth}
           </label>
-          <select
+          <Select
             id="expenses-month-select"
+            shape="pill"
             value={activeMonth}
             onChange={(event) => updateParams({ month: event.target.value })}
-            className="tabular-nums h-9 rounded-full border border-input bg-background px-3.5 text-[14px] font-medium text-foreground"
+            className="tabular-nums px-3.5 font-medium"
           >
             {availableMonths.map((monthKey) => (
               <option key={monthKey} value={monthKey}>
                 {formatMonthLabel(monthKey, locale)}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             aria-label={t.expenses.newerMonth}
             disabled={!newerMonth}
             onClick={() => updateParams({ month: newerMonth })}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-input bg-background text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+            className="bg-background"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <fieldset
-            aria-label={t.expenses.timeGrouping}
-            className="inline-flex rounded-full border border-border bg-muted p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={groupBy === "week"}
-              onClick={() => updateParams({ groupBy: "week" })}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
-                groupBy === "week"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.expenses.week}
-            </button>
-            <button
-              type="button"
-              aria-pressed={groupBy === "month"}
-              onClick={() => updateParams({ groupBy: "month" })}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
-                groupBy === "month"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.expenses.month}
-            </button>
-          </fieldset>
+          <SegmentedControl
+            ariaLabel={t.expenses.timeGrouping}
+            value={groupBy}
+            options={[
+              { value: "week", label: t.expenses.week },
+              { value: "month", label: t.expenses.month },
+            ]}
+            onChange={(next) => updateParams({ groupBy: next })}
+          />
 
-          <fieldset
-            aria-label={t.expenses.breakdownGrouping}
-            className="inline-flex rounded-full border border-border bg-muted p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={breakdownBy === "category"}
-              onClick={() => updateParams({ breakdownBy: "category" })}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
-                breakdownBy === "category"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.expenses.categoryLabel}
-            </button>
-            <button
-              type="button"
-              aria-pressed={breakdownBy === "merchant"}
-              onClick={() => updateParams({ breakdownBy: "merchant" })}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-150",
-                breakdownBy === "merchant"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.expenses.merchantLabel}
-            </button>
-          </fieldset>
+          <SegmentedControl
+            ariaLabel={t.expenses.breakdownGrouping}
+            value={breakdownBy}
+            options={[
+              { value: "category", label: t.expenses.categoryLabel },
+              { value: "merchant", label: t.expenses.merchantLabel },
+            ]}
+            onChange={(next) => updateParams({ breakdownBy: next })}
+          />
         </div>
       </div>
 
@@ -200,11 +166,12 @@ export function ExpensesFilters({
           <label htmlFor="expenses-category-filter" className="text-[13px] text-muted-foreground">
             {t.expenses.categoryLabel}
           </label>
-          <select
+          <Select
             id="expenses-category-filter"
+            shape="pill"
             value={activeCategory ?? ""}
             onChange={(event) => updateParams({ category: event.target.value || undefined })}
-            className="h-9 rounded-full border border-input bg-background px-3 text-[13px] text-foreground"
+            className="text-[13px]"
           >
             <option value="">{t.expenses.allCategories}</option>
             {categoriesPresent.map((cat) => (
@@ -212,7 +179,7 @@ export function ExpensesFilters({
                 {categoryLabels[cat] ?? cat}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <form
@@ -227,9 +194,10 @@ export function ExpensesFilters({
               className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            <input
+            <Input
               id="expenses-merchant-search"
               type="search"
+              shape="pill"
               value={searchValue}
               onChange={(event) => {
                 const nextVal = event.target.value;
@@ -240,28 +208,27 @@ export function ExpensesFilters({
                 }
               }}
               placeholder={t.expenses.searchPlaceholder}
-              className="h-9 w-full rounded-full border border-input bg-background pl-9 pr-3 text-[13px] text-foreground"
+              className="w-full pl-9 text-[13px]"
             />
           </div>
-          <button
-            type="submit"
-            className="h-9 shrink-0 rounded-full border border-input bg-background px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-          >
+          <Button type="submit" variant="outline" className="shrink-0 bg-background text-[13px]">
             {t.expenses.apply}
-          </button>
+          </Button>
         </form>
 
         {activeMerchant ? (
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => updateParams({ merchant: undefined })}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-muted px-3 text-[13px] font-medium text-foreground hover:bg-background"
+            className="border border-border text-[13px]"
           >
             <span>
               {t.expenses.merchantLabel}: {activeMerchant}
             </span>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         ) : null}
 
         {hasFilters ? (

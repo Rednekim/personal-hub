@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { cardSurfaceClass } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
 import { deleteExpenseAction, updateExpenseCategoryAction } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES } from "@/features/expenses/schemas";
 import type { ExpenseRecord } from "@/features/expenses/service";
 import { normalizeCurrency } from "@/lib/currency";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 
 interface ExpenseLedgerProps {
   expenses: ExpenseRecord[];
@@ -96,7 +99,7 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
   return (
     <section
       aria-label={t.expenses.ledgerTitle}
-      className="overflow-hidden rounded-[var(--radius)] border border-border bg-card"
+      className={cn(cardSurfaceClass, "overflow-hidden")}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
@@ -142,19 +145,20 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                         ) : null}
                       </td>
                       <td className="px-3 py-3">
-                        <select
+                        <Select
                           aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
+                          shape="pill"
+                          controlSize="sm"
                           value={item.category}
                           disabled={busy}
                           onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                          className="h-8 rounded-full border border-input bg-background px-2.5 text-[13px] text-foreground disabled:opacity-50"
                         >
                           {EXPENSE_CATEGORIES.map((cat) => (
                             <option key={cat} value={cat}>
                               {categoryLabels[cat] ?? cat}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="tabular-nums whitespace-nowrap px-3 py-3 text-right font-medium text-foreground">
                         {hasConvertedSnapshot(item, defaultCurrency) &&
@@ -235,19 +239,20 @@ export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps)
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <select
+                    <Select
                       aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
+                      shape="pill"
                       value={item.category}
                       disabled={busy}
                       onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                      className="h-9 rounded-full border border-input bg-background px-3 text-[13px] text-foreground disabled:opacity-50"
+                      className="text-[13px]"
                     >
                       {EXPENSE_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
                           {categoryLabels[cat] ?? cat}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <button
                       type="button"
                       aria-label={`${t.expenses.remove} ${item.merchant}`}

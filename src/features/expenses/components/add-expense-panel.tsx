@@ -5,10 +5,13 @@ import { type FormEvent, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
 import { createManualExpenseAction } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/schemas";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 
 interface AddExpensePanelProps {
   defaultCurrency: string;
@@ -72,10 +75,7 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
   }
 
   return (
-    <section
-      aria-label={t.expenses.addExpenseTitle}
-      className="rounded-[var(--radius)] border border-border bg-card p-5"
-    >
+    <section aria-label={t.expenses.addExpenseTitle} className={cn(cardSurfaceClass, "p-5")}>
       <div className="mb-4 space-y-1">
         <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.expenses.addExpenseTitle}</h2>
         <p className="text-[14px] text-muted-foreground">{t.expenses.addExpenseDesc}</p>
@@ -87,80 +87,80 @@ export function AddExpensePanel({ defaultCurrency, onSaved }: AddExpensePanelPro
       >
         <label className="space-y-1.5 text-[13px] font-medium text-foreground">
           <span>{t.expenses.fieldDate}</span>
-          <input
+          <Input
             type="date"
             required
             value={occurredDate}
             onChange={(event) => setOccurredDate(event.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="w-full"
           />
         </label>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground lg:col-span-2">
           <span>{t.expenses.fieldMerchant}</span>
-          <input
+          <Input
             type="text"
             required
             maxLength={160}
             value={merchant}
             onChange={(event) => setMerchant(event.target.value)}
             placeholder={t.expenses.fieldMerchantPlaceholder}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="w-full"
           />
         </label>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground">
           <span>{t.expenses.fieldCategory}</span>
-          <select
+          <Select
             value={category}
             onChange={(event) => setCategory(event.target.value as ExpenseCategory)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="w-full"
           >
             {EXPENSE_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
                 {categoryLabels[cat] ?? cat}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground">
           <span>{t.expenses.fieldAmount}</span>
-          <input
+          <Input
             type="text"
             inputMode="decimal"
             required
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="0.00"
-            className="tabular-nums h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="tabular-nums w-full"
           />
         </label>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground">
           <span>{t.expenses.fieldCurrency}</span>
-          <select
+          <Select
             value={currency}
             onChange={(event) => setCurrency(event.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="w-full"
           >
             {SUPPORTED_CURRENCIES.map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="space-y-1.5 text-[13px] font-medium text-foreground sm:col-span-2 lg:col-span-5">
           <span>{t.expenses.fieldDescription}</span>
-          <input
+          <Input
             type="text"
             maxLength={300}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             placeholder={t.expenses.fieldDescriptionPlaceholder}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-[14px] text-foreground"
+            className="w-full"
           />
         </label>
 

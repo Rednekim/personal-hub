@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/server/i18n";
 
@@ -28,7 +30,7 @@ export default async function HomePage() {
         aria-label="Workspace preview"
         className="grid gap-6 border-t border-border pt-10 md:grid-cols-2"
       >
-        <div className="space-y-4 rounded-[var(--radius)] border border-border bg-card p-6">
+        <Card className="space-y-4 p-6">
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.home.expensesTitle}</h2>
             <span className="tabular-nums text-[15px] font-semibold text-foreground">
@@ -52,14 +54,14 @@ export default async function HomePage() {
               <div className="h-1.5 w-1/5 rounded-full bg-primary" />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="space-y-4 rounded-[var(--radius)] border border-border bg-card p-6">
+        <Card className="space-y-4 p-6">
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.home.remindersTitle}</h2>
-            <span className="tabular-nums rounded-full bg-danger-soft px-2.5 py-0.5 text-[12.5px] font-semibold text-destructive">
+            <Badge variant="danger" size="md">
               {t.home.remindersArmed}
-            </span>
+            </Badge>
           </div>
           <p className="text-[15px] text-muted-foreground">{t.home.remindersDesc}</p>
           <ul className="divide-y divide-border pt-1 text-[15px]">
@@ -76,7 +78,7 @@ export default async function HomePage() {
               </span>
             </li>
           </ul>
-        </div>
+        </Card>
       </section>
     </article>
   );

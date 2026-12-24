@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authClient } from "@/features/auth/lib/auth-client";
 import { signInSchema, signUpSchema } from "@/features/auth/schemas";
@@ -170,14 +171,15 @@ export function AuthForm({
             <label htmlFor="auth-name" className="text-[13px] font-medium">
               {t.auth.nameLabel}
             </label>
-            <input
+            <Input
               id="auth-name"
               type="text"
+              controlSize="lg"
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
               autoComplete="name"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-[15px]"
+              className="w-full"
             />
           </div>
         ) : null}
@@ -186,14 +188,15 @@ export function AuthForm({
           <label htmlFor="auth-email" className="text-[13px] font-medium">
             {t.auth.emailLabel}
           </label>
-          <input
+          <Input
             id="auth-email"
             type="email"
+            controlSize="lg"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
             autoComplete="email"
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-[15px]"
+            className="w-full"
           />
         </div>
 
@@ -201,15 +204,16 @@ export function AuthForm({
           <label htmlFor="auth-password" className="text-[13px] font-medium">
             {t.auth.passwordLabel}
           </label>
-          <input
+          <Input
             id="auth-password"
             type="password"
+            controlSize="lg"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
             autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-1.5 text-[15px]"
+            className="w-full"
           />
         </div>
 

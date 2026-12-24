@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -67,12 +68,14 @@ export function AppShell({
                 <span className="truncate">{item.label}</span>
                 {item.badgeCount > 0 ? (
                   <>
-                    <span
+                    <Badge
+                      variant="danger"
+                      size="sm"
                       aria-hidden="true"
-                      className="tabular-nums ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-danger-soft px-1.5 py-0.5 text-[12px] font-semibold text-destructive"
+                      className="ml-auto min-w-5 px-1.5"
                     >
                       {item.badgeCount}
-                    </span>
+                    </Badge>
                     <span className="sr-only">
                       {` (${item.badgeCount} ${t.reminders.overdueSummary})`}
                     </span>
@@ -146,12 +149,14 @@ export function AppShell({
                 <span className="relative">
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {item.badgeCount > 0 ? (
-                    <span
+                    <Badge
+                      variant="danger"
+                      size="xs"
                       aria-hidden="true"
-                      className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-soft px-1 text-[10px] font-semibold text-destructive"
+                      className="absolute -right-2 -top-1.5 h-4 px-1 text-[10px]"
                     >
                       {item.badgeCount}
-                    </span>
+                    </Badge>
                   ) : null}
                 </span>
                 <span>

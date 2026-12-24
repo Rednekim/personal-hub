@@ -4,10 +4,12 @@ import { Plus, Upload, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Card, cardSurfaceClass } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { ExpensesPageData } from "@/features/expenses/queries";
 import { formatMoney, formatMonthLabel } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 
 import { AddExpensePanel } from "./add-expense-panel";
 import { ExpenseLedger } from "./expense-ledger";
@@ -82,7 +84,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
       ) : null}
 
       <section aria-label={t.expenses.totalSpent} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 sm:p-5">
+        <Card className="p-4 sm:p-5">
           <p className="text-[13px] text-muted-foreground">{t.expenses.totalSpent}</p>
           <p className="tabular-nums mt-1 font-display text-2xl font-bold tracking-[-0.03em]">
             {formatMoney(data.summary.primaryTotalCents, data.summary.primaryCurrency, locale)}
@@ -95,17 +97,17 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
                 .join(", ")}
             </p>
           ) : null}
-        </div>
+        </Card>
 
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 sm:p-5">
+        <Card className="p-4 sm:p-5">
           <p className="text-[13px] text-muted-foreground">{t.expenses.transactions}</p>
           <p className="tabular-nums mt-1 font-display text-2xl font-bold tracking-[-0.03em]">
             {data.summary.transactionCount}
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground">{t.expenses.deduplicatedNote}</p>
-        </div>
+        </Card>
 
-        <div className="rounded-[var(--radius)] border border-border bg-card p-4 sm:p-5">
+        <Card className="p-4 sm:p-5">
           <p className="text-[13px] text-muted-foreground">
             {data.breakdownBy === "category" ? t.expenses.topCategory : t.expenses.topMerchant}
           </p>
@@ -117,13 +119,16 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               ? `${formatMoney(topDriver.totalCents, topDriver.currency, locale)} (${topDriver.sharePercent}%)`
               : t.expenses.importHint}
           </p>
-        </div>
+        </Card>
       </section>
 
       {isZeroExpenses ? (
         <section
           aria-label={t.expenses.emptyExpensesTitle}
-          className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius)] border border-border bg-card px-6 py-12 text-center"
+          className={cn(
+            cardSurfaceClass,
+            "flex flex-col items-center justify-center gap-4 px-6 py-12 text-center",
+          )}
         >
           <div className="space-y-1">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
 import {
   type ImportOutcome,
   importStatementAction,
@@ -14,6 +15,7 @@ import {
 import type { ExpenseImportRecord } from "@/features/expenses/service";
 import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
@@ -109,11 +111,7 @@ export function ImportStatementPanel({
   return (
     <section
       aria-label={t.expenses.importPanelTitle}
-      className={
-        embedded
-          ? "space-y-5"
-          : "space-y-5 rounded-[var(--radius)] border border-border bg-card p-5 sm:p-6"
-      }
+      className={embedded ? "space-y-5" : cn(cardSurfaceClass, "space-y-5 p-5 sm:p-6")}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         {!embedded ? (

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { ThemeSelector } from "@/components/theme/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountControls } from "@/features/account/components/account-controls";
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
@@ -98,9 +99,9 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
             <div className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{t.account.signInMethodLabel}</dt>
               <dd>
-                <span className="inline-block rounded bg-muted px-2 py-0.5 text-xs font-medium">
+                <Badge variant="neutral" size="sm">
                   {signInMethod}
-                </span>
+                </Badge>
               </dd>
             </div>
           </dl>
