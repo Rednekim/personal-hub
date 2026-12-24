@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 import {
   isThemeMode,
@@ -129,17 +130,50 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function updateThemePreference(mode: ThemeMode): void {
-  memoryTheme = mode;
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-  } catch {
-    // Storage may be unavailable in restricted contexts; memoryTheme preserves state.
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
   }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function updateThemePreference(mode: ThemeMode): void {
+  const prevResolved = getClientSnapshot().resolvedTheme;
   const resolvedTheme = resolveThemeMode(mode, readPrefersDark());
-  cachedSnapshot = { theme: mode, resolvedTheme };
-  applyThemeToDocument(resolvedTheme);
-  notifyListeners();
+
+  const persistAndCommit = (sync: boolean) => {
+    memoryTheme = mode;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // Storage may be unavailable in restricted contexts; memoryTheme preserves state.
+    }
+    cachedSnapshot = { theme: mode, resolvedTheme };
+    applyThemeToDocument(resolvedTheme);
+    if (sync) {
+      flushSync(notifyListeners);
+    } else {
+      notifyListeners();
+    }
+  };
+
+  if (
+    prevResolved !== resolvedTheme &&
+    typeof document !== "undefined" &&
+    typeof document.startViewTransition === "function" &&
+    !prefersReducedMotion()
+  ) {
+    try {
+      document.startViewTransition(() => {
+        persistAndCommit(true);
+      });
+      return;
+    } catch {
+      // Fall back to synchronous update if a transition cannot start.
+    }
+  }
+
+  persistAndCommit(false);
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
