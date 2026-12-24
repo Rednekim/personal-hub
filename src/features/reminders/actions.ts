@@ -368,7 +368,7 @@ export async function savePushSubscriptionAction(input: {
   p256dh: string;
   auth: string;
   userAgent?: string;
-}): Promise<ActionResult<{ saved: true }>> {
+}): Promise<ActionResult<{ saved: true; alreadyRegistered: boolean }>> {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
@@ -380,7 +380,7 @@ export async function savePushSubscriptionAction(input: {
       return { ok: false, error: "Invalid push subscription details." };
     }
 
-    await db
+    const inserted = await db
       .insert(pushSubscription)
       .values({
         id: crypto.randomUUID(),
@@ -392,10 +392,11 @@ export async function savePushSubscriptionAction(input: {
       })
       .onConflictDoNothing({
         target: [pushSubscription.userId, pushSubscription.endpoint],
-      });
+      })
+      .returning({ id: pushSubscription.id });
 
     revalidatePath("/reminders");
-    return { ok: true, data: { saved: true } };
+    return { ok: true, data: { saved: true, alreadyRegistered: inserted.length === 0 } };
   } catch (error) {
     logger.error("reminders.push_subscribe_failed", { error });
     return { ok: false, error: "Could not save push subscription." };

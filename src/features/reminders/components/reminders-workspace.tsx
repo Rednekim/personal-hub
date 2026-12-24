@@ -564,6 +564,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
           <NotificationCenter
             logs={data.notificationLogs}
             pushSubscriptionCount={data.pushSubscriptionCount}
+            pushSubscriptionEndpoints={data.pushSubscriptionEndpoints}
             capabilities={data.deliveryCapabilities}
             embedded
           />

@@ -393,6 +393,7 @@ export const enDictionary = {
     pushPreview: "Local browser & preview log",
     devicesRegistered: "device(s) registered",
     enablePush: "Enable push alerts",
+    pushDeviceRegistered: "Device registered",
     runDueNow: "Run due alerts now",
     recentLogHeading: "Recent delivery log (live & local preview)",
     noLogsYet:
@@ -402,6 +403,7 @@ export const enDictionary = {
     checkPreviewBelow: "Check the delivery preview below.",
     attachedPrefix: "Attached",
     pushSaved: "Browser Web Push subscription saved.",
+    pushAlreadyRegistered: "This device is already registered for push alerts.",
     pushPreviewSaved:
       "Push preview device registered locally (set VAPID keys in .env for live remote Web Push).",
     pushFailed: "Could not enable push notifications in this browser.",

@@ -396,6 +396,7 @@ export const itDictionary: Dictionary = {
     pushPreview: "Browser locale e registro anteprima",
     devicesRegistered: "dispositivo/i registrati",
     enablePush: "Attiva notifiche push",
+    pushDeviceRegistered: "Dispositivo registrato",
     runDueNow: "Esegui avvisi ora",
     recentLogHeading: "Registro invii recenti (reali e anteprima locale)",
     noLogsYet:
@@ -405,6 +406,7 @@ export const itDictionary: Dictionary = {
     checkPreviewBelow: "Controlla l'anteprima invii qui sotto.",
     attachedPrefix: "Allegato",
     pushSaved: "Sottoscrizione Web Push del browser salvata.",
+    pushAlreadyRegistered: "Questo dispositivo è già registrato per le notifiche push.",
     pushPreviewSaved:
       "Dispositivo di anteprima push registrato in locale (imposta le chiavi VAPID in .env per push remoti).",
     pushFailed: "Impossibile attivare le notifiche push in questo browser.",

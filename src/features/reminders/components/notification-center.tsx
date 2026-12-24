@@ -1,7 +1,7 @@
 "use client";
 
-import { BellRing, Mail, Play } from "lucide-react";
-import { useState } from "react";
+import { BellRing, Check, Mail, Play } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,13 @@ import {
   dispatchDueRemindersAction,
   savePushSubscriptionAction,
 } from "@/features/reminders/actions";
+import {
+  buildPreviewPushEndpoint,
+  getBrowserStorage,
+  getOrCreatePreviewDeviceId,
+  getStoredPreviewDeviceId,
+  isEndpointRegistered,
+} from "@/features/reminders/lib/push-device";
 import type { NotificationLogView } from "@/features/reminders/queries";
 import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -18,6 +25,7 @@ import { cn } from "@/lib/utils";
 interface NotificationCenterProps {
   logs: NotificationLogView[];
   pushSubscriptionCount: number;
+  pushSubscriptionEndpoints: string[];
   capabilities: {
     emailLive: boolean;
     pushLive: boolean;
@@ -40,18 +48,64 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 export function NotificationCenter({
   logs,
   pushSubscriptionCount,
+  pushSubscriptionEndpoints,
   capabilities,
   embedded = false,
 }: NotificationCenterProps) {
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
+  const [currentDeviceRegistered, setCurrentDeviceRegistered] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const deviceUnit =
     pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkCurrentDevice() {
+      if (typeof window === "undefined") {
+        return;
+      }
+
+      if ("serviceWorker" in navigator && "PushManager" in window && capabilities.vapidPublicKey) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const existingSub = reg ? await reg.pushManager.getSubscription() : null;
+          if (!cancelled) {
+            setCurrentDeviceRegistered(
+              isEndpointRegistered(existingSub?.endpoint, pushSubscriptionEndpoints),
+            );
+          }
+        } catch {
+          if (!cancelled) {
+            setCurrentDeviceRegistered(false);
+          }
+        }
+        return;
+      }
+
+      const previewDeviceId = getStoredPreviewDeviceId(getBrowserStorage());
+      const previewEndpoint = previewDeviceId ? buildPreviewPushEndpoint(previewDeviceId) : null;
+      if (!cancelled) {
+        setCurrentDeviceRegistered(
+          isEndpointRegistered(previewEndpoint, pushSubscriptionEndpoints),
+        );
+      }
+    }
+
+    void checkCurrentDevice();
+    return () => {
+      cancelled = true;
+    };
+  }, [capabilities.vapidPublicKey, pushSubscriptionEndpoints]);
+
   async function handleEnablePush() {
+    if (currentDeviceRegistered) {
+      return;
+    }
+
     setError(null);
     setFeedback(null);
     setBusy(true);
@@ -73,10 +127,13 @@ export function NotificationCenter({
       ) {
         const reg = await navigator.serviceWorker.ready;
         const appServerKey = urlBase64ToUint8Array(capabilities.vapidPublicKey);
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: appServerKey.buffer as ArrayBuffer,
-        });
+        const existingSub = await reg.pushManager.getSubscription();
+        const sub =
+          existingSub ??
+          (await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey.buffer as ArrayBuffer,
+          }));
         const json = sub.toJSON();
         const result = await savePushSubscriptionAction({
           endpoint: sub.endpoint,
@@ -87,14 +144,22 @@ export function NotificationCenter({
         if (!result.ok) {
           setError(result.error);
           toast.error(result.error);
-          setBusy(false);
           return;
         }
-        setFeedback(t.reminders.pushSaved);
-        toast.success(t.reminders.pushSaved);
+        setCurrentDeviceRegistered(true);
+        const message = result.data.alreadyRegistered
+          ? t.reminders.pushAlreadyRegistered
+          : t.reminders.pushSaved;
+        setFeedback(message);
+        if (result.data.alreadyRegistered) {
+          toast.info(message);
+        } else {
+          toast.success(message);
+        }
       } else {
+        const deviceId = getOrCreatePreviewDeviceId(getBrowserStorage());
         const result = await savePushSubscriptionAction({
-          endpoint: `https://push.personalhub.local/browser-preview/${crypto.randomUUID()}`,
+          endpoint: buildPreviewPushEndpoint(deviceId),
           p256dh: "local-preview-p256dh",
           auth: "local-preview-auth",
           userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
@@ -102,11 +167,18 @@ export function NotificationCenter({
         if (!result.ok) {
           setError(result.error);
           toast.error(result.error);
-          setBusy(false);
           return;
         }
-        setFeedback(t.reminders.pushPreviewSaved);
-        toast.success(t.reminders.pushPreviewSaved);
+        setCurrentDeviceRegistered(true);
+        const message = result.data.alreadyRegistered
+          ? t.reminders.pushAlreadyRegistered
+          : t.reminders.pushPreviewSaved;
+        setFeedback(message);
+        if (result.data.alreadyRegistered) {
+          toast.info(message);
+        } else {
+          toast.success(message);
+        }
       }
     } catch {
       setError(t.reminders.pushFailed);
@@ -172,11 +244,17 @@ export function NotificationCenter({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy}
+            disabled={busy || currentDeviceRegistered}
             onClick={handleEnablePush}
           >
-            <BellRing className="h-4 w-4" aria-hidden="true" />
-            <span>{t.reminders.enablePush}</span>
+            {currentDeviceRegistered ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <BellRing className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>
+              {currentDeviceRegistered ? t.reminders.pushDeviceRegistered : t.reminders.enablePush}
+            </span>
           </Button>
           <Button
             type="button"
