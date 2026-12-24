@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildPreviewPushEndpoint,
+  getBrowserStorage,
   getOrCreatePreviewDeviceId,
   getStoredPreviewDeviceId,
   isEndpointRegistered,
@@ -21,6 +22,27 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
 describe("push-device helpers", () => {
   beforeEach(() => {
     resetMemoryPreviewDeviceIdForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("safely resolves browser storage when available or blocked", () => {
+    expect(getBrowserStorage()).toBeNull();
+
+    const fakeStorage = createMemoryStorage();
+    vi.stubGlobal("window", { localStorage: fakeStorage });
+    expect(getBrowserStorage()).toBe(fakeStorage);
+
+    const blockedWindow = {};
+    Object.defineProperty(blockedWindow, "localStorage", {
+      get() {
+        throw new Error("SecurityError");
+      },
+    });
+    vi.stubGlobal("window", blockedWindow);
+    expect(getBrowserStorage()).toBeNull();
   });
 
   it("persists a preview device ID on first use and reuses it on subsequent calls", () => {
