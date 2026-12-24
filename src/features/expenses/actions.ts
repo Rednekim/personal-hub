@@ -18,11 +18,6 @@ import {
 import { logger } from "@/server/logger";
 
 import {
-  buildSampleStatementPdfBytes,
-  SAMPLE_INITIAL_CSV,
-  SAMPLE_OVERLAP_CSV,
-} from "./lib/sample-statements";
-import {
   type CreateManualExpenseInput,
   createManualExpenseSchema,
   deleteExpenseSchema,
@@ -247,43 +242,6 @@ export async function importStatementAction(
   } catch (error) {
     logger.error("expenses.import_failed", { error });
     return { ok: false, error: "Could not process the uploaded statement." };
-  }
-}
-
-/** Loads built-in sample CSV, overlapping CSV, or sample PDF statements for instant testing. */
-export async function loadSampleStatementAction(
-  mode: "initial" | "overlap" | "pdf",
-): Promise<ActionResult<ImportOutcome>> {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Sign in to import statements." };
-    }
-
-    if (mode === "pdf") {
-      return await persistStatementImport(
-        session.user.id,
-        "viseca-nov-2026.pdf",
-        buildSampleStatementPdfBytes(),
-      );
-    }
-
-    if (mode === "overlap") {
-      return await persistStatementImport(
-        session.user.id,
-        "ubs-nov-overlap-2026.csv",
-        new TextEncoder().encode(SAMPLE_OVERLAP_CSV),
-      );
-    }
-
-    return await persistStatementImport(
-      session.user.id,
-      "ubs-oct-nov-2026.csv",
-      new TextEncoder().encode(SAMPLE_INITIAL_CSV),
-    );
-  } catch (error) {
-    logger.error("expenses.sample_import_failed", { error, mode });
-    return { ok: false, error: "Could not import sample statement." };
   }
 }
 

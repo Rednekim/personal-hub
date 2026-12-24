@@ -9,7 +9,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -20,11 +19,7 @@ import { cardSurfaceClass } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import {
-  createReminderAction,
-  loadSampleRemindersAction,
-  toggleReminderStatusAction,
-} from "@/features/reminders/actions";
+import { createReminderAction, toggleReminderStatusAction } from "@/features/reminders/actions";
 import type { RemindersPageData, ReminderView } from "@/features/reminders/queries";
 import { formatRelativeCountdown, formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -265,26 +260,6 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     }
   }
 
-  async function handleLoadSamples() {
-    setError(null);
-    setBusy(true);
-    try {
-      const result = await loadSampleRemindersAction();
-      if (!result.ok) {
-        setError(result.error);
-        toast.error(result.error);
-        return;
-      }
-      toast.success(t.reminders.toastSamplesLoaded);
-    } catch {
-      const message = "Could not load sample reminders. Please try again.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const deviceUnit =
     data.pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
 
@@ -372,10 +347,6 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
             <Button type="button" onClick={() => setSheet({ kind: "create" })}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{t.reminders.newReminder}</span>
-            </Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={handleLoadSamples}>
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>{t.reminders.loadSamples}</span>
             </Button>
           </div>
         </section>
