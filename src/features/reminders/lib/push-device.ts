@@ -1,23 +1,14 @@
+import {
+  readStorageItem,
+  type StorageReader,
+  type StorageReadWriter,
+  writeStorageItem,
+} from "@/lib/browser-storage";
+
 const PUSH_PREVIEW_DEVICE_ID_KEY = "personalhub.pushPreviewDeviceId";
 const PUSH_PREVIEW_ENDPOINT_PREFIX = "https://push.personalhub.local/browser-preview/";
 
-type StorageReader = Pick<Storage, "getItem">;
-type StorageReadWriter = Pick<Storage, "getItem" | "setItem">;
-
 let memoryFallbackDeviceId: string | null = null;
-
-/** Safely returns window.localStorage when accessible, or null if blocked by browser privacy settings. */
-export function getBrowserStorage(): Storage | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** Builds the deterministic local preview push endpoint for a browser device ID. */
 export function buildPreviewPushEndpoint(deviceId: string): string {
@@ -26,18 +17,8 @@ export function buildPreviewPushEndpoint(deviceId: string): string {
 
 /** Reads the persisted preview device ID from storage (falling back to the session ID in memory). */
 export function getStoredPreviewDeviceId(storage?: StorageReader | null): string | null {
-  if (storage) {
-    try {
-      const existing = storage.getItem(PUSH_PREVIEW_DEVICE_ID_KEY)?.trim();
-      if (existing) {
-        return existing;
-      }
-    } catch {
-      // Fall through to in-memory fallback below.
-    }
-  }
-
-  return memoryFallbackDeviceId;
+  const existing = readStorageItem(PUSH_PREVIEW_DEVICE_ID_KEY, storage)?.trim();
+  return existing || memoryFallbackDeviceId;
 }
 
 /** Returns the browser's stable preview device ID, creating and storing one on first use. */
@@ -51,16 +32,10 @@ export function getOrCreatePreviewDeviceId(
   }
 
   const nextId = createId();
-  if (storage) {
-    try {
-      storage.setItem(PUSH_PREVIEW_DEVICE_ID_KEY, nextId);
-      return nextId;
-    } catch {
-      // Fall back to in-memory ID for the rest of this session when storage writes fail.
-    }
+  if (!writeStorageItem(PUSH_PREVIEW_DEVICE_ID_KEY, nextId, storage)) {
+    memoryFallbackDeviceId = nextId;
   }
 
-  memoryFallbackDeviceId = nextId;
   return nextId;
 }
 

@@ -12,7 +12,6 @@ import {
 } from "@/features/reminders/actions";
 import {
   buildPreviewPushEndpoint,
-  getBrowserStorage,
   getOrCreatePreviewDeviceId,
   getStoredPreviewDeviceId,
   isEndpointRegistered,
@@ -86,7 +85,7 @@ export function NotificationCenter({
         return;
       }
 
-      const previewDeviceId = getStoredPreviewDeviceId(getBrowserStorage());
+      const previewDeviceId = getStoredPreviewDeviceId();
       const previewEndpoint = previewDeviceId ? buildPreviewPushEndpoint(previewDeviceId) : null;
       if (!cancelled) {
         setCurrentDeviceRegistered(
@@ -157,7 +156,7 @@ export function NotificationCenter({
           toast.success(message);
         }
       } else {
-        const deviceId = getOrCreatePreviewDeviceId(getBrowserStorage());
+        const deviceId = getOrCreatePreviewDeviceId();
         const result = await savePushSubscriptionAction({
           endpoint: buildPreviewPushEndpoint(deviceId),
           p256dh: "local-preview-p256dh",
