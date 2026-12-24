@@ -83,6 +83,11 @@ export const enDictionary = {
     couldNotGoogle: "Could not start Google sign-in.",
     captchaRequired: "Complete the security check before continuing.",
     captchaError: "Security check failed to load. Please retry.",
+    oauthAccountNotLinked:
+      "This email is already registered with another sign-in method. Sign in with your existing method and link Google from Account > Security.",
+    oauthEmailMismatch: "The Google account email must match your signed-in account email.",
+    oauthAlreadyLinked: "That Google account is already linked to another user.",
+    oauthGenericError: "Google sign-in could not be completed. Try again.",
   },
   twoFactor: {
     title: "Two-factor verification",
@@ -108,6 +113,22 @@ export const enDictionary = {
     passwordInvalid: "Check your password fields and try again.",
     passwordChangeError: "Could not update password.",
     passwordChanged: "Password updated. Other sessions have been signed out.",
+    setPasswordTitle: "Set a password",
+    setPasswordDescription:
+      "Add a password so you can also sign in with your email and enable two-factor authentication.",
+    setPasswordButton: "Set password",
+    passwordSet: "Password set. You can now sign in with email and password too.",
+    passwordSetError: "Could not set password.",
+    passwordCompromised:
+      "This password appeared in a known data breach. Choose a different password.",
+    connectedAccountsTitle: "Connected sign-in methods",
+    connectedAccountsDescription:
+      "Link Google to access this account with either Google or your email and password.",
+    googleProviderLabel: "Google",
+    connectedBadge: "Connected",
+    notConnectedBadge: "Not connected",
+    linkGoogleButton: "Link Google account",
+    linkGoogleError: "Could not start Google account linking.",
     googleManagedNote:
       "Sign-in is managed through Google, so there is no local password to change.",
     twoFactorTitle: "Two-factor authentication (TOTP)",

@@ -35,8 +35,36 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function AccountContent({ nextPath, locale }: { nextPath: string; locale: AppLocale }) {
+function resolveOAuthErrorMessage(
+  errorCode: string | undefined,
+  t: ReturnType<typeof getDictionary>,
+): string | undefined {
+  if (!errorCode) {
+    return undefined;
+  }
+  switch (errorCode.toLowerCase()) {
+    case "account_not_linked":
+      return t.auth.oauthAccountNotLinked;
+    case "email_doesn't_match":
+      return t.auth.oauthEmailMismatch;
+    case "account_already_linked_to_different_user":
+      return t.auth.oauthAlreadyLinked;
+    default:
+      return t.auth.oauthGenericError;
+  }
+}
+
+async function AccountContent({
+  nextPath,
+  errorCode,
+  locale,
+}: {
+  nextPath: string;
+  errorCode?: string;
+  locale: AppLocale;
+}) {
   const t = getDictionary(locale);
+  const oauthError = resolveOAuthErrorMessage(errorCode, t);
   const requestHeaders = await headers();
   const session = await auth.api.getSession({
     headers: requestHeaders,
@@ -59,6 +87,7 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
             <AuthForm
               googleEnabled={isGoogleAuthConfigured}
               redirectTo={nextPath}
+              initialError={oauthError}
               turnstileSiteKey={
                 isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
               }
@@ -71,10 +100,14 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
 
   const accounts = await auth.api.listUserAccounts({ headers: requestHeaders });
   const hasPassword = accounts.some((acc) => acc.providerId === "credential");
+  const hasGoogle = accounts.some((acc) => acc.providerId === "google");
   const twoFactorEnabled = Boolean(
     (session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled,
   );
-  const signInMethod = hasPassword ? t.account.signInMethodPassword : t.account.signInMethodGoogle;
+  const signInMethods = [
+    ...(hasPassword ? [t.account.signInMethodPassword] : []),
+    ...(hasGoogle ? [t.account.signInMethodGoogle] : []),
+  ];
 
   const preferencesPanel = (
     <div className="space-y-6">
@@ -98,10 +131,12 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
             </div>
             <div className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{t.account.signInMethodLabel}</dt>
-              <dd>
-                <Badge variant="neutral" size="sm">
-                  {signInMethod}
-                </Badge>
+              <dd className="flex flex-wrap gap-1.5">
+                {signInMethods.map((method) => (
+                  <Badge key={method} variant="neutral" size="sm">
+                    {method}
+                  </Badge>
+                ))}
               </dd>
             </div>
           </dl>
@@ -149,8 +184,11 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
   const securityPanel = (
     <SecurityControls
       hasPassword={hasPassword}
+      hasGoogle={hasGoogle}
+      googleEnabled={isGoogleAuthConfigured}
       initialTwoFactorEnabled={twoFactorEnabled}
       initialSessionId={session.session.id}
+      oauthError={oauthError}
     />
   );
 
@@ -178,14 +216,14 @@ async function AccountContent({ nextPath, locale }: { nextPath: string; locale: 
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const [params, locale] = await Promise.all([searchParams, getServerLocale()]);
   const nextPath = resolveSafeRedirect(params.next);
 
   return (
     <Suspense fallback={<AccountSummarySkeleton />}>
-      <AccountContent nextPath={nextPath} locale={locale} />
+      <AccountContent nextPath={nextPath} errorCode={params.error} locale={locale} />
     </Suspense>
   );
 }

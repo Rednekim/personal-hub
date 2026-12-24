@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { backupCodeSchema, changePasswordSchema, totpCodeSchema } from "./schemas";
+import {
+  backupCodeSchema,
+  changePasswordSchema,
+  setPasswordSchema,
+  totpCodeSchema,
+} from "./schemas";
 
 describe("auth security schemas", () => {
   it("accepts a matching password change with at least 8 characters", () => {
@@ -21,6 +26,22 @@ describe("auth security schemas", () => {
     });
 
     expect(parsed.success).toBe(false);
+  });
+
+  it("accepts a matching initial password and rejects mismatches", () => {
+    expect(
+      setPasswordSchema.safeParse({
+        newPassword: "new-strong-password",
+        confirmPassword: "new-strong-password",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      setPasswordSchema.safeParse({
+        newPassword: "new-strong-password",
+        confirmPassword: "different-password",
+      }).success,
+    ).toBe(false);
   });
 
   it("validates 6-digit TOTP codes", () => {

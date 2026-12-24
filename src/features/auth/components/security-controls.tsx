@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { setPasswordAction } from "@/features/auth/actions";
 import { authClient } from "@/features/auth/lib/auth-client";
 import {
   formatSessionDate,
   formatSessionIp,
   parseSessionDevice,
 } from "@/features/auth/lib/session-format";
-import { changePasswordSchema, totpCodeSchema } from "@/features/auth/schemas";
+import { changePasswordSchema, setPasswordSchema, totpCodeSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
 
 const TotpQrCode = dynamic(() => import("./totp-qr-code").then((mod) => mod.TotpQrCode), {
@@ -35,8 +37,11 @@ interface SessionItem {
 
 interface SecurityControlsProps {
   hasPassword: boolean;
+  hasGoogle: boolean;
+  googleEnabled: boolean;
   initialTwoFactorEnabled: boolean;
   initialSessionId: string;
+  oauthError?: string;
 }
 
 function extractTotpSecret(totpURI: string): string | null {
@@ -49,12 +54,21 @@ function extractTotpSecret(totpURI: string): string | null {
 
 export function SecurityControls({
   hasPassword,
+  hasGoogle,
+  googleEnabled,
   initialTwoFactorEnabled,
   initialSessionId,
+  oauthError,
 }: SecurityControlsProps) {
+  const router = useRouter();
   const { locale, t } = useLocale();
 
-  // Password change state
+  // Linked providers state
+  const [localHasPassword, setLocalHasPassword] = useState(hasPassword);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(oauthError ?? null);
+
+  // Password change / set state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -151,6 +165,53 @@ export function SecurityControls({
       active = false;
     };
   }, [t.security.sessionsFreshRequired, t.security.sessionsLoadError]);
+
+  async function handleLinkGoogle() {
+    setLinkError(null);
+    setLinkBusy(true);
+    const result = await authClient.linkSocial({
+      provider: "google",
+      callbackURL: "/account?tab=security",
+      errorCallbackURL: "/account?tab=security",
+    });
+    if (result.error) {
+      setLinkBusy(false);
+      setLinkError(result.error.message ?? t.security.linkGoogleError);
+    }
+  }
+
+  async function handleSetPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError(null);
+
+    const parsed = setPasswordSchema.safeParse({
+      newPassword,
+      confirmPassword,
+    });
+    if (!parsed.success) {
+      setPasswordError(parsed.error.issues[0]?.message ?? t.security.passwordInvalid);
+      return;
+    }
+
+    setPasswordBusy(true);
+    const result = await setPasswordAction(parsed.data);
+    setPasswordBusy(false);
+
+    if (!result.ok) {
+      setPasswordError(
+        result.code === "PASSWORD_COMPROMISED"
+          ? t.security.passwordCompromised
+          : (result.error ?? t.security.passwordSetError),
+      );
+      return;
+    }
+
+    setNewPassword("");
+    setConfirmPassword("");
+    setLocalHasPassword(true);
+    toast.success(t.security.passwordSet);
+    router.refresh();
+  }
 
   async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -350,14 +411,55 @@ export function SecurityControls({
 
   return (
     <div className="space-y-6">
+      {/* Connected sign-in methods card */}
+      {googleEnabled || hasGoogle ? (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">{t.security.connectedAccountsTitle}</CardTitle>
+            <CardDescription>{t.security.connectedAccountsDescription}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <span className="font-medium">{t.security.googleProviderLabel}</span>
+                <Badge variant={hasGoogle ? "default" : "muted"} size="sm">
+                  {hasGoogle ? t.security.connectedBadge : t.security.notConnectedBadge}
+                </Badge>
+              </div>
+              {!hasGoogle && googleEnabled ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={linkBusy}
+                  onClick={handleLinkGoogle}
+                  className="min-h-11 sm:min-h-8"
+                >
+                  {linkBusy ? t.auth.working : t.security.linkGoogleButton}
+                </Button>
+              ) : null}
+            </div>
+            {linkError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {linkError}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Password card */}
       <Card>
         <CardHeader>
-          <CardTitle as="h2">{t.security.passwordTitle}</CardTitle>
-          <CardDescription>{t.security.description}</CardDescription>
+          <CardTitle as="h2">
+            {localHasPassword ? t.security.passwordTitle : t.security.setPasswordTitle}
+          </CardTitle>
+          <CardDescription>
+            {localHasPassword ? t.security.description : t.security.setPasswordDescription}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          {hasPassword ? (
+          {localHasPassword ? (
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="sec-current-password" className="text-[13px] font-medium">
@@ -415,7 +517,48 @@ export function SecurityControls({
               </Button>
             </form>
           ) : (
-            <p className="text-sm text-muted-foreground">{t.security.googleManagedNote}</p>
+            <form onSubmit={handleSetPassword} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="sec-set-new-password" className="text-[13px] font-medium">
+                    {t.security.newPassword}
+                  </label>
+                  <Input
+                    id="sec-set-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    required
+                    className="h-10 w-full sm:h-9"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="sec-set-confirm-password" className="text-[13px] font-medium">
+                    {t.security.confirmPassword}
+                  </label>
+                  <Input
+                    id="sec-set-confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                    className="h-10 w-full sm:h-9"
+                  />
+                </div>
+              </div>
+              {passwordError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {passwordError}
+                </p>
+              ) : null}
+              <Button type="submit" disabled={passwordBusy} className="min-h-11 sm:min-h-9">
+                {passwordBusy ? t.auth.working : t.security.setPasswordButton}
+              </Button>
+            </form>
           )}
         </CardContent>
       </Card>
@@ -432,7 +575,7 @@ export function SecurityControls({
           <CardDescription>{t.security.twoFactorDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!hasPassword ? (
+          {!localHasPassword ? (
             <p className="text-sm text-muted-foreground">{t.security.twoFactorGoogleNote}</p>
           ) : totpUri ? (
             <div className="space-y-4">

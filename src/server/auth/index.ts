@@ -36,6 +36,14 @@ export const auth = betterAuth({
   }),
   account: {
     encryptOAuthTokens: true,
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+      // Email/password sign-ups are not email-verified yet; allow Google (which verifies email
+      // ownership) to link into an existing account with the same email. Remove once email
+      // verification is enabled for local sign-ups.
+      requireLocalEmailVerified: false,
+    },
   },
   emailAndPassword: {
     enabled: true,

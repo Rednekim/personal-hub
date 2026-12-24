@@ -15,12 +15,14 @@ interface AuthFormProps {
   googleEnabled?: boolean;
   redirectTo?: string;
   turnstileSiteKey?: string;
+  initialError?: string;
 }
 
 export function AuthForm({
   googleEnabled = false,
   redirectTo = "/expenses",
   turnstileSiteKey,
+  initialError,
 }: AuthFormProps) {
   const router = useRouter();
   const { t } = useLocale();
@@ -28,7 +30,7 @@ export function AuthForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
   const [pending, setPending] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -136,6 +138,7 @@ export function AuthForm({
     const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: redirectTo,
+      errorCallbackURL: "/account",
     });
     if (result.error) {
       setPending(false);
