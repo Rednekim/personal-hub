@@ -468,4 +468,9 @@ export const itDictionary: Dictionary = {
     presetNextWeek: "Tra 7 giorni",
     presetNextMonth: "Tra 1 mese",
   },
+  timePicker: {
+    placeholder: "Scegli un orario",
+    hours: "Ore",
+    minutes: "Min",
+  },
 };

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
@@ -24,6 +25,8 @@ const DEADLINE_PRESETS: AlertOffsetInput[] = [
   { offsetValue: 2, offsetUnit: "days" },
 ];
 
+const REMINDER_TIME_PRESETS = ["08:00", "09:00", "12:00", "18:00"] as const;
+
 function isPreset(alert: AlertOffsetInput): boolean {
   return DEADLINE_PRESETS.some(
     (preset) => preset.offsetValue === alert.offsetValue && preset.offsetUnit === alert.offsetUnit,
@@ -34,7 +37,7 @@ function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** Formats a local Date into HH:MM for <input type="time">. */
+/** Formats a local Date into 24-hour HH:MM for TimePicker. */
 function toLocalTimeInput(date: Date): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
@@ -270,14 +273,15 @@ export function ReminderForm({
           <label htmlFor="sheet-reminder-time" className="text-[13px] font-medium">
             {t.reminders.dueTimeLocalLabel}
           </label>
-          <Input
+          <TimePicker
             id="sheet-reminder-time"
-            type="time"
             controlSize="lg"
-            required
+            modal
+            align="end"
             value={dueTime}
-            onChange={(event) => setDueTime(event.target.value)}
-            className="tabular-nums w-full"
+            onChange={setDueTime}
+            presets={REMINDER_TIME_PRESETS}
+            className="w-full"
           />
         </div>
       </div>

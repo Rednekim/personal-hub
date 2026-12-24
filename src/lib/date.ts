@@ -53,3 +53,45 @@ export function getLocalIsoDateMonthOffset(
   const target = new Date(targetYear, targetMonthIndex, clampedDay, 12, 0, 0, 0);
   return toLocalIsoDate(target);
 }
+
+/** Parses an HH:MM 24-hour time string into numeric hour and minute parts. */
+export function parseTimeParts(time: string): { hours: number; minutes: number } | undefined {
+  const match = /^(\d{2}):(\d{2})$/.exec(time.trim());
+  if (!match) {
+    return undefined;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return undefined;
+  }
+  return { hours, minutes };
+}
+
+/** Formats numeric 24-hour parts into a zero-padded HH:MM string. */
+export function formatTimeParts(hours: number, minutes: number): string {
+  return `${pad2(hours)}:${pad2(minutes)}`;
+}
+
+/**
+ * Returns sorted minute options at the given step interval (0..59),
+ * preserving an existing off-step selected minute so edits never lose precision.
+ */
+export function getMinuteOptions(step = 5, selectedMinute?: number): number[] {
+  const safeStep = step >= 1 && step <= 30 ? Math.floor(step) : 5;
+  const values: number[] = [];
+  for (let m = 0; m < 60; m += safeStep) {
+    values.push(m);
+  }
+  if (
+    selectedMinute !== undefined &&
+    Number.isInteger(selectedMinute) &&
+    selectedMinute >= 0 &&
+    selectedMinute <= 59 &&
+    !values.includes(selectedMinute)
+  ) {
+    values.push(selectedMinute);
+    values.sort((a, b) => a - b);
+  }
+  return values;
+}

@@ -465,6 +465,11 @@ export const enDictionary = {
     presetNextWeek: "In 7 days",
     presetNextMonth: "In 1 month",
   },
+  timePicker: {
+    placeholder: "Pick a time",
+    hours: "Hours",
+    minutes: "Min",
+  },
 } as const;
 
 export type Dictionary = DeepWidenStrings<typeof enDictionary>;

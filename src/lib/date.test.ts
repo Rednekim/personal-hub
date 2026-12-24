@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatTimeParts,
   getLocalIsoDateMonthOffset,
   getLocalIsoDateOffset,
+  getMinuteOptions,
   parseLocalIsoDate,
+  parseTimeParts,
   toLocalIsoDate,
 } from "./date";
 
@@ -45,5 +48,21 @@ describe("src/lib/date", () => {
 
     const leapJan31 = new Date(2028, 0, 31, 10, 0, 0, 0);
     expect(getLocalIsoDateMonthOffset(1, leapJan31)).toBe("2028-02-29");
+  });
+
+  it("parses and formats valid 24-hour HH:MM time strings", () => {
+    expect(parseTimeParts("09:30")).toEqual({ hours: 9, minutes: 30 });
+    expect(parseTimeParts("00:00")).toEqual({ hours: 0, minutes: 0 });
+    expect(parseTimeParts("23:59")).toEqual({ hours: 23, minutes: 59 });
+    expect(parseTimeParts("24:00")).toBeUndefined();
+    expect(parseTimeParts("12:60")).toBeUndefined();
+    expect(parseTimeParts("9:30")).toBeUndefined();
+    expect(formatTimeParts(9, 5)).toBe("09:05");
+  });
+
+  it("builds minute options and preserves off-step selected minutes", () => {
+    expect(getMinuteOptions(15)).toEqual([0, 15, 30, 45]);
+    expect(getMinuteOptions(15, 17)).toEqual([0, 15, 17, 30, 45]);
+    expect(getMinuteOptions(5)).toHaveLength(12);
   });
 });
