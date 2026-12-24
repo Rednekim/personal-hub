@@ -3,6 +3,7 @@
 import { Paperclip, Plus, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { createReminderAction, loadSampleRemindersAction } from "@/features/reminders/actions";
@@ -121,53 +122,62 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     setError(null);
     setBusy(true);
 
-    const formData = new FormData();
-    formData.set("title", title);
-    formData.set("notes", notes);
-    formData.set("kind", kind);
-    formData.set("dueDate", dueDate);
-    formData.set("dueTime", dueTime);
-    formData.set("notifyEmail", String(notifyEmail));
-    formData.set("notifyPush", String(notifyPush));
-    formData.set(
-      "alertsJson",
-      JSON.stringify(kind === "deadline" ? deadlineAlerts : [oneOffAlert]),
-    );
+    try {
+      const formData = new FormData();
+      formData.set("title", title);
+      formData.set("notes", notes);
+      formData.set("kind", kind);
+      formData.set("dueDate", dueDate);
+      formData.set("dueTime", dueTime);
+      formData.set("notifyEmail", String(notifyEmail));
+      formData.set("notifyPush", String(notifyPush));
+      formData.set(
+        "alertsJson",
+        JSON.stringify(kind === "deadline" ? deadlineAlerts : [oneOffAlert]),
+      );
 
-    const file = attachmentInputRef.current?.files?.[0];
-    if (file) {
-      formData.set("attachment", file);
+      const file = attachmentInputRef.current?.files?.[0];
+      if (file) {
+        formData.set("attachment", file);
+      }
+
+      const result = await createReminderAction(formData);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setTitle("");
+      setNotes("");
+      if (attachmentInputRef.current) {
+        attachmentInputRef.current.value = "";
+      }
+      setComposerOpen(false);
+      setSelectedId(result.data.id);
+      toast.success(t.reminders.reminderCreated);
+      router.refresh();
+    } catch {
+      setError(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-
-    const result = await createReminderAction(formData);
-    setBusy(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    setTitle("");
-    setNotes("");
-    if (attachmentInputRef.current) {
-      attachmentInputRef.current.value = "";
-    }
-    setComposerOpen(false);
-    setSelectedId(result.data.id);
-    router.refresh();
   }
 
   async function handleLoadSamples() {
-    setError(null);
     setBusy(true);
-    const result = await loadSampleRemindersAction();
-    setBusy(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await loadSampleRemindersAction();
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t.reminders.samplesLoaded);
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (

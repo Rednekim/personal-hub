@@ -13,6 +13,7 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -37,8 +38,6 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
   const { locale, t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   if (!reminder) {
     return (
@@ -52,80 +51,94 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
     if (!reminder) {
       return;
     }
-    setError(null);
-    setStatusMessage(null);
     setBusy(true);
-    const nextStatus = reminder.status === "completed" ? "active" : "completed";
-    const result = await toggleReminderStatusAction({ id: reminder.id, status: nextStatus });
-    setBusy(false);
+    try {
+      const nextStatus = reminder.status === "completed" ? "active" : "completed";
+      const result = await toggleReminderStatusAction({ id: reminder.id, status: nextStatus });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        nextStatus === "completed" ? t.reminders.reminderCompleted : t.reminders.reminderReopened,
+      );
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   async function handleDeleteReminder() {
     if (!reminder) {
       return;
     }
-    setError(null);
     setBusy(true);
-    const result = await deleteReminderAction({ id: reminder.id });
-    setBusy(false);
+    try {
+      const result = await deleteReminderAction({ id: reminder.id });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t.reminders.reminderDeleted);
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   async function handleSendTestAlert() {
     if (!reminder) {
       return;
     }
-    setError(null);
-    setStatusMessage(null);
     setBusy(true);
 
-    const result = await sendTestNotificationAction({ reminderId: reminder.id });
-    setBusy(false);
+    try {
+      const result = await sendTestNotificationAction({ reminderId: reminder.id });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      try {
-        if ("serviceWorker" in navigator) {
-          const registration = await navigator.serviceWorker.ready;
-          await registration.showNotification(`PersonalHub: ${reminder.title}`, {
-            body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
-            icon: "/icons/icon-192.png",
-            data: { url: "/reminders" },
-          });
-        } else {
-          const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
-            body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
-          });
-          void fallbackNotification;
-        }
-      } catch {
-        // Notification display fallback is already recorded in the in-app delivery log.
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
       }
-    }
 
-    setStatusMessage(
-      `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push). ${t.reminders.checkPreviewBelow}`,
-    );
-    router.refresh();
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          if ("serviceWorker" in navigator) {
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification(`PersonalHub: ${reminder.title}`, {
+              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+              icon: "/icons/icon-192.png",
+              data: { url: "/reminders" },
+            });
+          } else {
+            const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
+              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+            });
+            void fallbackNotification;
+          }
+        } catch {
+          // Notification display fallback is already recorded in the in-app delivery log.
+        }
+      }
+
+      toast.success(t.reminders.testAlertRecorded, {
+        description: `${result.data.emailCount} email, ${result.data.pushCount} push. ${t.reminders.checkPreviewBelow}`,
+      });
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleAttachmentUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -136,41 +149,46 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
     if (!file) {
       return;
     }
-    setError(null);
-    setStatusMessage(null);
     setBusy(true);
 
-    const formData = new FormData();
-    formData.set("reminderId", reminder.id);
-    formData.set("file", file);
+    try {
+      const formData = new FormData();
+      formData.set("reminderId", reminder.id);
+      formData.set("file", file);
 
-    const result = await uploadAttachmentAction(formData);
-    setBusy(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      const result = await uploadAttachmentAction(formData);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      toast.success(`${t.reminders.attachedPrefix} ${result.data.filename}.`);
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    setStatusMessage(`${t.reminders.attachedPrefix} ${result.data.filename}.`);
-    router.refresh();
   }
 
   async function handleDeleteAttachment(attachmentId: string) {
-    setError(null);
-    setStatusMessage(null);
     setBusy(true);
-    const result = await deleteAttachmentAction({ id: attachmentId });
-    setBusy(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await deleteAttachmentAction({ id: attachmentId });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t.reminders.attachmentRemoved);
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   const dueDateObj = new Date(reminder.dueAt);
@@ -421,18 +439,6 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
           </div>
         )}
       </div>
-
-      {statusMessage ? (
-        <output className="block rounded-md border border-border bg-background px-4 py-2.5 text-[14px] text-foreground">
-          {statusMessage}
-        </output>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="text-[14px] font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
     </section>
   );
 }

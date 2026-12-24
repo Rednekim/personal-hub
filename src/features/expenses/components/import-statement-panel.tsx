@@ -3,6 +3,7 @@
 import { FileUp, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -33,23 +34,30 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
     setOutcome(null);
     setBusy(true);
 
-    const formData = new FormData();
-    formData.set("file", file);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
 
-    const result = await importStatementAction(formData);
-    setBusy(false);
+      const result = await importStatementAction(formData);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      setOutcome(result.data);
+      toast.success(result.data.filename, {
+        description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
+      });
+      router.refresh();
+      onImportDone?.();
+    } catch {
+      setError(t.expenses.importError);
+    } finally {
+      setBusy(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
-
-    setOutcome(result.data);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-    router.refresh();
-    onImportDone?.();
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -73,17 +81,24 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
     setOutcome(null);
     setBusy(true);
 
-    const result = await loadSampleStatementAction(mode);
-    setBusy(false);
+    try {
+      const result = await loadSampleStatementAction(mode);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      setOutcome(result.data);
+      toast.success(result.data.filename, {
+        description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
+      });
+      router.refresh();
+      onImportDone?.();
+    } catch {
+      setError(t.expenses.importError);
+    } finally {
+      setBusy(false);
     }
-
-    setOutcome(result.data);
-    router.refresh();
-    onImportDone?.();
   }
 
   return (

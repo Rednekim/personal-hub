@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
@@ -88,6 +89,7 @@ export function AuthForm({
         return;
       }
 
+      toast.success(t.auth.accountCreated);
       router.push(redirectTo);
       router.refresh();
       return;

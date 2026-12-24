@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { updateDefaultCurrencyAction } from "@/features/account/actions";
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/currency";
@@ -17,8 +18,6 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
   const router = useRouter();
   const { t } = useLocale();
   const [selected, setSelected] = useState(initialCurrency.toUpperCase());
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -29,24 +28,22 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
       return;
     }
 
-    setError(null);
-    setStatus(null);
     setIsUpdating(true);
 
     try {
       const result = await updateDefaultCurrencyAction({ currency: nextCurrency });
       if (!result.ok) {
-        setError(result.error);
+        toast.error(result.error);
         return;
       }
 
       setSelected(result.data.defaultCurrency);
-      setStatus(t.account.currencyUpdated);
+      toast.success(t.account.currencyUpdated);
       startTransition(() => {
         router.refresh();
       });
     } catch {
-      setError(t.account.currencyUpdateError);
+      toast.error(t.account.currencyUpdateError);
     } finally {
       setIsUpdating(false);
     }
@@ -88,13 +85,6 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
           <span className="text-[13px] text-muted-foreground">{t.account.currencyUpdating}</span>
         ) : null}
       </div>
-
-      {status ? <p className="text-[13px] text-muted-foreground">{status}</p> : null}
-      {error ? (
-        <p role="alert" className="text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

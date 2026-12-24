@@ -3,6 +3,7 @@
 import { BellRing, Mail, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,12 +43,8 @@ export function NotificationCenter({
   const router = useRouter();
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleEnablePush() {
-    setError(null);
-    setFeedback(null);
     setBusy(true);
 
     try {
@@ -79,11 +76,10 @@ export function NotificationCenter({
           userAgent: navigator.userAgent,
         });
         if (!result.ok) {
-          setError(result.error);
-          setBusy(false);
+          toast.error(result.error);
           return;
         }
-        setFeedback(t.reminders.pushSaved);
+        toast.success(t.reminders.pushSaved);
       } else {
         const result = await savePushSubscriptionAction({
           endpoint: `https://push.personalhub.local/browser-preview/${crypto.randomUUID()}`,
@@ -92,40 +88,43 @@ export function NotificationCenter({
           userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
         });
         if (!result.ok) {
-          setError(result.error);
-          setBusy(false);
+          toast.error(result.error);
           return;
         }
-        setFeedback(t.reminders.pushPreviewSaved);
+        toast.info(t.reminders.pushPreviewSaved);
       }
 
       router.refresh();
     } catch {
-      setError(t.reminders.pushFailed);
+      toast.error(t.reminders.pushFailed);
     } finally {
       setBusy(false);
     }
   }
 
   async function handleRunDueAlerts() {
-    setError(null);
-    setFeedback(null);
     setBusy(true);
 
-    const result = await dispatchDueRemindersAction();
-    setBusy(false);
+    try {
+      const result = await dispatchDueRemindersAction();
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (result.data.processed === 0) {
+        toast.info(t.reminders.noDuePending);
+      } else {
+        toast.success(
+          `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
+        );
+      }
+      router.refresh();
+    } catch {
+      toast.error(t.reminders.actionError);
+    } finally {
+      setBusy(false);
     }
-
-    setFeedback(
-      result.data.processed === 0
-        ? t.reminders.noDuePending
-        : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
-    );
-    router.refresh();
   }
 
   return (
@@ -168,18 +167,6 @@ export function NotificationCenter({
           </Button>
         </div>
       </div>
-
-      {feedback ? (
-        <output className="block rounded-md border border-border bg-background px-4 py-2.5 text-[14px] text-foreground">
-          {feedback}
-        </output>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="text-[14px] font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
 
       <div className="space-y-2.5">
         <h3 className="text-[13px] font-medium text-muted-foreground">
