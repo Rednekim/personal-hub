@@ -7,6 +7,8 @@
   --foreground: #20201e;
   --card: #f8f3e9;
   --card-foreground: #20201e;
+  --popover: #f8f3e9;
+  --popover-foreground: #20201e;
   --sidebar: #ebe3d2;
   --sidebar-active: #f8f3e9;
   --sidebar-foreground: #4a4843;
@@ -41,6 +43,8 @@
   --foreground: #f5f2eb;
   --card: #1a1816;
   --card-foreground: #f5f2eb;
+  --popover: #1a1816;
+  --popover-foreground: #f5f2eb;
   --sidebar: #171514;
   --sidebar-active: #24211e;
   --sidebar-foreground: #a8a29e;
@@ -73,6 +77,8 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-foreground: var(--sidebar-foreground);

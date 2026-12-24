@@ -459,6 +459,19 @@ export const enDictionary = {
     toastAttachmentRemoved: "Attachment removed",
     toastTestAlertError: "Could not send test alert. Please try again.",
   },
+  datePicker: {
+    placeholder: "Pick a date",
+    presetToday: "Today",
+    presetTomorrow: "Tomorrow",
+    presetYesterday: "Yesterday",
+    presetNextWeek: "In 7 days",
+    presetNextMonth: "In 1 month",
+  },
+  timePicker: {
+    placeholder: "Pick a time",
+    hours: "Hours",
+    minutes: "Min",
+  },
 } as const;
 
 export type Dictionary = DeepWidenStrings<typeof enDictionary>;
