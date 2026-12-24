@@ -460,4 +460,17 @@ export const itDictionary: Dictionary = {
     toastAttachmentRemoved: "Allegato rimosso",
     toastTestAlertError: "Impossibile inviare l'avviso di prova. Riprova.",
   },
+  datePicker: {
+    placeholder: "Scegli una data",
+    presetToday: "Oggi",
+    presetTomorrow: "Domani",
+    presetYesterday: "Ieri",
+    presetNextWeek: "Tra 7 giorni",
+    presetNextMonth: "Tra 1 mese",
+  },
+  timePicker: {
+    placeholder: "Scegli un orario",
+    hours: "Ore",
+    minutes: "Min",
+  },
 };
