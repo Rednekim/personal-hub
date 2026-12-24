@@ -137,6 +137,87 @@ export async function createReminderAction(
   }
 }
 
+/** Updates an existing reminder's metadata and replaces its scheduled alerts, keeping attachments intact. */
+export async function updateReminderAction(
+  formData: FormData,
+): Promise<ActionResult<{ id: string }>> {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return { ok: false, error: "Authentication required." };
+    }
+
+    const reminderId = String(formData.get("id") ?? "").trim();
+    if (!reminderId) {
+      return { ok: false, error: "Reminder not found." };
+    }
+
+    const existing = await db
+      .select({ id: reminder.id })
+      .from(reminder)
+      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, session.user.id)))
+      .limit(1);
+
+    if (!existing[0]) {
+      return { ok: false, error: "Reminder not found." };
+    }
+
+    const alertsRaw = String(formData.get("alertsJson") ?? "[]");
+    const parsedAlerts = JSON.parse(alertsRaw) as AlertOffsetInput[];
+
+    const plan = prepareReminderPlan({
+      title: String(formData.get("title") ?? ""),
+      notes: String(formData.get("notes") ?? ""),
+      kind: String(formData.get("kind") ?? "deadline") as ReminderKind,
+      dueDate: String(formData.get("dueDate") ?? ""),
+      dueTime: String(formData.get("dueTime") ?? "09:00"),
+      alerts: parsedAlerts,
+      notifyEmail: formData.get("notifyEmail") === "true",
+      notifyPush: formData.get("notifyPush") === "true",
+    });
+
+    await db
+      .update(reminder)
+      .set({
+        title: plan.title,
+        notes: plan.notes,
+        kind: plan.kind,
+        dueAt: plan.dueAt,
+        notifyEmail: plan.notifyEmail,
+        notifyPush: plan.notifyPush,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, session.user.id)));
+
+    await db
+      .delete(reminderAlert)
+      .where(
+        and(eq(reminderAlert.reminderId, reminderId), eq(reminderAlert.userId, session.user.id)),
+      );
+
+    await db.insert(reminderAlert).values(
+      plan.alerts.map((alert) => ({
+        id: crypto.randomUUID(),
+        reminderId,
+        userId: session.user.id,
+        offsetValue: alert.offsetValue,
+        offsetUnit: alert.offsetUnit,
+        label: alert.label,
+        triggerAt: alert.triggerAt,
+      })),
+    );
+
+    revalidatePath("/reminders");
+    return { ok: true, data: { id: reminderId } };
+  } catch (error) {
+    if (error instanceof ReminderValidationError) {
+      return { ok: false, error: error.message };
+    }
+    logger.error("reminders.update_failed", { error });
+    return { ok: false, error: "Could not update reminder." };
+  }
+}
+
 /** Toggles a reminder between active and completed. */
 export async function toggleReminderStatusAction(input: {
   id: string;

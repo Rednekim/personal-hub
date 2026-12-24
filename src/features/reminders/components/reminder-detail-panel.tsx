@@ -5,8 +5,12 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
+  MoreHorizontal,
   Paperclip,
+  Pencil,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -27,31 +31,53 @@ import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetUnit } from "@/features/reminders/schemas";
 import { formatRelativeCountdown, formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 
-interface ReminderDetailPanelProps {
-  reminder: ReminderView | null;
+/** Returns the semantic text color class for a reminder countdown based on urgency. */
+export function getCountdownToneClass(
+  dueAtIso: string,
+  status: "active" | "completed",
+  nowMs: number,
+): string {
+  if (status === "completed") {
+    return "text-muted-foreground font-normal";
+  }
+  const diffDays = Math.ceil((new Date(dueAtIso).getTime() - nowMs) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 3) {
+    return "text-accent-red font-semibold";
+  }
+  if (diffDays <= 14) {
+    return "text-foreground font-medium";
+  }
+  return "text-muted-foreground font-normal";
 }
 
-export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
+interface ReminderDetailPanelProps {
+  reminder: ReminderView;
+  onEdit: () => void;
+  onDeleted: () => void;
+  onStatusChanged?: (reminder: ReminderView, nextStatus: "active" | "completed") => void;
+}
+
+/** Detail body rendered inside the Reminders slide-over sheet. */
+export function ReminderDetailPanel({
+  reminder,
+  onEdit,
+  onDeleted,
+  onStatusChanged,
+}: ReminderDetailPanelProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [openPreviews, setOpenPreviews] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  if (!reminder) {
-    return (
-      <div className="flex min-h-[360px] items-center justify-center rounded-md border border-border bg-card p-8 text-center text-[15px] text-muted-foreground">
-        {t.reminders.emptyDetail}
-      </div>
-    );
-  }
+  const [nowMs] = useState(() => Date.now());
 
   async function handleToggleStatus() {
-    if (!reminder) {
-      return;
-    }
     setError(null);
     setStatusMessage(null);
     setBusy(true);
@@ -63,13 +89,11 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
       setError(result.error);
       return;
     }
+    onStatusChanged?.(reminder, nextStatus);
     router.refresh();
   }
 
   async function handleDeleteReminder() {
-    if (!reminder) {
-      return;
-    }
     setError(null);
     setBusy(true);
     const result = await deleteReminderAction({ id: reminder.id });
@@ -79,13 +103,13 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
       setError(result.error);
       return;
     }
+    setConfirmingDelete(false);
+    onDeleted();
     router.refresh();
   }
 
   async function handleSendTestAlert() {
-    if (!reminder) {
-      return;
-    }
+    setMenuOpen(false);
     setError(null);
     setStatusMessage(null);
     setBusy(true);
@@ -123,15 +147,12 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
     }
 
     setStatusMessage(
-      `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push). ${t.reminders.checkPreviewBelow}`,
+      `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
     );
     router.refresh();
   }
 
   async function handleAttachmentUpload(event: React.ChangeEvent<HTMLInputElement>) {
-    if (!reminder) {
-      return;
-    }
     const file = event.target.files?.[0];
     if (!file) {
       return;
@@ -173,16 +194,17 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
     router.refresh();
   }
 
+  function toggleAttachmentPreview(attachmentId: string) {
+    setOpenPreviews((prev) => ({ ...prev, [attachmentId]: !prev[attachmentId] }));
+  }
+
   const dueDateObj = new Date(reminder.dueAt);
-  const countdown = formatRelativeCountdown(dueDateObj, undefined, locale);
+  const countdown = formatRelativeCountdown(dueDateObj, new Date(nowMs), locale);
 
   return (
-    <section
-      aria-label={reminder.title}
-      className="space-y-6 rounded-md border border-border bg-card p-5 sm:p-6"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="min-w-0 space-y-1">
+    <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
+      <div className="space-y-3 border-b border-border pb-4">
+        <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-foreground">
             {reminder.title}
           </h2>
@@ -193,35 +215,20 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
               {formatUtcDate(reminder.dueAt, locale)}
             </span>{" "}
             ·{" "}
-            <span
-              className={
-                reminder.status === "completed"
-                  ? "text-muted-foreground"
-                  : "font-medium text-accent-red"
-              }
-            >
+            <span className={getCountdownToneClass(reminder.dueAt, reminder.status, nowMs)}>
               {reminder.status === "completed" ? t.reminders.completedStatus : countdown}
             </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={handleSendTestAlert}
-          >
-            <Bell className="h-4 w-4" aria-hidden="true" />
-            <span>{t.reminders.sendTestAlert}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
+            variant="default"
             size="sm"
             disabled={busy}
             onClick={handleToggleStatus}
+            className="min-h-[40px] sm:min-h-[34px]"
           >
             {reminder.status === "completed" ? (
               <>
@@ -235,18 +242,93 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
               </>
             )}
           </Button>
+
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
-            aria-label={`${t.reminders.removeAttachment} ${reminder.title}`}
             disabled={busy}
-            onClick={handleDeleteReminder}
-            className="text-destructive hover:bg-muted hover:text-destructive"
+            onClick={onEdit}
+            className="min-h-[40px] sm:min-h-[34px]"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.reminders.editReminder}</span>
           </Button>
+
+          <div className="relative ml-auto">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t.reminders.moreActions}
+              aria-expanded={menuOpen}
+              disabled={busy}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="min-h-[40px] min-w-[40px] px-2 sm:min-h-[34px] sm:min-w-[34px]"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </Button>
+
+            {menuOpen ? (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-20 mt-1 w-48 rounded-md border border-border bg-card p-1 shadow-md"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleSendTestAlert}
+                  className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-foreground hover:bg-muted"
+                >
+                  <Bell className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span>{t.reminders.sendTestAlert}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmingDelete(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-destructive hover:bg-muted"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.reminders.deleteReminder}</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
+
+        {confirmingDelete ? (
+          <div
+            role="alertdialog"
+            aria-label={t.reminders.deleteReminder}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-[13px]"
+          >
+            <span className="font-medium text-destructive">{t.reminders.confirmDeletePrompt}</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                {t.reminders.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={handleDeleteReminder}
+              >
+                {t.reminders.confirmDeleteButton}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {reminder.notes ? (
@@ -276,17 +358,27 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
               alert.offsetUnit as AlertOffsetUnit,
               locale,
             );
+            const triggerMs = new Date(alert.triggerAt).getTime();
+            const isPastUnsent = !alert.sentAt && triggerMs < nowMs;
+            const statusLabel = alert.sentAt
+              ? `${t.reminders.sentPrefix} ${formatUtcDate(alert.sentAt, locale)}`
+              : isPastUnsent
+                ? t.reminders.pendingDispatchStatus
+                : t.reminders.scheduledStatus;
+
             return (
               <li
                 key={alert.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[14px]"
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[14px]"
               >
                 <span className="font-medium text-foreground">{localizedLabel}</span>
-                <span className="tabular-nums text-[13px] text-muted-foreground">
-                  {formatUtcDate(alert.triggerAt, locale)} ·{" "}
-                  {alert.sentAt
-                    ? `${t.reminders.sentPrefix} ${formatUtcDate(alert.sentAt, locale)}`
-                    : t.reminders.scheduledStatus}
+                <span
+                  className={cn(
+                    "tabular-nums text-[13px]",
+                    isPastUnsent ? "text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  {formatUtcDate(alert.triggerAt, locale)} · {statusLabel}
                 </span>
               </li>
             );
@@ -325,19 +417,21 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
         {reminder.attachments.length === 0 ? (
           <p className="text-[14px] text-muted-foreground">{t.reminders.noAttachments}</p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {reminder.attachments.map((att) => {
               const fileUrl = `/api/reminders/attachments/${att.id}`;
+              const pdfEmbedUrl = `${fileUrl}#navpanes=0&view=FitH`;
               const downloadUrl = `${fileUrl}?download=1`;
               const isImage = att.contentType.startsWith("image/");
               const isPdf = att.contentType === "application/pdf";
+              const isPreviewOpen = Boolean(openPreviews[att.id]);
 
               return (
                 <div
                   key={att.id}
-                  className="space-y-3 rounded-md border border-border bg-background p-4"
+                  className="space-y-3 rounded-md border border-border bg-background p-3.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <FileText
                         className="h-4 w-4 shrink-0 text-muted-foreground"
@@ -350,58 +444,81 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
                         ({Math.max(1, Math.round(att.sizeBytes / 1024))} KB)
                       </span>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-[13px]">
-                      <a
-                        href={fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t.reminders.openInNewTab}</span>
-                      </a>
-                      <a
-                        href={downloadUrl}
-                        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t.reminders.download}</span>
-                      </a>
-                      <button
-                        type="button"
-                        aria-label={`${t.reminders.removeAttachment} ${att.filename}`}
-                        disabled={busy}
-                        onClick={() => handleDeleteAttachment(att.id)}
-                        className="text-destructive underline-offset-4 hover:underline disabled:opacity-50"
-                      >
-                        {t.reminders.removeAttachment}
-                      </button>
-                    </div>
                   </div>
 
-                  {isImage ? (
-                    <div className="overflow-hidden rounded-sm border border-border bg-background p-2">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    {isImage || isPdf ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleAttachmentPreview(att.id)}
+                      >
+                        {isPreviewOpen ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.reminders.hidePreview}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.reminders.previewFile}</span>
+                          </>
+                        )}
+                      </Button>
+                    ) : null}
+
+                    <a
+                      href={fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.reminders.openInNewTab}</span>
+                    </a>
+
+                    <a
+                      href={downloadUrl}
+                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.reminders.download}</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      aria-label={`${t.reminders.removeAttachment} ${att.filename}`}
+                      disabled={busy}
+                      onClick={() => handleDeleteAttachment(att.id)}
+                      className="ml-auto h-8 px-2 text-destructive underline-offset-4 hover:underline disabled:opacity-50"
+                    >
+                      {t.reminders.removeAttachment}
+                    </button>
+                  </div>
+
+                  {isPreviewOpen && isImage ? (
+                    <div className="overflow-hidden rounded-sm border border-border bg-card p-2">
                       <Image
                         src={fileUrl}
                         alt={att.filename}
                         width={800}
                         height={420}
                         unoptimized
-                        className="mx-auto max-h-[420px] w-full object-contain"
+                        className="mx-auto max-h-[360px] w-full object-contain"
                       />
                     </div>
                   ) : null}
 
-                  {isPdf ? (
+                  {isPreviewOpen && isPdf ? (
                     <div className="overflow-hidden rounded-sm border border-border bg-white">
                       <object
-                        data={fileUrl}
+                        data={pdfEmbedUrl}
                         type="application/pdf"
                         aria-label={att.filename}
-                        className="h-[420px] w-full sm:h-[460px]"
+                        className="h-[380px] w-full"
                       >
-                        <div className="flex h-[220px] flex-col items-center justify-center gap-3 p-6 text-center text-[14px] text-muted-foreground">
+                        <div className="flex h-[200px] flex-col items-center justify-center gap-3 p-6 text-center text-[14px] text-muted-foreground">
                           <p>{t.reminders.pdfUnavailable}</p>
                           <a
                             href={fileUrl}
@@ -433,6 +550,6 @@ export function ReminderDetailPanel({ reminder }: ReminderDetailPanelProps) {
           {error}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }

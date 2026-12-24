@@ -21,6 +21,7 @@ interface NotificationCenterProps {
     pushLive: boolean;
     vapidPublicKey: string | null;
   };
+  embedded?: boolean;
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -38,12 +39,16 @@ export function NotificationCenter({
   logs,
   pushSubscriptionCount,
   capabilities,
+  embedded = false,
 }: NotificationCenterProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const deviceUnit =
+    pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
 
   async function handleEnablePush() {
     setError(null);
@@ -131,16 +136,22 @@ export function NotificationCenter({
   return (
     <section
       aria-label={t.reminders.deliveryTitle}
-      className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+      className={
+        embedded
+          ? "space-y-4 border-t border-border bg-background/60 p-4 sm:p-5"
+          : "space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.reminders.deliveryTitle}</h2>
-          <p className="text-[14px] text-muted-foreground">
+          <h2 className="text-[16px] font-semibold tracking-[-0.02em]">
+            {t.reminders.deliveryTitle}
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
             Email: {capabilities.emailLive ? t.reminders.emailLive : t.reminders.emailPreview} ·
             Push: {capabilities.pushLive ? t.reminders.pushLive : t.reminders.pushPreview} ·{" "}
             <span className="tabular-nums">
-              {pushSubscriptionCount} {t.reminders.devicesRegistered}
+              {pushSubscriptionCount} {deviceUnit}
             </span>
           </p>
         </div>
@@ -170,7 +181,7 @@ export function NotificationCenter({
       </div>
 
       {feedback ? (
-        <output className="block rounded-md border border-border bg-background px-4 py-2.5 text-[14px] text-foreground">
+        <output className="block rounded-md border border-border bg-card px-4 py-2.5 text-[14px] text-foreground">
           {feedback}
         </output>
       ) : null}
@@ -186,9 +197,9 @@ export function NotificationCenter({
           {t.reminders.recentLogHeading}
         </h3>
         {logs.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">{t.reminders.noLogsYet}</p>
+          <p className="text-[13px] text-muted-foreground">{t.reminders.noLogsYet}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border bg-background/70">
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
             {logs.map((entry) => (
               <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
