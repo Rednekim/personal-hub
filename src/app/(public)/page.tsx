@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getDictionary } from "@/lib/i18n";
 import { getServerLocale } from "@/server/i18n";
 
@@ -28,7 +30,7 @@ export default async function HomePage() {
         aria-label="Workspace preview"
         className="grid gap-6 border-t border-border pt-10 md:grid-cols-2"
       >
-        <div className="space-y-4 rounded-md border border-border bg-card p-6">
+        <Card className="space-y-4 p-6">
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.home.expensesTitle}</h2>
             <span className="tabular-nums text-[15px] font-semibold text-foreground">
@@ -41,25 +43,25 @@ export default async function HomePage() {
               <span className="font-medium text-foreground">{t.home.housingLabel}</span>
               <span className="tabular-nums text-muted-foreground">CHF 1&apos;650.00 · 66%</span>
             </div>
-            <div className="h-2 w-full rounded-sm bg-muted">
-              <div className="h-2 w-2/3 rounded-sm bg-accent-red" />
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-1.5 w-2/3 rounded-full bg-accent-red" />
             </div>
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="font-medium text-foreground">{t.home.groceriesLabel}</span>
               <span className="tabular-nums text-muted-foreground">CHF 492.40 · 20%</span>
             </div>
-            <div className="h-2 w-full rounded-sm bg-muted">
-              <div className="h-2 w-1/5 rounded-sm bg-primary" />
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-1.5 w-1/5 rounded-full bg-primary" />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="space-y-4 rounded-md border border-border bg-card p-6">
+        <Card className="space-y-4 p-6">
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.home.remindersTitle}</h2>
-            <span className="tabular-nums text-[13px] font-medium text-accent-red">
+            <Badge variant="danger" size="md">
               {t.home.remindersArmed}
-            </span>
+            </Badge>
           </div>
           <p className="text-[15px] text-muted-foreground">{t.home.remindersDesc}</p>
           <ul className="divide-y divide-border pt-1 text-[15px]">
@@ -76,7 +78,7 @@ export default async function HomePage() {
               </span>
             </li>
           </ul>
-        </div>
+        </Card>
       </section>
     </article>
   );

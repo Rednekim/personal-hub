@@ -16,6 +16,10 @@ export const itDictionary: Dictionary = {
     signingOut: "Uscita...",
     signOutError: "Impossibile uscire. Riprova.",
     language: "Lingua",
+    theme: "Tema",
+    toggleTheme: "Cambia tema colore",
+    switchToDark: "Passa alla modalita scura",
+    switchToLight: "Passa alla modalita chiara",
     localeUpdateError: "Impossibile cambiare lingua. Riprova.",
     privacyPolicy: "Informativa Privacy",
     accountAndExport: "Account ed Esportazione",
@@ -79,6 +83,11 @@ export const itDictionary: Dictionary = {
     couldNotGoogle: "Impossibile avviare l'accesso con Google.",
     captchaRequired: "Completa la verifica di sicurezza prima di continuare.",
     captchaError: "Impossibile caricare la verifica di sicurezza. Riprova.",
+    oauthAccountNotLinked:
+      "Questa email e gia registrata con un altro metodo di accesso. Accedi con il tuo metodo attuale e collega Google da Account > Sicurezza.",
+    oauthEmailMismatch: "L'email dell'account Google deve corrispondere a quella del tuo account.",
+    oauthAlreadyLinked: "Questo account Google e gia collegato a un altro utente.",
+    oauthGenericError: "Impossibile completare l'accesso con Google. Riprova.",
   },
   twoFactor: {
     title: "Verifica in due passaggi",
@@ -105,6 +114,22 @@ export const itDictionary: Dictionary = {
     passwordInvalid: "Controlla i campi della password e riprova.",
     passwordChangeError: "Impossibile aggiornare la password.",
     passwordChanged: "Password aggiornata. Le altre sessioni sono state disconnesse.",
+    setPasswordTitle: "Imposta una password",
+    setPasswordDescription:
+      "Aggiungi una password per accedere anche con email e attivare l'autenticazione a due fattori.",
+    setPasswordButton: "Imposta password",
+    passwordSet: "Password impostata. Ora puoi accedere anche con email e password.",
+    passwordSetError: "Impossibile impostare la password.",
+    passwordCompromised:
+      "Questa password compare in una violazione di dati nota. Scegli una password diversa.",
+    connectedAccountsTitle: "Metodi di accesso collegati",
+    connectedAccountsDescription:
+      "Collega Google per accedere a questo account sia con Google sia con email e password.",
+    googleProviderLabel: "Google",
+    connectedBadge: "Collegato",
+    notConnectedBadge: "Non collegato",
+    linkGoogleButton: "Collega account Google",
+    linkGoogleError: "Impossibile avviare il collegamento dell'account Google.",
     googleManagedNote:
       "L'accesso e gestito tramite Google, non c'e una password locale da cambiare.",
     twoFactorTitle: "Autenticazione a due fattori (TOTP)",
@@ -165,6 +190,11 @@ export const itDictionary: Dictionary = {
     signInMethodGoogle: "Google",
     languageTitle: "Lingua dell'interfaccia",
     languageDescription: "Passa da inglese a italiano in tutte le schermate di PersonalHub.",
+    themeTitle: "Aspetto",
+    themeDescription: "Scegli Chiaro, Scuro o segui il tema del dispositivo.",
+    themeLight: "Chiaro",
+    themeDark: "Scuro",
+    themeSystem: "Sistema",
     currencyTitle: "Valuta predefinita",
     currencyDescription:
       "Le spese in altre valute vengono convertite usando il tasso storico BCE della data di ogni movimento.",
@@ -240,6 +270,10 @@ export const itDictionary: Dictionary = {
     importPanelTitle: "Importa estratto conto",
     importPanelDesc:
       "Carica un estratto conto bancario CSV o PDF. Le righe gia presenti vengono saltate automaticamente.",
+    closeImportModal: "Chiudi finestra importazione",
+    emptyExpensesTitle: "Nessuna spesa registrata",
+    emptyExpensesBody:
+      "Importa un estratto conto CSV o PDF oppure aggiungi una spesa manuale per vedere i totali settimanali e le categorie.",
     loadSampleCsv: "Carica CSV Ott-Nov",
     testOverlapCsv: "Prova CSV sovrapposto",
     loadSamplePdf: "Carica PDF di prova",

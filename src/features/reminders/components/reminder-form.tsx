@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
@@ -220,45 +222,26 @@ export function ReminderForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5 overflow-y-auto p-5 sm:p-6">
-      <fieldset
-        aria-label={mode === "edit" ? t.reminders.editTitle : t.reminders.createTitle}
-        className="grid grid-cols-2 rounded-md border border-border bg-muted p-0.5"
-      >
-        <button
-          type="button"
-          aria-pressed={kind === "one_off"}
-          onClick={() => setKind("one_off")}
-          className={cn(
-            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
-            kind === "one_off"
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {t.reminders.oneOffMode}
-        </button>
-        <button
-          type="button"
-          aria-pressed={kind === "deadline"}
-          onClick={() => setKind("deadline")}
-          className={cn(
-            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
-            kind === "deadline"
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {t.reminders.deadlineMode}
-        </button>
-      </fieldset>
+      <SegmentedControl
+        ariaLabel={mode === "edit" ? t.reminders.editTitle : t.reminders.createTitle}
+        value={kind}
+        options={[
+          { value: "one_off", label: t.reminders.oneOffMode },
+          { value: "deadline", label: t.reminders.deadlineMode },
+        ]}
+        onChange={setKind}
+        size="responsive"
+        fullWidth
+      />
 
       <div className="space-y-1.5">
         <label htmlFor="sheet-reminder-title" className="text-[13px] font-medium">
           {t.reminders.titleLabel}
         </label>
-        <input
+        <Input
           id="sheet-reminder-title"
           type="text"
+          controlSize="lg"
           required
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -267,7 +250,7 @@ export function ReminderForm({
               ? t.reminders.titlePlaceholderDeadline
               : t.reminders.titlePlaceholderOneOff
           }
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full"
         />
       </div>
 
@@ -276,26 +259,28 @@ export function ReminderForm({
           <label htmlFor="sheet-reminder-date" className="text-[13px] font-medium">
             {t.reminders.dueDateLabel}
           </label>
-          <input
+          <Input
             id="sheet-reminder-date"
             type="date"
+            controlSize="lg"
             required
             value={dueDate}
             onChange={(event) => setDueDate(event.target.value)}
-            className="tabular-nums h-10 w-full rounded-md border border-input bg-background px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tabular-nums w-full"
           />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="sheet-reminder-time" className="text-[13px] font-medium">
             {t.reminders.dueTimeLocalLabel}
           </label>
-          <input
+          <Input
             id="sheet-reminder-time"
             type="time"
+            controlSize="lg"
             required
             value={dueTime}
             onChange={(event) => setDueTime(event.target.value)}
-            className="tabular-nums h-10 w-full rounded-md border border-input bg-background px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tabular-nums w-full"
           />
         </div>
       </div>
@@ -304,13 +289,12 @@ export function ReminderForm({
         <label htmlFor="sheet-reminder-notes" className="text-[13px] font-medium">
           {t.reminders.notesLabel}
         </label>
-        <textarea
+        <Textarea
           id="sheet-reminder-notes"
           rows={3}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           placeholder={t.reminders.notesPlaceholder}
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 
@@ -346,7 +330,7 @@ export function ReminderForm({
                   aria-pressed={active}
                   onClick={() => toggleDeadlineAlert(preset)}
                   className={cn(
-                    "min-h-[36px] rounded-md border px-3 text-[13px] font-medium transition-colors duration-150",
+                    "min-h-[36px] rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-input bg-background text-foreground hover:bg-muted",
@@ -362,7 +346,7 @@ export function ReminderForm({
               return (
                 <span
                   key={label}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-[13px] font-medium text-primary-foreground"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-primary bg-primary px-3.5 text-[13px] font-medium text-primary-foreground"
                 >
                   <span>{label}</span>
                   {deadlineAlerts.length > 1 ? (
@@ -382,26 +366,25 @@ export function ReminderForm({
 
           {customOpen ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-              <input
+              <Input
                 aria-label={t.reminders.customAlert}
                 type="number"
                 min={1}
                 max={24}
                 value={customValue}
                 onChange={(event) => setCustomValue(Number(event.target.value) || 1)}
-                className="tabular-nums h-9 w-20 rounded-md border border-input bg-background px-2.5 text-[14px]"
+                className="tabular-nums w-20"
               />
-              <select
+              <Select
                 aria-label={t.reminders.customAlert}
                 value={customUnit}
                 onChange={(event) => setCustomUnit(event.target.value as AlertOffsetUnit)}
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-[14px]"
               >
                 <option value="months">{t.reminders.unitMonthsBefore}</option>
                 <option value="weeks">{t.reminders.unitWeeksBefore}</option>
                 <option value="days">{t.reminders.unitDaysBefore}</option>
                 <option value="hours">{t.reminders.unitHoursBefore}</option>
-              </select>
+              </Select>
               <Button type="button" variant="outline" size="sm" onClick={handleAddCustomAlert}>
                 {t.reminders.addAlert}
               </Button>
@@ -416,7 +399,7 @@ export function ReminderForm({
           <label htmlFor="sheet-oneoff-value" className="text-[13px] font-medium">
             {t.reminders.singleAlertTiming}
           </label>
-          <input
+          <Input
             id="sheet-oneoff-value"
             type="number"
             min={1}
@@ -428,9 +411,9 @@ export function ReminderForm({
                 offsetValue: Number(event.target.value) || 1,
               }))
             }
-            className="tabular-nums h-9 w-20 rounded-md border border-input bg-background px-2.5 text-[14px]"
+            className="tabular-nums w-20"
           />
-          <select
+          <Select
             aria-label={t.reminders.singleAlertTiming}
             value={oneOffAlert.offsetUnit}
             onChange={(event) =>
@@ -439,13 +422,12 @@ export function ReminderForm({
                 offsetUnit: event.target.value as AlertOffsetUnit,
               }))
             }
-            className="h-9 rounded-md border border-input bg-background px-2.5 text-[14px]"
           >
             <option value="hours">{t.reminders.unitHoursBefore}</option>
             <option value="days">{t.reminders.unitDaysBefore}</option>
             <option value="weeks">{t.reminders.unitWeeksBefore}</option>
             <option value="months">{t.reminders.unitMonthsBefore}</option>
-          </select>
+          </Select>
         </div>
       )}
 

@@ -1,92 +1,111 @@
-# PersonalHub Design System and Architecture Tokens
-
-## Reference research note
-
-During Phase 0, the Mobbin MCP server refused search calls because the connected account requires a paid plan (`https://mobbin.com/pricing`). No Mobbin screens were fabricated or cited from memory. All layouts, navigation patterns, and visual rules below are derived directly from the `gemini-frontend-design` system, Swiss editorial grid discipline, and the user's 60/30/10 color brief.
+# PersonalHub design system and architecture tokens
 
 ## Brand and visual direction
 
-**PersonalHub** is a personal finance and deadline hub built for daily clarity on desktop and mobile browsers, with an installable PWA shell ready for Android Trusted Web Activity (TWA) wrapping. The interface uses warm paper contrast, crisp 1px borders, generous whitespace, and tabular numerals so amounts, dates, and countdowns stay scannable without decorative clutter.
+PersonalHub is a personal finance and deadline hub built for daily clarity on desktop and mobile browsers, with an installable PWA shell ready for Android Trusted Web Activity (TWA) wrapping. The interface uses a unified Light and Dark token system: Warm Ivory paper in Light Mode and Warm Espresso-Obsidian in Dark Mode. Both polarities share 1px hairline borders, `10px` (`0.625rem`) card corners, pill-shaped primary CTAs and filter chips, and tabular numerals so amounts, dates, and countdowns stay scannable without decorative clutter.
 
-## Color tokens (60 / 30 / 10 rule)
+## Color tokens
 
-All tokens map directly to Tailwind CSS v4 `@theme inline` and shadcn/ui CSS custom properties in `src/app/globals.css`. The Warm Ivory palette stays consistent across the app without swapping `:root` into a dark theme.
+All tokens map to Tailwind CSS v4 `@theme inline` and CSS custom properties in `src/app/globals.css`, with `@custom-variant dark (&:where(.dark, .dark *));` enabling class-based dark mode.
 
-| Role                 | Token                       | Hex       | Usage                                                                    |
-| -------------------- | --------------------------- | --------- | ------------------------------------------------------------------------ |
-| 60% Canvas           | `--background`              | `#F2EBDD` | Primary page background (Warm Ivory)                                     |
-| Elevated paper       | `--card`                    | `#F8F3E9` | Panels, chart frames, ledger surfaces                                    |
-| Recessed surface     | `--muted`, `--secondary`    | `#E7DEC9` | Segmented control tracks, subtle hover rows                              |
-| Hairline border      | `--border`                  | `#D5CBB8` | 1px section dividers, table rules, frame edges                           |
-| Input border         | `--input`                   | `#C9BEA9` | Form fields, select controls                                             |
-| 30% Primary ink      | `--foreground`, `--primary` | `#20201E` | Body text, headings, desktop sidebar, mobile bottom bar, primary buttons |
-| Ink foreground       | `--primary-foreground`      | `#F2EBDD` | Text and icons on Ink Black surfaces                                     |
-| Muted ink            | `--muted-foreground`        | `#5C5952` | Secondary labels and axis ticks (WCAG AA 5.9:1 on `#F2EBDD`)             |
-| 10% Brand accent     | `--accent-red`              | `#E52620` | Swiss brand square, active nav bar, peak chart bar, urgent alert dot     |
-| Accessible alert ink | `--destructive`             | `#B81D18` | Small-text error and delete actions (WCAG AA 5.5:1 on `#F2EBDD`)         |
-| Alert foreground     | `--destructive-foreground`  | `#FFFFFF` | Text on destructive buttons                                              |
+| Role                 | Token                       | Light Mode (Warm Ivory)  | Dark Mode (Warm Espresso-Obsidian) | Usage                                                                     |
+| -------------------- | --------------------------- | ------------------------ | ---------------------------------- | ------------------------------------------------------------------------- |
+| Canvas               | `--background`              | `#f2ebdd`                | `#121110`                          | Primary page background                                                   |
+| Elevated surface     | `--card`                    | `#f8f3e9`                | `#1a1816`                          | Panels, chart frames, ledger and reminder lists                           |
+| Sidebar rail         | `--sidebar`                 | `#ebe3d2`                | `#171514`                          | Desktop left rail and mobile bottom bar                                   |
+| Active nav pill      | `--sidebar-active`          | `#f8f3e9`                | `#24211e`                          | Active navigation item surface                                            |
+| Sidebar ink          | `--sidebar-foreground`      | `#4a4843`                | `#a8a29e`                          | Inactive navigation items and footer metadata                             |
+| Sidebar rule         | `--sidebar-border`          | `#d5cbb8`                | `#2c2825`                          | Rail divider and footer rules                                             |
+| Recessed surface     | `--muted`, `--secondary`    | `#e7dec9`                | `#24211e`                          | Segmented control tracks, subtle hover rows                               |
+| Hairline border      | `--border`                  | `#d5cbb8`                | `#2c2825`                          | 1px section dividers, table rules, card edges                             |
+| Input border         | `--input`                   | `#c9bea9`                | `#3d3834`                          | Form fields and select controls                                           |
+| Primary ink          | `--foreground`, `--primary` | `#20201e`                | `#f5f2eb` / `#f2ede4`              | Headings, body copy, and primary buttons                                  |
+| Primary button ink   | `--primary-foreground`      | `#f2ebdd`                | `#121110`                          | Text and icons on primary buttons                                         |
+| Muted ink            | `--muted-foreground`        | `#5c5952`                | `#a8a29e`                          | Secondary labels and axis ticks                                           |
+| Accent red           | `--accent-red`              | `#e52620`                | `#f87171`                          | Reserved for overdue alerts, destructive actions, and peak chart bar only |
+| Accessible alert ink | `--destructive`             | `#b81d18`                | `#f87171`                          | Small-text error messages, overdue chips, and delete actions              |
+| Alert foreground     | `--destructive-foreground`  | `#ffffff`                | `#121110`                          | Text on destructive buttons                                               |
+| Soft danger tint     | `--danger-soft`             | `rgba(229, 38, 32, 0.1)` | `rgba(248, 113, 113, 0.14)`        | Overdue badge pills and danger-zone backgrounds                           |
 
 ### Chart tonal series
 
-- Peak bar or top spend driver: `#E52620` (Rush Red)
-- Primary series and runner-up bars: `#20201E` (Ink Black)
-- Tonal step-downs for secondary breakdown rows: `#4A4843`, `#757168`, `#9F988B`, `#BFB6A5`
+Charts read CSS custom properties instead of hardcoded hex strings so every bar and progress track stays legible in both themes:
+
+- `--chart-1`: Peak bar or top spend driver (`#e52620` light, `#f87171` dark)
+- `--chart-2` through `--chart-6`: Descending neutral tonal scale (`#20201e` to `#bfb6a5` in light; `#f2ede4` to `#57514c` in dark)
+
+## Theme hydration and zero FOUC
+
+- `ThemeProvider` (`src/components/theme/theme-provider.tsx`) supports `light`, `dark`, and `system` modes persisted in `localStorage` under `personalhub-theme`.
+- `src/app/layout.tsx` includes a blocking inline script in `<head>` (with `suppressHydrationWarning` on `<html>`) that applies the `.dark` class and `color-scheme` before first paint so reloading in Dark Mode never flashes Light Mode.
+- `viewport.themeColor` provides separate media entries for light (`#f2ebdd`) and dark (`#121110`).
+- Users can toggle theme from the desktop `PublicShell` header (`lg:` and wider), the desktop `AppShell` sidebar footer, or the `Appearance` card in `/account` Preferences (mobile users manage both theme and language in `/account` Preferences).
+
+## Radii and interactive controls
+
+- Card, modal, and grouped list containers use `--radius: 0.625rem` (`10px`).
+- Primary CTAs, quick actions, segmented selectors, filter chips, overdue badges, and compact `Open slip` triggers use `rounded-full`.
 
 ## Typography and numeric formatting
 
 - **Font families (maximum 2):**
   - `--font-display`: `Space Grotesk` loaded via `next/font/google` for `<h1>`, `<h2>`, brand wordmark, and hero KPI totals, with tight tracking (`-0.03em`).
-  - `--font-sans`: `DM Sans` loaded via `next/font/google` for all body copy, form controls, navigation, and data tables.
-- **No third monospace font:** All currency amounts, dates, counts, percentages, and countdowns apply `font-variant-numeric: tabular-nums` (`tabular-nums`) on `DM Sans` or `Space Grotesk`.
-- **Body size discipline:** Three consistent body scales below the hero `<h1>` and wordmark:
+  - `--font-sans`: `DM Sans` loaded via `next/font/google` for body copy, form controls, navigation, and data tables.
+- **No third monospace font for numbers:** Currency amounts, dates, counts, percentages, and countdowns apply `font-variant-numeric: tabular-nums` (`tabular-nums`) on `DM Sans` or `Space Grotesk`.
+- **Body size discipline:** Three body scales below the hero `<h1>` and wordmark:
   - Heading scale: `1.25rem` (`20px`, `text-xl`, font-semibold) for section headings (`<h2>` / `<h3>`).
   - Body scale: `0.9375rem` (`15px`, `text-[15px]`) for paragraphs, form inputs, and ledger titles.
-  - Compact data scale: `0.8125rem` (`13px`, `text-[13px]`) for table headers, secondary metadata, and chart axis ticks. Never render text smaller than `13px` above the fold.
-- **Copy hygiene:** Sentence case for all headings, labels, and table columns. Zero eyebrow kickers, zero decorative chips or non-interactive category pills, zero decorative `01`/`02` prefixes, and zero em dashes in generated copy.
+  - Compact data scale: `0.8125rem` (`13px`, `text-[13px]`) for table headers, secondary metadata, and chart axis ticks.
+- **Copy hygiene:** Sentence case for headings, labels, and table columns. Zero eyebrow kickers, zero decorative non-interactive pills, zero decorative numeric prefixes, and zero em dashes in generated copy.
 
-## Navigation and layout shell (no double headers)
+## Navigation and layout shell
 
-- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub Swiss mark, concise links (`Privacy`, `Account`), and a clean footer.
+- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub`, desktop-only (`lg:`) `ThemeToggle` and `LocaleSwitcher`, and a clean footer.
 - **Authenticated workspace (`/expenses`, `/reminders`, and `/account` when signed in):** Rendered inside `AppShell` with zero global top header.
-  - **Desktop (`lg:` and wider):** Fixed Ink Black (`#20201E`) left sidebar (`w-64`) containing the PersonalHub mark, 3 navigation links (`Expenses`, `Reminders`, `Account`) with a `3px` Rush Red left active bar, and a compact user identity + sign-out footer.
-  - **Mobile (`< lg`):** Content opens directly with the page `<h1>` at the top. A fixed Ink Black bottom navigation bar (`h-16` plus `env(safe-area-inset-bottom)`) holds 3 equal-width tabs (`Expenses`, `Reminders`, `Account`) with `44px` minimum tap targets and a Rush Red active top indicator. Main workspace content adds `pb-24 lg:pb-10` so the bottom bar never covers actions or table rows.
+  - **Desktop (`lg:` and wider):** Fixed recessed sidebar (`w-64`, `bg-sidebar`, `border-sidebar-border`) containing the PersonalHub mark, 3 navigation links (`Expenses`, `Reminders`, `Account`), an elevated active pill (`bg-sidebar-active text-foreground shadow-xs`) with no red active left bar, a soft danger badge (`bg-danger-soft text-destructive`) next to `Reminders` when overdue items exist, and a footer with `ThemeToggle`, `LocaleSwitcher`, user identity, and sign-out.
+  - **Mobile (`< lg`):** Content opens directly with the page `<h1>` at the top. A fixed bottom navigation bar (`h-16` plus `env(safe-area-inset-bottom)`) styled with `bg-sidebar/95` and `border-sidebar-border` holds 3 equal-width tabs with `44px` minimum tap targets and a subtle `bg-foreground` active top indicator. Main workspace content adds `pb-24 lg:pb-5` on the footer so the bottom bar never covers actions or table rows.
+
+## Expenses above-the-fold layout and collapsed import modal
+
+- `ImportStatementPanel` stays collapsed inside an accessible Radix `Dialog` modal (`src/components/ui/dialog.tsx`) opened from the header `Import statement` button instead of rendering an expanded upload box above the KPI cards.
+- When a user has zero expenses, `/expenses` displays a focused empty-state card with direct `Import statement` and `Add expense` actions.
+- When expenses exist, desktop (`1440x900`) opens directly to the 3-up KPI row, `Weekly spending` chart, `Where money goes` breakdown, filter bar, and `Transactions` table above the fold.
 
 ## Responsive chart container rules
 
 - Every chart lives inside a `w-full min-w-0` container with explicit overflow protection so neither `1440px` desktop nor `390px` mobile develops horizontal page scroll.
-- **Spending over time chart (SVG + HTML):**
-  - Reserves a fixed left Y-axis rail (`56px`) for compact currency ticks (for example `CHF 1.2k`) so labels never clip at the SVG edge.
+- **Spending over time chart:**
+  - Reserves a fixed left Y-axis rail (`64px`) for compact currency ticks (for example `CHF 1.2k`) so labels never clip.
   - Automatically thins X-axis labels on narrow viewports or dense weekly series while keeping every bar interactive.
-  - Updates an in-flow detail readout row above the chart on hover, focus, or tap instead of rendering floating tooltips that can clip outside viewport bounds.
+  - Updates an in-flow detail readout row above the chart on hover, focus, or tap instead of rendering floating tooltips.
 - **Category and merchant breakdown list:**
-  - Each row uses a CSS grid with `min-w-0` on the label column (`truncate`) and right-aligned `tabular-nums whitespace-nowrap` totals and share percentages.
-  - Caps initial visible rows at `7` with an inline "Show all N" toggle button so long merchant lists never stretch or overflow the chart card.
+  - Each row uses `min-w-0` on the label column (`truncate`) and right-aligned `tabular-nums whitespace-nowrap` totals and share percentages.
+  - Caps initial visible rows at `7` with an inline "Show all N" toggle button.
 
 ## Currency formatting and multi-currency handling
 
 - Store monetary amounts as signed or unsigned integer minor units (`amountCents`) paired with an uppercase 3-letter ISO currency code (`CHF` default).
 - Format standard figures via `Intl.NumberFormat("de-CH", { style: "currency", currency })` with `tabular-nums whitespace-nowrap`.
 - Format compact chart axis figures via `formatMoneyCompact(amountCents, currency)` (for example `CHF 1.4k`).
-- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `CHF` fallback) for the headline total and show any secondary currencies in an inline breakdown note directly beneath it.
+- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `CHF` fallback) for the headline total and show secondary currencies in an inline note beneath it.
 
 ## Latest-active-month overview behavior
 
 - When `/expenses` loads without a `month` query parameter, query the user's expenses for the latest `occurredDate` and resolve its `YYYY-MM` month as the active month.
-- If the user has zero recorded expenses, default to the current calendar month and show an immediate empty state with CSV/PDF import and sample-data actions.
-- When the automatically selected month differs from the current calendar month, display a calm inline indicator beside the month picker (for example: `Showing 2026-11, latest month with activity`).
+- If the user has zero recorded expenses, default to the current calendar month and show an immediate empty state with CSV/PDF import and manual entry actions.
+- When the automatically selected month differs from the current calendar month, display a calm inline indicator beside the month heading.
 
 ## Inline image and PDF preview rules
 
 - Validate uploads on both client and server: allow `image/jpeg`, `image/png`, `image/webp`, and `application/pdf` up to `10 MB`.
 - Stream stored files from `GET /api/reminders/attachments/[id]` only after verifying `attachment.userId === session.user.id`, with `Content-Type`, `Content-Disposition: inline; filename="..."`, `X-Content-Type-Options: nosniff`, and `Cache-Control: private, max-age=3600`.
-- Render image attachments inside a bounded Warm Ivory frame (`max-h-[420px] w-full object-contain bg-[#F2EBDD]`) with `alt` text equal to the original filename.
-- Render PDF attachments inside a fixed-height `<iframe>` (`h-[420px] sm:h-[460px] w-full`) paired with direct `Open in new tab` and `Download` links so mobile browsers that block inline PDF embeds still open the file in one tap.
+- Render image and PDF attachments inside bounded semantic containers (`border border-border bg-background rounded-[var(--radius)]`) paired with direct `Open in new tab` and `Download` links so both Light and Dark Mode remain readable.
 
-## Free-tier infrastructure choices (no idle hard-pause)
+## Free-tier infrastructure choices
 
 - **Database:** Neon PostgreSQL (`eu-central-1`, Frankfurt) via Drizzle ORM and `@neondatabase/serverless`.
-- **File storage:** Cloudflare R2 EU bucket (`ATTACHMENTS_BUCKET`) with automatic local filesystem fallback (`.data/attachments/`) when running outside Workers bindings.
+- **File storage:** Cloudflare R2 EU bucket (`ATTACHMENTS_BUCKET`) with automatic local filesystem fallback (`.data/attachments/`) outside Workers bindings.
 - **Scheduled reminder dispatch:** Cloudflare Workers Cron Triggers (`*/15 * * * *`) calling the worker's `scheduled` handler, backed by `POST /api/cron/reminders` and a manual "Run due alerts now" button for local development.
 - **Email delivery:** Resend HTTP API when `RESEND_API_KEY` is present, falling back to structured console logs and in-app `notification_log` preview entries when unset.
-- **Browser and mobile push:** Web Push with VAPID ES256 signing via Web Crypto (`crypto.subtle`) sending privacy-preserving empty-body tickle notifications, falling back to Service Worker local notifications and in-app preview logs when VAPID keys are unset.
-- **PDF statement parsing:** Pure-TypeScript `node:zlib` FlateDecode and PDF `BT/ET` text-operator parser to keep the Cloudflare Worker bundle well under the 3 MB free-tier limit, with optional `AI_PARSER_API_KEY` enhancement.
+- **Browser and mobile push:** Web Push with VAPID ES256 signing via Web Crypto (`crypto.subtle`) sending empty-body tickle notifications, falling back to Service Worker local notifications and in-app preview logs when VAPID keys are unset.
+- **PDF statement parsing:** Pure-TypeScript `node:zlib` FlateDecode and PDF `BT/ET` text-operator parser to keep the Cloudflare Worker bundle under the 3 MB free-tier limit, with optional `AI_PARSER_API_KEY` enhancement.

@@ -39,6 +39,11 @@ describe("server auth configuration", () => {
     expect(pluginIds).not.toContain("captcha");
     expect(pluginIds.at(-1)).toBe("next-cookies");
     expect(auth.options.account?.encryptOAuthTokens).toBe(true);
+    expect(auth.options.account?.accountLinking).toEqual({
+      enabled: true,
+      trustedProviders: ["google"],
+      requireLocalEmailVerified: false,
+    });
   });
 
   it("enables Turnstile when both site and secret keys are configured", async () => {

@@ -18,7 +18,9 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cardSurfaceClass } from "@/components/ui/card";
 import {
   deleteAttachmentAction,
   deleteReminderAction,
@@ -44,12 +46,35 @@ export function getCountdownToneClass(
   }
   const diffDays = Math.ceil((new Date(dueAtIso).getTime() - nowMs) / (1000 * 60 * 60 * 24));
   if (diffDays <= 3) {
-    return "text-accent-red font-semibold";
+    return "text-destructive font-semibold";
   }
   if (diffDays <= 14) {
     return "text-foreground font-medium";
   }
   return "text-muted-foreground font-normal";
+}
+
+/** Returns pill chip classes for reminder countdown badges in the triage list. */
+export function getCountdownBadgeClass(
+  dueAtIso: string,
+  status: "active" | "completed",
+  nowMs: number,
+): string {
+  if (status === "completed") {
+    return badgeVariants({ variant: "muted", size: "md" });
+  }
+  const dueMs = new Date(dueAtIso).getTime();
+  if (dueMs < nowMs) {
+    return badgeVariants({ variant: "danger", size: "md" });
+  }
+  const diffDays = Math.ceil((dueMs - nowMs) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 3) {
+    return badgeVariants({ variant: "danger", size: "md" });
+  }
+  if (diffDays <= 14) {
+    return badgeVariants({ variant: "neutral", size: "md" });
+  }
+  return badgeVariants({ variant: "muted", size: "md" });
 }
 
 interface ReminderDetailPanelProps {
@@ -308,7 +333,10 @@ export function ReminderDetailPanel({
             {menuOpen ? (
               <div
                 role="menu"
-                className="absolute right-0 top-full z-20 mt-1 w-48 rounded-md border border-border bg-card p-1 shadow-md"
+                className={cn(
+                  cardSurfaceClass,
+                  "absolute right-0 top-full z-20 mt-1 w-48 p-1 shadow-md",
+                )}
               >
                 <button
                   type="button"
@@ -340,7 +368,7 @@ export function ReminderDetailPanel({
           <div
             role="alertdialog"
             aria-label={t.reminders.deleteReminder}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-[13px]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-[13px]"
           >
             <span className="font-medium text-destructive">{t.reminders.confirmDeletePrompt}</span>
             <div className="flex items-center gap-2">
@@ -508,7 +536,7 @@ export function ReminderDetailPanel({
                       href={fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                      className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.reminders.openInNewTab}</span>
@@ -516,7 +544,7 @@ export function ReminderDetailPanel({
 
                     <a
                       href={downloadUrl}
-                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                      className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
                     >
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.reminders.download}</span>
@@ -534,7 +562,7 @@ export function ReminderDetailPanel({
                   </div>
 
                   {isPreviewOpen && isImage ? (
-                    <div className="overflow-hidden rounded-sm border border-border bg-card p-2">
+                    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background p-2">
                       <Image
                         src={fileUrl}
                         alt={att.filename}
@@ -547,7 +575,7 @@ export function ReminderDetailPanel({
                   ) : null}
 
                   {isPreviewOpen && isPdf ? (
-                    <div className="overflow-hidden rounded-sm border border-border bg-white">
+                    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background">
                       <object
                         data={pdfEmbedUrl}
                         type="application/pdf"

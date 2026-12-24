@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { Card } from "@/components/ui/card";
 import type { ExpenseBreakdownBy, ExpenseGroupBy } from "@/features/expenses/schemas";
 import type { BreakdownItem, PeriodBucket } from "@/features/expenses/service";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
@@ -20,7 +21,14 @@ interface SpendingChartsProps {
   activeMerchant?: string;
 }
 
-const TONAL_INKS = ["#E52620", "#20201E", "#4A4843", "#757168", "#9F988B", "#BFB6A5"] as const;
+const TONAL_CHART_VARS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+] as const;
 
 export function SpendingCharts({
   periodSeries,
@@ -85,12 +93,12 @@ export function SpendingCharts({
   return (
     <section
       aria-label={t.expenses.weeklySpending}
-      className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      className="grid grid-cols-1 gap-5 lg:grid-cols-12"
     >
-      <div className="min-w-0 rounded-md border border-border bg-card p-5 lg:col-span-7">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
           <div>
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
+            <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
               {groupBy === "week" ? t.expenses.weeklySpending : t.expenses.monthlySpending}
             </h2>
             <p className="text-[13px] text-muted-foreground">
@@ -112,14 +120,14 @@ export function SpendingCharts({
         </div>
 
         {periodSeries.every((bucket) => bucket.totalCents === 0) ? (
-          <div className="flex h-[220px] items-center justify-center text-[15px] text-muted-foreground">
+          <div className="flex h-[180px] items-center justify-center text-[15px] text-muted-foreground">
             {primaryCurrency}: {t.expenses.noPeriodSpending}
           </div>
         ) : (
-          <div className="mt-5 flex w-full min-w-0 items-stretch gap-3">
+          <div className="mt-4 flex w-full min-w-0 items-stretch gap-3">
             <div
               aria-hidden="true"
-              className="flex h-[184px] w-16 shrink-0 flex-col justify-between pb-6 text-right text-[13px] text-muted-foreground tabular-nums"
+              className="flex h-[160px] w-16 shrink-0 flex-col justify-between pb-4 text-right text-[13px] text-muted-foreground tabular-nums"
             >
               <span>{formatMoneyCompact(maxCents, primaryCurrency)}</span>
               <span>{formatMoneyCompact(midCents, primaryCurrency)}</span>
@@ -129,7 +137,7 @@ export function SpendingCharts({
             <div className="min-w-0 flex-1">
               <ul
                 aria-label={t.expenses.weeklySpending}
-                className="grid h-[184px] items-end gap-2 border-b border-border pb-2 sm:gap-3"
+                className="grid h-[160px] items-end gap-2 border-b border-border pb-2 sm:gap-3"
                 style={{
                   gridTemplateColumns: `repeat(${Math.max(periodSeries.length, 1)}, minmax(0, 1fr))`,
                 }}
@@ -159,12 +167,12 @@ export function SpendingCharts({
                         <span
                           style={{ height: `${pct}%` }}
                           className={cn(
-                            "block w-full max-w-[44px] rounded-t-sm transition-[opacity,background-color] duration-150",
+                            "block w-full max-w-[44px] rounded-t-md transition-[opacity,background-color] duration-150",
                             bucket.isPeak
                               ? "bg-accent-red"
                               : isActiveMonthBar
-                                ? "bg-primary ring-2 ring-accent-red/50"
-                                : "bg-primary group-hover:opacity-85",
+                                ? "bg-primary ring-2 ring-ring/40"
+                                : "bg-[var(--chart-3)] group-hover:bg-primary",
                             bucket.totalCents === 0 && "bg-border",
                           )}
                         />
@@ -199,12 +207,12 @@ export function SpendingCharts({
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="min-w-0 rounded-md border border-border bg-card p-5 lg:col-span-5">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-5">
         <div className="flex items-baseline justify-between gap-2 border-b border-border pb-3">
           <div>
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
+            <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
               {breakdownBy === "category" ? t.expenses.whereMoneyGoes : t.expenses.topMerchants}
             </h2>
             <p className="text-[13px] text-muted-foreground">{t.expenses.clickBarToFilter}</p>
@@ -216,14 +224,15 @@ export function SpendingCharts({
         </div>
 
         {breakdown.length === 0 ? (
-          <div className="flex h-[220px] items-center justify-center text-[15px] text-muted-foreground">
+          <div className="flex h-[180px] items-center justify-center text-[15px] text-muted-foreground">
             {primaryCurrency}: {t.expenses.noBreakdownData}
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            <ul className="space-y-3">
+            <ul className="space-y-2.5">
               {visibleBreakdown.map((item, idx) => {
-                const barColor = TONAL_INKS[Math.min(idx, TONAL_INKS.length - 1)] ?? "#20201E";
+                const barColor =
+                  TONAL_CHART_VARS[Math.min(idx, TONAL_CHART_VARS.length - 1)] ?? "var(--chart-2)";
                 const isActive =
                   (breakdownBy === "category" && activeCategory === item.label) ||
                   (breakdownBy === "merchant" && activeMerchant === item.label);
@@ -240,7 +249,7 @@ export function SpendingCharts({
                       onClick={() => handleBreakdownClick(item.label)}
                       aria-pressed={isActive}
                       className={cn(
-                        "w-full rounded-sm text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "w-full rounded-md text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isActive && "bg-muted/80 px-2 py-1.5 -mx-2",
                       )}
                     >
@@ -255,9 +264,9 @@ export function SpendingCharts({
                           · {item.sharePercent}%
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2 w-full rounded-sm bg-muted">
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-2 rounded-sm"
+                          className="h-1.5 rounded-full"
                           style={{
                             width: `${Math.max(item.sharePercent, 3)}%`,
                             backgroundColor: barColor,
@@ -274,7 +283,7 @@ export function SpendingCharts({
               <button
                 type="button"
                 onClick={() => setShowAllBreakdown((prev) => !prev)}
-                className="text-[13px] font-medium text-foreground underline underline-offset-4 hover:text-accent-red"
+                className="text-[13px] font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
               >
                 {showAllBreakdown
                   ? t.expenses.showTop7
@@ -283,7 +292,7 @@ export function SpendingCharts({
             ) : null}
           </div>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

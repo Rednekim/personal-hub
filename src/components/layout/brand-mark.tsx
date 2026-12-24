@@ -6,21 +6,15 @@ import { BentoHubIcon } from "./bento-hub-icon";
 
 interface BrandMarkProps {
   href?: string;
-  inverted?: boolean;
   className?: string;
 }
 
 /** Modular bento hub emblem paired with the PersonalHub wordmark. */
-export function BrandMark({ href = "/", inverted = false, className }: BrandMarkProps) {
+export function BrandMark({ href = "/", className }: BrandMarkProps) {
   const content = (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <BentoHubIcon bare={inverted} className="h-7 w-7 shrink-0" />
-      <span
-        className={cn(
-          "font-display text-lg font-bold tracking-[-0.03em]",
-          inverted ? "text-primary-foreground" : "text-foreground",
-        )}
-      >
+      <BentoHubIcon className="h-7 w-7 shrink-0" />
+      <span className="font-display text-lg font-bold tracking-[-0.03em] text-foreground">
         PersonalHub
       </span>
     </span>

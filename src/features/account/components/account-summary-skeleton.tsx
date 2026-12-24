@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function AccountSummarySkeleton() {
@@ -16,7 +17,7 @@ export function AccountSummarySkeleton() {
         <Skeleton className="h-5 w-20" />
         <Skeleton className="h-5 w-36" />
       </div>
-      <div className="rounded-lg border border-border bg-card p-6">
+      <Card className="p-6">
         <div className="space-y-3">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-4 w-64" />
@@ -25,22 +26,22 @@ export function AccountSummarySkeleton() {
             <Skeleton className="h-10 w-full" />
           </div>
         </div>
-      </div>
+      </Card>
       <div className="grid gap-6 sm:grid-cols-2">
-        <div className="rounded-lg border border-border bg-card p-6">
+        <Card className="p-6">
           <div className="space-y-3">
             <Skeleton className="h-5 w-36" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-9 w-44" />
           </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-6">
+        </Card>
+        <Card className="p-6">
           <div className="space-y-3">
             <Skeleton className="h-5 w-36" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-9 w-28" />
           </div>
-        </div>
+        </Card>
       </div>
     </output>
   );

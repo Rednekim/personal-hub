@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, lt } from "drizzle-orm";
 
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
@@ -63,6 +63,21 @@ export interface RemindersPageData {
     pushLive: boolean;
     vapidPublicKey: string | null;
   };
+}
+
+/** Counts active reminders whose due timestamp is in the past for the navigation badge. */
+export async function getOverdueReminderCount(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(reminder)
+    .where(
+      and(
+        eq(reminder.userId, userId),
+        eq(reminder.status, "active"),
+        lt(reminder.dueAt, new Date()),
+      ),
+    );
+  return row?.value ?? 0;
 }
 
 /** Loads all reminders, nested alerts/attachments, push subscription status, and delivery logs. */
