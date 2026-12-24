@@ -1,12 +1,12 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react";
-import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { Toaster as SonnerToaster } from "sonner";
 
-/** Styled Sonner toast viewport aligned with the Warm Ivory palette and mobile nav clearance. */
-export function Toaster(props: ToasterProps) {
+/** App-wide toast container styled with PersonalHub warm paper and ink tokens. */
+export function Toaster() {
   return (
-    <Sonner
+    <SonnerToaster
       theme="light"
       position="bottom-right"
       visibleToasts={3}
@@ -28,17 +28,24 @@ export function Toaster(props: ToasterProps) {
         ),
       }}
       toastOptions={{
+        style: {
+          background: "var(--card)",
+          color: "var(--foreground)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius)",
+          fontFamily: "var(--font-sans)",
+          fontSize: "14px",
+        },
         classNames: {
-          toast:
-            "!rounded-md !border !border-border !bg-card !text-foreground !font-sans !text-[14px] !shadow-sm",
           title: "!font-medium !text-foreground",
           description: "!text-[13px] !text-muted-foreground",
+          actionButton:
+            "!bg-primary !text-primary-foreground !font-medium !rounded-sm !px-2.5 !py-1",
           closeButton:
             "!border-border !bg-card !text-muted-foreground hover:!bg-muted hover:!text-foreground",
-          error: "!border-destructive/40",
+          error: "!border-destructive/40 !text-destructive",
         },
       }}
-      {...props}
     />
   );
 }

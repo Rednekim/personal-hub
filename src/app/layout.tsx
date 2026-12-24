@@ -3,7 +3,7 @@ import { DM_Sans, Space_Grotesk } from "next/font/google";
 import type { WebApplication, WithContext } from "schema-dts";
 
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toaster";
 import { CookieConsentManager } from "@/features/privacy/components/cookie-consent-manager";
 import { env } from "@/lib/env";
 import { getDictionary } from "@/lib/i18n";
@@ -87,8 +87,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LocaleProvider locale={locale}>
           <CookieConsentManager locale={locale} />
           <ServiceWorkerRegister />
-          <Toaster />
           {children}
+          <Toaster />
         </LocaleProvider>
       </body>
     </html>

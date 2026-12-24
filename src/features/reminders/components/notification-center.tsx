@@ -1,7 +1,6 @@
 "use client";
 
 import { BellRing, Mail, Play } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +21,7 @@ interface NotificationCenterProps {
     pushLive: boolean;
     vapidPublicKey: string | null;
   };
+  embedded?: boolean;
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -39,12 +39,19 @@ export function NotificationCenter({
   logs,
   pushSubscriptionCount,
   capabilities,
+  embedded = false,
 }: NotificationCenterProps) {
-  const router = useRouter();
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const deviceUnit =
+    pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
 
   async function handleEnablePush() {
+    setError(null);
+    setFeedback(null);
     setBusy(true);
 
     try {
@@ -76,9 +83,12 @@ export function NotificationCenter({
           userAgent: navigator.userAgent,
         });
         if (!result.ok) {
+          setError(result.error);
           toast.error(result.error);
+          setBusy(false);
           return;
         }
+        setFeedback(t.reminders.pushSaved);
         toast.success(t.reminders.pushSaved);
       } else {
         const result = await savePushSubscriptionAction({
@@ -88,14 +98,16 @@ export function NotificationCenter({
           userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
         });
         if (!result.ok) {
+          setError(result.error);
           toast.error(result.error);
+          setBusy(false);
           return;
         }
-        toast.info(t.reminders.pushPreviewSaved);
+        setFeedback(t.reminders.pushPreviewSaved);
+        toast.success(t.reminders.pushPreviewSaved);
       }
-
-      router.refresh();
     } catch {
+      setError(t.reminders.pushFailed);
       toast.error(t.reminders.pushFailed);
     } finally {
       setBusy(false);
@@ -103,25 +115,28 @@ export function NotificationCenter({
   }
 
   async function handleRunDueAlerts() {
+    setError(null);
+    setFeedback(null);
     setBusy(true);
 
     try {
       const result = await dispatchDueRemindersAction();
       if (!result.ok) {
+        setError(result.error);
         toast.error(result.error);
         return;
       }
 
-      if (result.data.processed === 0) {
-        toast.info(t.reminders.noDuePending);
-      } else {
-        toast.success(
-          `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
-        );
-      }
-      router.refresh();
+      const message =
+        result.data.processed === 0
+          ? t.reminders.noDuePending
+          : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
+      setFeedback(message);
+      toast.success(message);
     } catch {
-      toast.error(t.reminders.actionError);
+      const message = "Could not dispatch due alerts. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -130,16 +145,22 @@ export function NotificationCenter({
   return (
     <section
       aria-label={t.reminders.deliveryTitle}
-      className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+      className={
+        embedded
+          ? "space-y-4 border-t border-border bg-background/60 p-4 sm:p-5"
+          : "space-y-5 rounded-md border border-border bg-card p-5 sm:p-6"
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">{t.reminders.deliveryTitle}</h2>
-          <p className="text-[14px] text-muted-foreground">
+          <h2 className="text-[16px] font-semibold tracking-[-0.02em]">
+            {t.reminders.deliveryTitle}
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
             Email: {capabilities.emailLive ? t.reminders.emailLive : t.reminders.emailPreview} ·
             Push: {capabilities.pushLive ? t.reminders.pushLive : t.reminders.pushPreview} ·{" "}
             <span className="tabular-nums">
-              {pushSubscriptionCount} {t.reminders.devicesRegistered}
+              {pushSubscriptionCount} {deviceUnit}
             </span>
           </p>
         </div>
@@ -168,14 +189,26 @@ export function NotificationCenter({
         </div>
       </div>
 
+      {feedback ? (
+        <output className="block rounded-md border border-border bg-card px-4 py-2.5 text-[14px] text-foreground">
+          {feedback}
+        </output>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-[14px] font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+
       <div className="space-y-2.5">
         <h3 className="text-[13px] font-medium text-muted-foreground">
           {t.reminders.recentLogHeading}
         </h3>
         {logs.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">{t.reminders.noLogsYet}</p>
+          <p className="text-[13px] text-muted-foreground">{t.reminders.noLogsYet}</p>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border bg-background/70">
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
             {logs.map((entry) => (
               <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
