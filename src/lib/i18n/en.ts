@@ -412,6 +412,11 @@ export const enDictionary = {
     devicePlural: "devices",
     chooseFile: "Choose image or PDF",
     clearFile: "Clear",
+    toastCreated: "Reminder created",
+    toastUpdated: "Reminder updated",
+    toastDeleted: "Reminder deleted",
+    toastAttachmentRemoved: "Attachment removed",
+    toastSamplesLoaded: "Sample reminders loaded",
   },
 } as const;
 

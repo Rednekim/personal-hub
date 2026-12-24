@@ -15,8 +15,8 @@ import {
   Trash2,
 } from "lucide-react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -66,7 +66,6 @@ export function ReminderDetailPanel({
   onDeleted,
   onStatusChanged,
 }: ReminderDetailPanelProps) {
-  const router = useRouter();
   const { locale, t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,31 +80,46 @@ export function ReminderDetailPanel({
     setError(null);
     setStatusMessage(null);
     setBusy(true);
-    const nextStatus = reminder.status === "completed" ? "active" : "completed";
-    const result = await toggleReminderStatusAction({ id: reminder.id, status: nextStatus });
-    setBusy(false);
+    try {
+      const nextStatus = reminder.status === "completed" ? "active" : "completed";
+      const result = await toggleReminderStatusAction({ id: reminder.id, status: nextStatus });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      onStatusChanged?.(reminder, nextStatus);
+    } catch {
+      const message = "Could not update reminder status. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-    onStatusChanged?.(reminder, nextStatus);
-    router.refresh();
   }
 
   async function handleDeleteReminder() {
     setError(null);
     setBusy(true);
-    const result = await deleteReminderAction({ id: reminder.id });
-    setBusy(false);
+    try {
+      const result = await deleteReminderAction({ id: reminder.id });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      setConfirmingDelete(false);
+      toast.success(t.reminders.toastDeleted);
+      onDeleted();
+    } catch {
+      const message = "Could not delete reminder. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-    setConfirmingDelete(false);
-    onDeleted();
-    router.refresh();
   }
 
   async function handleSendTestAlert() {
@@ -146,10 +160,9 @@ export function ReminderDetailPanel({
       }
     }
 
-    setStatusMessage(
-      `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
-    );
-    router.refresh();
+    const message = `${t.reminders.testAlertRecorded} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
+    setStatusMessage(message);
+    toast.success(message);
   }
 
   async function handleAttachmentUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -161,37 +174,53 @@ export function ReminderDetailPanel({
     setStatusMessage(null);
     setBusy(true);
 
-    const formData = new FormData();
-    formData.set("reminderId", reminder.id);
-    formData.set("file", file);
+    try {
+      const formData = new FormData();
+      formData.set("reminderId", reminder.id);
+      formData.set("file", file);
 
-    const result = await uploadAttachmentAction(formData);
-    setBusy(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      const result = await uploadAttachmentAction(formData);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+
+      const attachedMsg = `${t.reminders.attachedPrefix} ${result.data.filename}.`;
+      setStatusMessage(attachedMsg);
+      toast.success(attachedMsg);
+    } catch {
+      const message = "Could not upload attachment. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    setStatusMessage(`${t.reminders.attachedPrefix} ${result.data.filename}.`);
-    router.refresh();
   }
 
   async function handleDeleteAttachment(attachmentId: string) {
     setError(null);
     setStatusMessage(null);
     setBusy(true);
-    const result = await deleteAttachmentAction({ id: attachmentId });
-    setBusy(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await deleteAttachmentAction({ id: attachmentId });
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t.reminders.toastAttachmentRemoved);
+    } catch {
+      const message = "Could not delete attachment. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   function toggleAttachmentPreview(attachmentId: string) {

@@ -12,8 +12,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -42,13 +42,6 @@ type SheetState =
   | { kind: "create" }
   | { kind: "edit"; reminderId: string };
 
-interface UndoToastState {
-  reminderId: string;
-  title: string;
-  previousStatus: "active" | "completed";
-  appliedStatus: "active" | "completed";
-}
-
 function getTomorrowLocalDate(): string {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -57,7 +50,6 @@ function getTomorrowLocalDate(): string {
 
 /** Focused triage list with inline quick-add, time grouping, 1-tap slip access, and slide-over sheet. */
 export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
-  const router = useRouter();
   const { locale, t } = useLocale();
 
   const [filterTab, setFilterTab] = useState<ReminderFilterTab>("all");
@@ -73,17 +65,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
   const [optimisticStatuses, setOptimisticStatuses] = useState<
     Record<string, "active" | "completed">
   >({});
-  const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [nowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    return () => {
-      if (undoTimerRef.current) {
-        clearTimeout(undoTimerRef.current);
-      }
-    };
-  }, []);
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -170,14 +152,41 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
 
-  function showUndoToast(toast: UndoToastState) {
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
+  async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
+    setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: previousStatus }));
+    try {
+      const result = await toggleReminderStatusAction({
+        id: reminderId,
+        status: previousStatus,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+      }
+    } catch {
+      const message = "Could not undo status change. Please try again.";
+      setError(message);
+      toast.error(message);
     }
-    setUndoToast(toast);
-    undoTimerRef.current = setTimeout(() => {
-      setUndoToast(null);
-    }, 5500);
+  }
+
+  function showStatusToast(
+    reminderId: string,
+    title: string,
+    previousStatus: "active" | "completed",
+    appliedStatus: "active" | "completed",
+  ) {
+    const label =
+      appliedStatus === "completed" ? t.reminders.markedDoneToast : t.reminders.reopenedToast;
+    toast.success(`${label}: ${title}`, {
+      duration: 5500,
+      action: {
+        label: t.reminders.undo,
+        onClick: () => {
+          void revertStatus(reminderId, previousStatus);
+        },
+      },
+    });
   }
 
   async function handleQuickToggleStatus(item: ReminderView) {
@@ -186,48 +195,29 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
 
     setError(null);
     setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-    showUndoToast({
-      reminderId: item.id,
-      title: item.title,
-      previousStatus,
-      appliedStatus: nextStatus,
-    });
+    showStatusToast(item.id, item.title, previousStatus, nextStatus);
 
-    const result = await toggleReminderStatusAction({ id: item.id, status: nextStatus });
-    if (!result.ok) {
+    try {
+      const result = await toggleReminderStatusAction({ id: item.id, status: nextStatus });
+      if (!result.ok) {
+        setOptimisticStatuses((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+        setError(result.error);
+        toast.error(result.error);
+      }
+    } catch {
       setOptimisticStatuses((prev) => {
         const next = { ...prev };
         delete next[item.id];
         return next;
       });
-      setUndoToast(null);
-      setError(result.error);
-      return;
+      const message = "Could not update reminder status. Please try again.";
+      setError(message);
+      toast.error(message);
     }
-
-    router.refresh();
-  }
-
-  async function handleUndoStatus() {
-    if (!undoToast) {
-      return;
-    }
-    const target = undoToast;
-    setUndoToast(null);
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-    }
-
-    setOptimisticStatuses((prev) => ({ ...prev, [target.reminderId]: target.previousStatus }));
-    const result = await toggleReminderStatusAction({
-      id: target.reminderId,
-      status: target.previousStatus,
-    });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    router.refresh();
   }
 
   async function handleQuickAdd(event: React.FormEvent<HTMLFormElement>) {
@@ -240,41 +230,56 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
 
     setError(null);
     setBusy(true);
-    const utcParts = localDateTimeToUtcParts(quickDate, "09:00");
-    const formData = new FormData();
-    formData.set("title", trimmed);
-    formData.set("notes", "");
-    formData.set("kind", "one_off");
-    formData.set("dueDate", utcParts.dueDate);
-    formData.set("dueTime", utcParts.dueTime);
-    formData.set("notifyEmail", "true");
-    formData.set("notifyPush", "true");
-    formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
+    try {
+      const utcParts = localDateTimeToUtcParts(quickDate, "09:00");
+      const formData = new FormData();
+      formData.set("title", trimmed);
+      formData.set("notes", "");
+      formData.set("kind", "one_off");
+      formData.set("dueDate", utcParts.dueDate);
+      formData.set("dueTime", utcParts.dueTime);
+      formData.set("notifyEmail", "true");
+      formData.set("notifyPush", "true");
+      formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
 
-    const result = await createReminderAction(formData);
-    setBusy(false);
+      const result = await createReminderAction(formData);
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+
+      setQuickTitle("");
+      setQuickDate(getTomorrowLocalDate());
+      toast.success(`${t.reminders.toastCreated}: ${trimmed}`);
+    } catch {
+      const message = "Could not save reminder. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-
-    setQuickTitle("");
-    setQuickDate(getTomorrowLocalDate());
-    router.refresh();
   }
 
   async function handleLoadSamples() {
     setError(null);
     setBusy(true);
-    const result = await loadSampleRemindersAction();
-    setBusy(false);
-
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await loadSampleRemindersAction();
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t.reminders.toastSamplesLoaded);
+    } catch {
+      const message = "Could not load sample reminders. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   const deviceUnit =
@@ -599,28 +604,6 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
         ) : null}
       </div>
 
-      {/* Undo toast for quick-complete */}
-      {undoToast ? (
-        <output
-          aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-md border border-primary bg-primary px-4 py-2.5 text-[14px] text-primary-foreground shadow-lg lg:bottom-6"
-        >
-          <span className="min-w-0 truncate">
-            {undoToast.appliedStatus === "completed"
-              ? t.reminders.markedDoneToast
-              : t.reminders.reopenedToast}
-            : {undoToast.title}
-          </span>
-          <button
-            type="button"
-            onClick={handleUndoStatus}
-            className="shrink-0 rounded-sm bg-primary-foreground px-2.5 py-1 text-[13px] font-semibold text-primary hover:opacity-90"
-          >
-            {t.reminders.undo}
-          </button>
-        </output>
-      ) : null}
-
       {/* Shared accessible slide-over Sheet for detail, create, and edit */}
       <Sheet
         open={sheet.kind !== "closed"}
@@ -676,12 +659,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
               onDeleted={() => setSheet({ kind: "closed" })}
               onStatusChanged={(item, nextStatus) => {
                 setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-                showUndoToast({
-                  reminderId: item.id,
-                  title: item.title,
-                  previousStatus: item.status,
-                  appliedStatus: nextStatus,
-                });
+                showStatusToast(item.id, item.title, item.status, nextStatus);
               }}
             />
           ) : null}
@@ -693,13 +671,12 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
               initialDraft={{
                 title: quickTitle,
                 dueDate: quickDate,
-                kind: "deadline",
+                kind: "one_off",
               }}
               onSuccess={(createdId) => {
                 setQuickTitle("");
                 setQuickDate(getTomorrowLocalDate());
                 setSheet({ kind: "detail", reminderId: createdId });
-                router.refresh();
               }}
               onCancel={() => setSheet({ kind: "closed" })}
             />
@@ -712,7 +689,6 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
               initialReminder={activeSheetReminder}
               onSuccess={(updatedId) => {
                 setSheet({ kind: "detail", reminderId: updatedId });
-                router.refresh();
               }}
               onCancel={() => setSheet({ kind: "detail", reminderId: activeSheetReminder.id })}
             />

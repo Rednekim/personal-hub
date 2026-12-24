@@ -2,6 +2,7 @@
 
 import { Paperclip, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
@@ -85,7 +86,7 @@ export function ReminderForm({
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialDueObj = initialReminder ? new Date(initialReminder.dueAt) : null;
-  const initialKind: ReminderKind = initialReminder?.kind ?? initialDraft?.kind ?? "deadline";
+  const initialKind: ReminderKind = initialReminder?.kind ?? initialDraft?.kind ?? "one_off";
 
   const [kind, setKind] = useState<ReminderKind>(initialKind);
   const [title, setTitle] = useState(initialReminder?.title ?? initialDraft?.title ?? "");
@@ -194,16 +195,27 @@ export function ReminderForm({
       }
     }
 
-    const result =
-      mode === "edit" ? await updateReminderAction(formData) : await createReminderAction(formData);
-    setBusy(false);
+    try {
+      const result =
+        mode === "edit"
+          ? await updateReminderAction(formData)
+          : await createReminderAction(formData);
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
+
+      toast.success(mode === "edit" ? t.reminders.toastUpdated : t.reminders.toastCreated);
+      onSuccess(result.data.id);
+    } catch {
+      const message = "Could not save reminder. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-
-    onSuccess(result.data.id);
   }
 
   return (
@@ -212,19 +224,6 @@ export function ReminderForm({
         aria-label={mode === "edit" ? t.reminders.editTitle : t.reminders.createTitle}
         className="grid grid-cols-2 rounded-md border border-border bg-muted p-0.5"
       >
-        <button
-          type="button"
-          aria-pressed={kind === "deadline"}
-          onClick={() => setKind("deadline")}
-          className={cn(
-            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
-            kind === "deadline"
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {t.reminders.deadlineMode}
-        </button>
         <button
           type="button"
           aria-pressed={kind === "one_off"}
@@ -237,6 +236,19 @@ export function ReminderForm({
           )}
         >
           {t.reminders.oneOffMode}
+        </button>
+        <button
+          type="button"
+          aria-pressed={kind === "deadline"}
+          onClick={() => setKind("deadline")}
+          className={cn(
+            "min-h-[38px] rounded-sm px-3 text-[13px] font-medium transition-colors duration-150",
+            kind === "deadline"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {t.reminders.deadlineMode}
         </button>
       </fieldset>
 

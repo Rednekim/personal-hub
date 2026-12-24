@@ -1,8 +1,8 @@
 "use client";
 
 import { BellRing, Mail, Play } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +41,6 @@ export function NotificationCenter({
   capabilities,
   embedded = false,
 }: NotificationCenterProps) {
-  const router = useRouter();
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -85,10 +84,12 @@ export function NotificationCenter({
         });
         if (!result.ok) {
           setError(result.error);
+          toast.error(result.error);
           setBusy(false);
           return;
         }
         setFeedback(t.reminders.pushSaved);
+        toast.success(t.reminders.pushSaved);
       } else {
         const result = await savePushSubscriptionAction({
           endpoint: `https://push.personalhub.local/browser-preview/${crypto.randomUUID()}`,
@@ -98,15 +99,16 @@ export function NotificationCenter({
         });
         if (!result.ok) {
           setError(result.error);
+          toast.error(result.error);
           setBusy(false);
           return;
         }
         setFeedback(t.reminders.pushPreviewSaved);
+        toast.success(t.reminders.pushPreviewSaved);
       }
-
-      router.refresh();
     } catch {
       setError(t.reminders.pushFailed);
+      toast.error(t.reminders.pushFailed);
     } finally {
       setBusy(false);
     }
@@ -117,20 +119,27 @@ export function NotificationCenter({
     setFeedback(null);
     setBusy(true);
 
-    const result = await dispatchDueRemindersAction();
-    setBusy(false);
+    try {
+      const result = await dispatchDueRemindersAction();
+      if (!result.ok) {
+        setError(result.error);
+        toast.error(result.error);
+        return;
+      }
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      const message =
+        result.data.processed === 0
+          ? t.reminders.noDuePending
+          : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
+      setFeedback(message);
+      toast.success(message);
+    } catch {
+      const message = "Could not dispatch due alerts. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
     }
-
-    setFeedback(
-      result.data.processed === 0
-        ? t.reminders.noDuePending
-        : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`,
-    );
-    router.refresh();
   }
 
   return (

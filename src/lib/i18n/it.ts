@@ -415,5 +415,10 @@ export const itDictionary: Dictionary = {
     devicePlural: "dispositivi",
     chooseFile: "Scegli immagine o PDF",
     clearFile: "Rimuovi",
+    toastCreated: "Promemoria creato",
+    toastUpdated: "Promemoria aggiornato",
+    toastDeleted: "Promemoria eliminato",
+    toastAttachmentRemoved: "Allegato rimosso",
+    toastSamplesLoaded: "Promemoria di esempio caricati",
   },
 };
