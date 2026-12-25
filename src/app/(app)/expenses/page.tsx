@@ -25,6 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 interface ExpensesSearchParams {
   month?: string;
+  tab?: string;
+  sort?: string;
   groupBy?: string;
   breakdownBy?: string;
   category?: string;
@@ -43,6 +45,8 @@ async function ExpensesContent({
 }) {
   const parsed = expenseFilterSchema.safeParse({
     month: rawSearchParams.month || undefined,
+    tab: rawSearchParams.tab || "transactions",
+    sort: rawSearchParams.sort || "date_desc",
     groupBy: rawSearchParams.groupBy || "week",
     breakdownBy: rawSearchParams.breakdownBy || "category",
     category: rawSearchParams.category || undefined,
@@ -52,7 +56,12 @@ async function ExpensesContent({
 
   const filters = parsed.success
     ? parsed.data
-    : { groupBy: "week" as const, breakdownBy: "category" as const };
+    : {
+        tab: "transactions" as const,
+        sort: "date_desc" as const,
+        groupBy: "week" as const,
+        breakdownBy: "category" as const,
+      };
 
   const data = await getExpensesPageData(userId, filters, locale);
 

@@ -1,228 +1,227 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cardSurfaceClass } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { ExpenseBreakdownBy, ExpenseGroupBy } from "@/features/expenses/schemas";
-import { formatMonthLabel } from "@/lib/format";
+import { inputVariants, Select } from "@/components/ui/input";
+import type { ExpenseSort } from "@/features/expenses/schemas";
+import type { CategoryCount } from "@/features/expenses/service";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 interface ExpensesFiltersProps {
-  activeMonth: string;
-  availableMonths: string[];
-  groupBy: ExpenseGroupBy;
-  breakdownBy: ExpenseBreakdownBy;
-  categoriesPresent: string[];
+  categoriesPresent: CategoryCount[];
   activeCategory?: string;
   activeMerchant?: string;
   activeQuery?: string;
+  sort: ExpenseSort;
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
+  isPending: boolean;
+  onUpdateParams: (updates: Record<string, string | undefined>) => void;
 }
 
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** Ledger toolbar with debounced live search, sort control, and scrollable category filter chips. */
 export function ExpensesFilters({
-  activeMonth,
-  availableMonths,
-  groupBy,
-  breakdownBy,
   categoriesPresent,
   activeCategory,
   activeMerchant,
   activeQuery,
+  sort,
+  searchInputRef,
+  isPending,
+  onUpdateParams,
 }: ExpensesFiltersProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const { locale, t } = useLocale();
-  const [isPending, startTransition] = useTransition();
+  const { t } = useLocale();
+  const categoryLabels = t.categories as Record<string, string>;
 
   const normalizedQuery = activeQuery ?? "";
   const [prevActiveQuery, setPrevActiveQuery] = useState(normalizedQuery);
   const [searchValue, setSearchValue] = useState(normalizedQuery);
-  const [pendingClear, setPendingClear] = useState(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onUpdateParamsRef = useRef(onUpdateParams);
 
   if (prevActiveQuery !== normalizedQuery) {
     setPrevActiveQuery(normalizedQuery);
-    if (!pendingClear || normalizedQuery !== "") {
-      setSearchValue(normalizedQuery);
-    }
-    setPendingClear(false);
+    setSearchValue(normalizedQuery);
   }
 
-  const categoryLabels = t.categories as Record<string, string>;
+  useEffect(() => {
+    onUpdateParamsRef.current = onUpdateParams;
+  });
 
-  function updateParams(updates: Record<string, string | undefined>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(updates)) {
-      if (!value) {
-        params.delete(key);
-      } else {
-        params.set(key, value);
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
       }
+    };
+  }, []);
+
+  function scheduleQueryUpdate(nextValue: string) {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
     }
-    const qs = params.toString();
-    startTransition(() => {
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    });
+    const trimmed = nextValue.trim();
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      onUpdateParamsRef.current({ q: trimmed || undefined });
+    }, SEARCH_DEBOUNCE_MS);
   }
 
-  const currentIdx = availableMonths.indexOf(activeMonth);
-  const newerMonth = currentIdx > 0 ? availableMonths[currentIdx - 1] : undefined;
-  const olderMonth =
-    currentIdx >= 0 && currentIdx < availableMonths.length - 1
-      ? availableMonths[currentIdx + 1]
-      : undefined;
+  function applySiblingUpdate(updates: Record<string, string | undefined>) {
+    const hadPendingSearch = debounceTimerRef.current !== null;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (hadPendingSearch && !("q" in updates)) {
+      onUpdateParamsRef.current({ ...updates, q: searchValue.trim() || undefined });
+      return;
+    }
+    onUpdateParamsRef.current(updates);
+  }
+
+  function clearSearch() {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setSearchValue("");
+    if (activeQuery) {
+      onUpdateParamsRef.current({ q: undefined });
+    }
+    searchInputRef.current?.focus();
+  }
 
   const hasFilters = Boolean(activeCategory || activeMerchant || activeQuery);
-
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPendingClear(false);
-    updateParams({ q: searchValue.trim() || undefined });
-  }
+  const chipCategories: CategoryCount[] =
+    activeCategory && !categoriesPresent.some((item) => item.category === activeCategory)
+      ? [{ category: activeCategory, count: 0 }, ...categoriesPresent]
+      : categoriesPresent;
 
   return (
     <section
-      aria-label={t.expenses.timeGrouping}
-      className={cn(
-        cardSurfaceClass,
-        "space-y-3 p-3.5 transition-opacity duration-150 sm:p-4",
-        isPending && "opacity-75",
-      )}
+      aria-label={t.expenses.filterExpenses}
+      className={cn("space-y-2.5 transition-opacity duration-150", isPending && "opacity-75")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t.expenses.olderMonth}
-            disabled={!olderMonth}
-            onClick={() => updateParams({ month: olderMonth })}
-            className="bg-background"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-
-          <label htmlFor="expenses-month-select" className="sr-only">
-            {t.expenses.selectMonth}
-          </label>
-          <Select
-            id="expenses-month-select"
-            shape="pill"
-            value={activeMonth}
-            onChange={(event) => updateParams({ month: event.target.value })}
-            className="tabular-nums px-3.5 font-medium"
-          >
-            {availableMonths.map((monthKey) => (
-              <option key={monthKey} value={monthKey}>
-                {formatMonthLabel(monthKey, locale)}
-              </option>
-            ))}
-          </Select>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t.expenses.newerMonth}
-            disabled={!newerMonth}
-            onClick={() => updateParams({ month: newerMonth })}
-            className="bg-background"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedControl
-            ariaLabel={t.expenses.timeGrouping}
-            value={groupBy}
-            options={[
-              { value: "week", label: t.expenses.week },
-              { value: "month", label: t.expenses.month },
-            ]}
-            onChange={(next) => updateParams({ groupBy: next })}
-          />
-
-          <SegmentedControl
-            ariaLabel={t.expenses.breakdownGrouping}
-            value={breakdownBy}
-            options={[
-              { value: "category", label: t.expenses.categoryLabel },
-              { value: "merchant", label: t.expenses.merchantLabel },
-            ]}
-            onChange={(next) => updateParams({ breakdownBy: next })}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="expenses-category-filter" className="text-[13px] text-muted-foreground">
-            {t.expenses.categoryLabel}
-          </label>
-          <Select
-            id="expenses-category-filter"
-            shape="pill"
-            value={activeCategory ?? ""}
-            onChange={(event) => updateParams({ category: event.target.value || undefined })}
-            className="text-[13px]"
-          >
-            <option value="">{t.expenses.allCategories}</option>
-            {categoriesPresent.map((cat) => (
-              <option key={cat} value={cat}>
-                {categoryLabels[cat] ?? cat}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-xs"
-        >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="expenses-merchant-search" className="sr-only">
             {t.expenses.searchPlaceholder}
           </label>
-          <div className="relative min-w-0 flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              id="expenses-merchant-search"
-              type="search"
-              shape="pill"
-              value={searchValue}
-              onChange={(event) => {
-                const nextVal = event.target.value;
-                setSearchValue(nextVal);
-                if (nextVal === "" && activeQuery) {
-                  setPendingClear(true);
-                  updateParams({ q: undefined });
-                }
-              }}
-              placeholder={t.expenses.searchPlaceholder}
-              className="w-full pl-9 text-[13px]"
-            />
-          </div>
-          <Button type="submit" variant="outline" className="shrink-0 bg-background text-[13px]">
-            {t.expenses.apply}
-          </Button>
-        </form>
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInputRef}
+            id="expenses-merchant-search"
+            type="text"
+            value={searchValue}
+            onChange={(event) => {
+              const nextVal = event.target.value;
+              setSearchValue(nextVal);
+              scheduleQueryUpdate(nextVal);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && searchValue) {
+                event.preventDefault();
+                clearSearch();
+              }
+            }}
+            placeholder={t.expenses.searchPlaceholder}
+            className={cn(
+              inputVariants({ shape: "pill" }),
+              "min-h-11 w-full bg-card pl-10 pr-10 text-[14px] md:min-h-9",
+            )}
+          />
+          {searchValue ? (
+            <button
+              type="button"
+              aria-label={t.expenses.clearSearch}
+              onClick={clearSearch}
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2 sm:shrink-0">
+          <label htmlFor="expenses-sort-select" className="sr-only">
+            {t.expenses.sortLabel}
+          </label>
+          <Select
+            id="expenses-sort-select"
+            shape="pill"
+            value={sort}
+            onChange={(event) =>
+              applySiblingUpdate({
+                sort: event.target.value === "date_desc" ? undefined : event.target.value,
+              })
+            }
+            className="min-h-11 w-full bg-card px-3.5 text-[13px] font-medium sm:w-auto md:min-h-9"
+          >
+            <option value="date_desc">{t.expenses.sortDateDesc}</option>
+            <option value="date_asc">{t.expenses.sortDateAsc}</option>
+            <option value="amount_desc">{t.expenses.sortAmountDesc}</option>
+            <option value="amount_asc">{t.expenses.sortAmountAsc}</option>
+          </Select>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          aria-pressed={!activeCategory}
+          onClick={() => applySiblingUpdate({ category: undefined })}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:px-3",
+            !activeCategory
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {t.expenses.allLabel}
+        </button>
+
+        {chipCategories.map(({ category, count }) => {
+          const isActive = activeCategory === category;
+          const label = categoryLabels[category] ?? category;
+          return (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() =>
+                applySiblingUpdate({
+                  category: isActive ? undefined : category,
+                  merchant: undefined,
+                })
+              }
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:px-3",
+                isActive
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <span>{label}</span>
+              <span className="tabular-nums text-[11.5px] opacity-75">{count}</span>
+            </button>
+          );
+        })}
 
         {activeMerchant ? (
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => updateParams({ merchant: undefined })}
-            className="border border-border text-[13px]"
+            onClick={() => applySiblingUpdate({ merchant: undefined })}
+            className="min-h-11 shrink-0 border border-border px-3 text-[13px] md:min-h-8"
           >
             <span>
               {t.expenses.merchantLabel}: {activeMerchant}
@@ -235,15 +234,14 @@ export function ExpensesFilters({
           <button
             type="button"
             onClick={() => {
-              setPendingClear(Boolean(activeQuery));
               setSearchValue("");
-              updateParams({
+              applySiblingUpdate({
                 category: undefined,
                 merchant: undefined,
                 q: undefined,
               });
             }}
-            className="text-[13px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 shrink-0 items-center px-2.5 text-[13px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground md:min-h-8"
           >
             {t.expenses.resetFilters}
           </button>
