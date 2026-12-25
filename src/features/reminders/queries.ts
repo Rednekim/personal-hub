@@ -58,6 +58,7 @@ export interface RemindersPageData {
   reminders: ReminderView[];
   notificationLogs: NotificationLogView[];
   pushSubscriptionCount: number;
+  pushSubscriptionEndpoints: string[];
   deliveryCapabilities: {
     emailLive: boolean;
     pushLive: boolean;
@@ -105,7 +106,7 @@ export async function getRemindersPageData(userId: string): Promise<RemindersPag
       .orderBy(desc(notificationLog.createdAt))
       .limit(20),
     db
-      .select({ id: pushSubscription.id })
+      .select({ endpoint: pushSubscription.endpoint })
       .from(pushSubscription)
       .where(eq(pushSubscription.userId, userId)),
   ]);
@@ -166,6 +167,7 @@ export async function getRemindersPageData(userId: string): Promise<RemindersPag
       createdAt: log.createdAt.toISOString(),
     })),
     pushSubscriptionCount: rawSubs.length,
+    pushSubscriptionEndpoints: rawSubs.map((sub) => sub.endpoint),
     deliveryCapabilities: {
       emailLive: Boolean(env.RESEND_API_KEY),
       pushLive: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
