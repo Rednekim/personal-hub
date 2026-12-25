@@ -10,6 +10,8 @@
     "NEXT_PUBLIC_SENTRY_DSN": "https://4eb2bbb4d056652584e6114650466aaa@o4508279654711296.ingest.de.sentry.io/4512625357291600",
     "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "",
     "EMAIL_FROM": "PersonalHub <noreply@phub.win>",
+    "VAPID_SUBJECT": "mailto:info@phub.win",
+    "VAPID_PUBLIC_KEY": "BIMx3k0AfaEYXS_VncjgZrmHbXGi-s--djPEywNrSqhmH1yrxt4NMXwDvLHNr_TE3sAlK_SSNBayl_4bKHfE-aQ",
   },
   "assets": {
     "directory": ".open-next/assets",
