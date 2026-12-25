@@ -5,15 +5,20 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 
-import type { ExpenseBreakdownBy, ExpenseGroupBy } from "./schemas";
+import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ExpenseTab } from "./schemas";
 import {
   buildBreakdown,
   buildPeriodSeries,
+  type CategoryCount,
+  computeCategoryCounts,
   computeCurrencySummary,
+  computeMonthOverMonthDelta,
   type ExpenseImportRecord,
   type ExpenseRecord,
   filterExpensesList,
+  type MonthDelta,
   resolveActiveMonth,
+  sortExpensesList,
 } from "./service";
 
 export interface ExpensesPageData {
@@ -21,14 +26,20 @@ export interface ExpensesPageData {
   activeMonth: string;
   isLatestActiveFallback: boolean;
   availableMonths: string[];
+  activeTab: ExpenseTab;
+  sort: ExpenseSort;
   groupBy: ExpenseGroupBy;
   breakdownBy: ExpenseBreakdownBy;
-  categoriesPresent: string[];
+  categoriesPresent: CategoryCount[];
   allExpensesCount: number;
   filteredExpenses: ExpenseRecord[];
+  monthSummary: ReturnType<typeof computeCurrencySummary>;
   summary: ReturnType<typeof computeCurrencySummary>;
+  monthDelta: MonthDelta | null;
   periodSeries: ReturnType<typeof buildPeriodSeries>;
   breakdown: ReturnType<typeof buildBreakdown>;
+  filteredBreakdown: ReturnType<typeof buildBreakdown>;
+  categoryBreakdown: ReturnType<typeof buildBreakdown>;
   recentImports: ExpenseImportRecord[];
 }
 
@@ -37,6 +48,8 @@ export async function getExpensesPageData(
   userId: string,
   filters: {
     month?: string;
+    tab: ExpenseTab;
+    sort: ExpenseSort;
     groupBy: ExpenseGroupBy;
     breakdownBy: ExpenseBreakdownBy;
     category?: string;
@@ -91,31 +104,49 @@ export async function getExpensesPageData(
     createdAt: row.createdAt.toISOString(),
   }));
 
-  const availableMonths = Array.from(new Set(allExpenses.map((row) => row.monthKey))).toSorted(
+  const monthsWithData = Array.from(new Set(allExpenses.map((row) => row.monthKey))).toSorted(
     (a, b) => b.localeCompare(a),
   );
 
   const currentMonth = new Date().toISOString().slice(0, 7);
   const { activeMonth, isLatestActiveFallback } = resolveActiveMonth(
-    availableMonths,
+    monthsWithData,
     filters.month,
     currentMonth,
   );
 
-  const monthFiltered = filterExpensesList(allExpenses, {
+  const availableMonths = Array.from(new Set([...monthsWithData, activeMonth])).toSorted((a, b) =>
+    b.localeCompare(a),
+  );
+
+  const monthScopeUnfiltered = filterExpensesList(allExpenses, {
+    monthKey: activeMonth,
+  });
+
+  const monthFilteredRaw = filterExpensesList(allExpenses, {
     monthKey: activeMonth,
     category: filters.category,
     merchant: filters.merchant,
     q: filters.q,
   });
 
-  const monthScopeUnfiltered = filterExpensesList(allExpenses, {
-    monthKey: activeMonth,
-  });
-
   const defaultCurrency = normalizeCurrency(userRows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
 
-  const summary = computeCurrencySummary(monthFiltered, defaultCurrency);
+  const monthSummary = computeCurrencySummary(monthScopeUnfiltered, defaultCurrency);
+  const summary = computeCurrencySummary(monthFilteredRaw, defaultCurrency);
+  const filteredExpenses = sortExpensesList(
+    monthFilteredRaw,
+    filters.sort,
+    summary.primaryCurrency,
+  );
+
+  const monthDelta = computeMonthOverMonthDelta(
+    allExpenses,
+    activeMonth,
+    monthSummary.primaryTotalCents,
+    monthSummary.primaryCurrency,
+  );
+
   const periodSeries = buildPeriodSeries({
     allExpenses:
       filters.category || filters.merchant || filters.q
@@ -134,25 +165,41 @@ export async function getExpensesPageData(
   const breakdown = buildBreakdown(
     monthScopeUnfiltered,
     filters.breakdownBy,
+    monthSummary.primaryCurrency,
+  );
+
+  const filteredBreakdown = buildBreakdown(
+    filteredExpenses,
+    filters.breakdownBy,
     summary.primaryCurrency,
   );
-  const categoriesPresent = Array.from(new Set(allExpenses.map((row) => row.category))).toSorted(
-    (a, b) => a.localeCompare(b),
-  );
+
+  const categoryBreakdown =
+    filters.breakdownBy === "category"
+      ? breakdown
+      : buildBreakdown(monthScopeUnfiltered, "category", monthSummary.primaryCurrency);
+
+  const categoriesPresent = computeCategoryCounts(monthScopeUnfiltered);
 
   return {
     defaultCurrency,
     activeMonth,
     isLatestActiveFallback,
-    availableMonths: availableMonths.length > 0 ? availableMonths : [currentMonth],
+    availableMonths,
+    activeTab: filters.tab,
+    sort: filters.sort,
     groupBy: filters.groupBy,
     breakdownBy: filters.breakdownBy,
     categoriesPresent,
     allExpensesCount: allExpenses.length,
-    filteredExpenses: monthFiltered,
+    filteredExpenses,
+    monthSummary,
     summary,
+    monthDelta,
     periodSeries,
     breakdown,
+    filteredBreakdown,
+    categoryBreakdown,
     recentImports: rawImports.map((imp) => ({
       ...imp,
       createdAt: imp.createdAt.toISOString(),

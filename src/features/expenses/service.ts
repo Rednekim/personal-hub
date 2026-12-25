@@ -5,7 +5,7 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { parseCsvExpenses } from "./lib/csv-parser";
 import { assignOccurrenceHashes, type PreparedExpenseInsert } from "./lib/dedupe";
 import { parsePdfExpenseStatement } from "./lib/pdf-parser";
-import type { ExpenseBreakdownBy, ExpenseGroupBy, ParsedExpenseRow } from "./schemas";
+import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ParsedExpenseRow } from "./schemas";
 
 export interface ExpenseRecord {
   id: string;
@@ -57,6 +57,17 @@ export interface CurrencySummary {
   primaryTotalCents: number;
   secondaryTotals: Array<{ currency: string; totalCents: number }>;
   transactionCount: number;
+}
+
+export interface MonthDelta {
+  previousMonth: string;
+  previousTotalCents: number;
+  deltaPercent: number;
+}
+
+export interface CategoryCount {
+  category: string;
+  count: number;
 }
 
 export interface ActiveMonthResolution {
@@ -208,6 +219,30 @@ export function filterExpensesList(
   });
 }
 
+/** Sorts an expense list by occurred date or effective primary-currency amount. */
+export function sortExpensesList(
+  expenses: ExpenseRecord[],
+  sort: ExpenseSort,
+  primaryCurrency: string,
+): ExpenseRecord[] {
+  return expenses.toSorted((a, b) => {
+    if (sort === "date_asc") {
+      return a.occurredDate.localeCompare(b.occurredDate) || a.createdAt.localeCompare(b.createdAt);
+    }
+    if (sort === "amount_desc") {
+      const aAmt = getEffectiveAmount(a, primaryCurrency) ?? a.amountCents;
+      const bAmt = getEffectiveAmount(b, primaryCurrency) ?? b.amountCents;
+      return bAmt - aAmt || b.occurredDate.localeCompare(a.occurredDate);
+    }
+    if (sort === "amount_asc") {
+      const aAmt = getEffectiveAmount(a, primaryCurrency) ?? a.amountCents;
+      const bAmt = getEffectiveAmount(b, primaryCurrency) ?? b.amountCents;
+      return aAmt - bAmt || b.occurredDate.localeCompare(a.occurredDate);
+    }
+    return b.occurredDate.localeCompare(a.occurredDate) || b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
 function daysInMonth(monthKey: string): number {
   const [yearStr, monthStr] = monthKey.split("-");
   const year = Number(yearStr);
@@ -216,6 +251,82 @@ function daysInMonth(monthKey: string): number {
     return 30;
   }
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** Returns the previous calendar YYYY-MM key (for example 2026-01 -> 2025-12). */
+export function getPreviousMonthKey(monthKey: string): string | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey.trim());
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return null;
+  }
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return `${String(prevYear).padStart(4, "0")}-${String(prevMonth).padStart(2, "0")}`;
+}
+
+/** Computes month-over-month spend percent change against the immediately preceding calendar month. */
+export function computeMonthOverMonthDelta(
+  allExpenses: ExpenseRecord[],
+  activeMonth: string,
+  activeTotalCents: number,
+  primaryCurrency: string,
+): MonthDelta | null {
+  const previousMonth = getPreviousMonthKey(activeMonth);
+  if (!previousMonth) {
+    return null;
+  }
+
+  let previousTotalCents = 0;
+  for (const item of allExpenses) {
+    if (item.monthKey !== previousMonth) {
+      continue;
+    }
+    const effective = getEffectiveAmount(item, primaryCurrency);
+    if (effective !== null) {
+      previousTotalCents += effective;
+    }
+  }
+
+  if (previousTotalCents <= 0) {
+    return null;
+  }
+
+  const deltaPercent = Math.round(
+    ((activeTotalCents - previousTotalCents) / previousTotalCents) * 100,
+  );
+  return {
+    previousMonth,
+    previousTotalCents,
+    deltaPercent,
+  };
+}
+
+/** Picks today when inside activeMonth, otherwise the last calendar day of activeMonth. */
+export function resolveDefaultExpenseDate(activeMonth: string, todayIso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(todayIso) && todayIso.startsWith(activeMonth)) {
+    return todayIso;
+  }
+  if (/^\d{4}-\d{2}$/.test(activeMonth)) {
+    const lastDay = daysInMonth(activeMonth);
+    return `${activeMonth}-${String(lastDay).padStart(2, "0")}`;
+  }
+  return todayIso;
+}
+
+/** Counts categories present in a scoped list of expenses, ordered by frequency then name. */
+export function computeCategoryCounts(expenses: ExpenseRecord[]): CategoryCount[] {
+  const counts = new Map<string, number>();
+  for (const item of expenses) {
+    counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([category, count]) => ({ category, count }));
 }
 
 /** Groups expenses into weekly buckets within the active month or monthly buckets across time. */
