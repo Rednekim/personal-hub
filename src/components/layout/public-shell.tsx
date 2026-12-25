@@ -30,10 +30,8 @@ export function PublicShell({ locale, children }: PublicShellProps) {
             >
               {t.nav.openHub}
             </Link>
-            <div className="hidden items-center gap-3 lg:flex">
-              <ThemeToggle compact />
-              <LocaleSwitcher compact />
-            </div>
+            <ThemeToggle compact className="hidden lg:inline-flex" />
+            <LocaleSwitcher compact />
           </nav>
         </div>
       </header>
