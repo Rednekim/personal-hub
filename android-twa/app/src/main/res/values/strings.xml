@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName" translatable="false">PersonalHub</string>
+    <string name="launcherName" translatable="false">PersonalHub</string>
+    <string name="hostName" translatable="false">phub.win</string>
+    <string name="launchUrl" translatable="false">https://phub.win/expenses</string>
+    <string name="webManifestUrl" translatable="false">https://phub.win/manifest.webmanifest</string>
+    <string name="assetStatements" translatable="false">[{
+        \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+        \"target\": {
+            \"namespace\": \"web\",
+            \"site\": \"https://phub.win\"
+        }
+    }]</string>
+</resources>

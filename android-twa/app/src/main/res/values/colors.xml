@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warm Ivory (DESIGN.md Light Mode) -->
+    <color name="twa_background">#F2EBDD</color>
+    <color name="twa_status_bar">#F2EBDD</color>
+    <color name="twa_navigation_bar">#F2EBDD</color>
+    <color name="twa_navigation_divider">#D5CBB8</color>
+    <!-- Explicit light/dark pairs for LauncherActivity color schemes -->
+    <color name="twa_status_bar_light">#F2EBDD</color>
+    <color name="twa_status_bar_dark">#121110</color>
+    <color name="twa_navigation_bar_light">#F2EBDD</color>
+    <color name="twa_navigation_bar_dark">#121110</color>
+    <color name="twa_navigation_divider_light">#D5CBB8</color>
+    <color name="twa_navigation_divider_dark">#2C2825</color>
+    <color name="ic_launcher_background">#20201E</color>
+</resources>

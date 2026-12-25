@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warm Espresso-Obsidian (DESIGN.md Dark Mode) -->
+    <color name="twa_background">#121110</color>
+    <color name="twa_status_bar">#121110</color>
+    <color name="twa_navigation_bar">#121110</color>
+    <color name="twa_navigation_divider">#2C2825</color>
+    <color name="ic_launcher_background">#20201E</color>
+</resources>
