@@ -163,7 +163,8 @@ export function ExpensesFilters({
                 sort: event.target.value === "date_desc" ? undefined : event.target.value,
               })
             }
-            className="min-h-11 w-full bg-card px-3.5 text-[13px] font-medium sm:w-auto md:min-h-9"
+            wrapperClassName="w-full sm:w-auto"
+            className="min-h-11 bg-card px-3.5 text-[13px] font-medium md:min-h-9"
           >
             <option value="date_desc">{t.expenses.sortDateDesc}</option>
             <option value="date_asc">{t.expenses.sortDateAsc}</option>

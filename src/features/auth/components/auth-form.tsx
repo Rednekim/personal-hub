@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authClient } from "@/features/auth/lib/auth-client";
 import { signInSchema, signUpSchema } from "@/features/auth/schemas";
@@ -204,19 +205,18 @@ export function AuthForm({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="auth-password" className="text-[13px] font-medium">
+          <label htmlFor="auth-password" className="block text-[13px] font-medium">
             {t.auth.passwordLabel}
           </label>
-          <Input
+          <PasswordInput
             id="auth-password"
-            type="password"
             controlSize="lg"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
+            showStrength={mode === "sign-up"}
             autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-            className="w-full"
           />
         </div>
 

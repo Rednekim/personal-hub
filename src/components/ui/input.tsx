@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { ChevronDown } from "lucide-react";
 import type * as React from "react";
 
 import { cn } from "@/lib/utils";
@@ -33,11 +34,29 @@ export function Input({ className, shape, controlSize, ...props }: InputProps) {
 }
 
 export interface SelectProps
-  extends React.SelectHTMLAttributes<HTMLSelectElement>, VariantProps<typeof inputVariants> {}
+  extends React.SelectHTMLAttributes<HTMLSelectElement>, VariantProps<typeof inputVariants> {
+  wrapperClassName?: string;
+}
 
 /** Shared select control styled with PersonalHub semantic tokens. */
-export function Select({ className, shape, controlSize, ...props }: SelectProps) {
-  return <select className={cn(inputVariants({ shape, controlSize }), className)} {...props} />;
+export function Select({ className, wrapperClassName, shape, controlSize, ...props }: SelectProps) {
+  return (
+    <div className={cn("relative inline-flex items-center", wrapperClassName)}>
+      <select
+        className={cn(
+          inputVariants({ shape, controlSize }),
+          "w-full appearance-none",
+          className,
+          "pr-9",
+        )}
+        {...props}
+      />
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+    </div>
+  );
 }
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {}
