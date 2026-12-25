@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import type { z } from "zod";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
@@ -21,11 +22,14 @@ import {
   type CreateManualExpenseInput,
   createManualExpenseSchema,
   deleteExpenseSchema,
-  updateExpenseCategorySchema,
+  type UpdateExpenseInput,
+  updateExpenseSchema,
 } from "./schemas";
 import { prepareStatementImport } from "./service";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 export interface ImportOutcome {
   filename: string;
@@ -54,6 +58,17 @@ function parseStrictAmountCents(raw: string): number | null {
   return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_AMOUNT_CENTS ? cents : null;
 }
 
+function extractZodFieldErrors(error: z.ZodError): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !fieldErrors[key]) {
+      fieldErrors[key] = issue.message;
+    }
+  }
+  return fieldErrors;
+}
+
 async function getUserDefaultCurrency(userId: string): Promise<string> {
   const rows = await db
     .select({ defaultCurrency: user.defaultCurrency })
@@ -61,6 +76,49 @@ async function getUserDefaultCurrency(userId: string): Promise<string> {
     .where(eq(user.id, userId))
     .limit(1);
   return normalizeCurrency(rows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
+}
+
+interface FxSnapshot {
+  convertedAmountCents: number | null;
+  convertedCurrency: string | null;
+  fxRate: string | null;
+  fxRateDate: string | null;
+}
+
+async function resolveExpenseFxSnapshot(
+  occurredDate: string,
+  amountCents: number,
+  expenseCurrency: string,
+  userDefaultCurrency: string,
+): Promise<FxSnapshot> {
+  if (expenseCurrency === userDefaultCurrency) {
+    return {
+      convertedAmountCents: amountCents,
+      convertedCurrency: userDefaultCurrency,
+      fxRate: "1",
+      fxRateDate: occurredDate,
+    };
+  }
+
+  const resolved = await getHistoricalRate(occurredDate, expenseCurrency, userDefaultCurrency);
+  if (resolved) {
+    const converted = convertMinorUnits(amountCents, resolved.rate);
+    if (Number.isSafeInteger(converted) && converted <= MAX_AMOUNT_CENTS) {
+      return {
+        convertedAmountCents: converted,
+        convertedCurrency: userDefaultCurrency,
+        fxRate: resolved.rate,
+        fxRateDate: resolved.effectiveDate,
+      };
+    }
+  }
+
+  return {
+    convertedAmountCents: null,
+    convertedCurrency: null,
+    fxRate: null,
+    fxRateDate: null,
+  };
 }
 
 async function persistStatementImport(
@@ -257,7 +315,10 @@ export async function createManualExpenseAction(
 
     const parsed = createManualExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Check the expense details and try again." };
+      const fieldErrors = extractZodFieldErrors(parsed.error);
+      const firstMessage =
+        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      return { ok: false, error: firstMessage, fieldErrors };
     }
 
     const parsedCents =
@@ -265,7 +326,8 @@ export async function createManualExpenseAction(
         ? parseStrictAmountCents(parsed.data.amount.toFixed(2))
         : parseStrictAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      return { ok: false, error: "Enter a valid positive amount (max 2 decimals)." };
+      const msg = "Enter a valid positive amount (max 2 decimals).";
+      return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
     const userDefaultCurrency = await getUserDefaultCurrency(session.user.id);
@@ -275,28 +337,12 @@ export async function createManualExpenseAction(
     const merchant = parsed.data.merchant.trim();
     const description = parsed.data.description?.trim() || merchant;
 
-    let convertedAmountCents: number | null = null;
-    let convertedCurrency: string | null = null;
-    let fxRate: string | null = null;
-    let fxRateDate: string | null = null;
-
-    if (expenseCurrency === userDefaultCurrency) {
-      convertedAmountCents = parsedCents;
-      convertedCurrency = userDefaultCurrency;
-      fxRate = "1";
-      fxRateDate = occurredDate;
-    } else {
-      const resolved = await getHistoricalRate(occurredDate, expenseCurrency, userDefaultCurrency);
-      if (resolved) {
-        const converted = convertMinorUnits(parsedCents, resolved.rate);
-        if (Number.isSafeInteger(converted) && converted <= MAX_AMOUNT_CENTS) {
-          convertedAmountCents = converted;
-          convertedCurrency = userDefaultCurrency;
-          fxRate = resolved.rate;
-          fxRateDate = resolved.effectiveDate;
-        }
-      }
-    }
+    const fx = await resolveExpenseFxSnapshot(
+      occurredDate,
+      parsedCents,
+      expenseCurrency,
+      userDefaultCurrency,
+    );
 
     const id = crypto.randomUUID();
     await db.insert(expense).values({
@@ -310,10 +356,10 @@ export async function createManualExpenseAction(
       category: parsed.data.category,
       amountCents: parsedCents,
       currency: expenseCurrency,
-      convertedAmountCents,
-      convertedCurrency,
-      fxRate,
-      fxRateDate,
+      convertedAmountCents: fx.convertedAmountCents,
+      convertedCurrency: fx.convertedCurrency,
+      fxRate: fx.fxRate,
+      fxRateDate: fx.fxRateDate,
       dedupeHash: `manual:${crypto.randomUUID()}`,
       sourceLine: null,
     });
@@ -333,32 +379,110 @@ export async function createManualExpenseAction(
   }
 }
 
-/** Updates an expense category inline. */
-export async function updateExpenseCategoryAction(input: {
-  id: string;
-  category: string;
-}): Promise<ActionResult<{ id: string }>> {
+/** Updates all editable fields of an existing expense and refreshes FX conversion when needed. */
+export async function updateExpenseAction(
+  input: UpdateExpenseInput,
+): Promise<ActionResult<{ id: string; monthKey: string }>> {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return { ok: false, error: "Authentication required." };
     }
 
-    const parsed = updateExpenseCategorySchema.safeParse(input);
+    const parsed = updateExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid category selection." };
+      const fieldErrors = extractZodFieldErrors(parsed.error);
+      const firstMessage =
+        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      return { ok: false, error: firstMessage, fieldErrors };
     }
+
+    const parsedCents =
+      typeof parsed.data.amount === "number"
+        ? parseStrictAmountCents(parsed.data.amount.toFixed(2))
+        : parseStrictAmountCents(parsed.data.amount);
+    if (parsedCents === null) {
+      const msg = "Enter a valid positive amount (max 2 decimals).";
+      return { ok: false, error: msg, fieldErrors: { amount: msg } };
+    }
+
+    const existingRows = await db
+      .select({
+        id: expense.id,
+        occurredDate: expense.occurredDate,
+        amountCents: expense.amountCents,
+        currency: expense.currency,
+        convertedAmountCents: expense.convertedAmountCents,
+        convertedCurrency: expense.convertedCurrency,
+        fxRate: expense.fxRate,
+        fxRateDate: expense.fxRateDate,
+      })
+      .from(expense)
+      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, session.user.id)))
+      .limit(1);
+
+    const existing = existingRows[0];
+    if (!existing) {
+      return { ok: false, error: "Expense not found." };
+    }
+
+    const userDefaultCurrency = await getUserDefaultCurrency(session.user.id);
+    const expenseCurrency = normalizeCurrency(parsed.data.currency);
+    const occurredDate = parsed.data.occurredDate;
+    const monthKey = occurredDate.slice(0, 7);
+    const merchant = parsed.data.merchant.trim();
+    const description = parsed.data.description?.trim() || merchant;
+
+    const needsFxRefresh =
+      existing.occurredDate !== occurredDate ||
+      existing.amountCents !== parsedCents ||
+      normalizeCurrency(existing.currency) !== expenseCurrency ||
+      existing.convertedCurrency !== userDefaultCurrency ||
+      existing.convertedAmountCents === null;
+
+    const fx: FxSnapshot = needsFxRefresh
+      ? await resolveExpenseFxSnapshot(
+          occurredDate,
+          parsedCents,
+          expenseCurrency,
+          userDefaultCurrency,
+        )
+      : {
+          convertedAmountCents: existing.convertedAmountCents,
+          convertedCurrency: existing.convertedCurrency,
+          fxRate: existing.fxRate,
+          fxRateDate: existing.fxRateDate,
+        };
 
     await db
       .update(expense)
-      .set({ category: parsed.data.category })
+      .set({
+        occurredDate,
+        monthKey,
+        merchant,
+        description,
+        category: parsed.data.category,
+        amountCents: parsedCents,
+        currency: expenseCurrency,
+        convertedAmountCents: fx.convertedAmountCents,
+        convertedCurrency: fx.convertedCurrency,
+        fxRate: fx.fxRate,
+        fxRateDate: fx.fxRateDate,
+      })
       .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, session.user.id)));
 
+    logger.info("expenses.updated", {
+      userId: session.user.id,
+      expenseId: parsed.data.id,
+      currency: expenseCurrency,
+      fxRefreshed: needsFxRefresh,
+    });
+
     revalidatePath("/expenses");
-    return { ok: true, data: { id: parsed.data.id } };
+    return { ok: true, data: { id: parsed.data.id, monthKey } };
   } catch (error) {
-    logger.error("expenses.category_update_failed", { error });
-    return { ok: false, error: "Could not update category." };
+    logger.error("expenses.update_failed", { error });
+    return { ok: false, error: "Could not update the expense." };
   }
 }
 

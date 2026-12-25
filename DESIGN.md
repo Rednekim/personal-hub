@@ -60,16 +60,19 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 
 ## Navigation and layout shell
 
-- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub`, desktop-only (`lg:`) `ThemeToggle` and `LocaleSwitcher`, and a clean footer.
+- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub`, desktop-only (`lg:`) `ThemeToggle`, `LocaleSwitcher`, and a clean footer.
 - **Authenticated workspace (`/expenses`, `/reminders`, and `/account` when signed in):** Rendered inside `AppShell` with zero global top header.
   - **Desktop (`lg:` and wider):** Fixed recessed sidebar (`w-64`, `bg-sidebar`, `border-sidebar-border`) containing the PersonalHub mark, 3 navigation links (`Expenses`, `Reminders`, `Account`), an elevated active pill (`bg-sidebar-active text-foreground shadow-xs`) with no red active left bar, a soft danger badge (`bg-danger-soft text-destructive`) next to `Reminders` when overdue items exist, and a footer with `ThemeToggle`, `LocaleSwitcher`, user identity, and sign-out.
   - **Mobile (`< lg`):** Content opens directly with the page `<h1>` at the top. A fixed bottom navigation bar (`h-16` plus `env(safe-area-inset-bottom)`) styled with `bg-sidebar/95` and `border-sidebar-border` holds 3 equal-width tabs with `44px` minimum tap targets and a subtle `bg-foreground` active top indicator. Main workspace content adds `pb-24 lg:pb-5` on the footer so the bottom bar never covers actions or table rows.
 
-## Expenses above-the-fold layout and collapsed import modal
+## Expenses workspace layout and controls
 
-- `ImportStatementPanel` stays collapsed inside an accessible Radix `Dialog` modal (`src/components/ui/dialog.tsx`) opened from the header `Import statement` button instead of rendering an expanded upload box above the KPI cards.
-- When a user has zero expenses, `/expenses` displays a focused empty-state card with direct `Import statement` and `Add expense` actions.
-- When expenses exist, desktop (`1440x900`) opens directly to the 3-up KPI row, `Weekly spending` chart, `Where money goes` breakdown, filter bar, and `Transactions` table above the fold.
+- The header pairs `Expenses` with an inline interactive month switcher (`< [Month] >`) and a concise `Latest active` note when fallback selects the latest month with recorded spend.
+- `ImportStatementPanel` stays collapsed inside an accessible Radix `Dialog` modal (`src/components/ui/dialog.tsx`) opened from the header `Import statement` button (available on both desktop and mobile), while manual creation, full-field editing, and two-step delete confirmation live inside a slide-over `ExpenseSheet` drawer (`src/components/ui/sheet.tsx`).
+- When a user has zero expenses, `/expenses` hides the KPI ribbon and tabs and displays a focused empty-state card with direct `Import statement` and `Add expense` actions.
+- When expenses exist, `/expenses` renders one hairline-divided KPI ribbon (with month-over-month delta, synced filtered state, and a `4px` proportional category bar) above underline tabs (`Transactions` | `Analytics`, matching `/account`).
+- `Transactions` is the default tab and leads with live debounced search, Date/Amount sorting, horizontally scrollable active-month category chips (`44px` minimum height on mobile), and clickable ledger rows without per-row `<select>` clutter.
+- `Analytics` houses `Weekly / Monthly` spending and `Where money goes / Top merchants` with header-local segmented controls (`size="responsive"`), click-to-filter jump into `Transactions`, and a collapsed one-line `Recent imports` disclosure card.
 
 ## Responsive chart container rules
 

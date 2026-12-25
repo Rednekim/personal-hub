@@ -1,14 +1,10 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
-import { Select } from "@/components/ui/input";
-import { deleteExpenseAction, updateExpenseCategoryAction } from "@/features/expenses/actions";
-import { EXPENSE_CATEGORIES } from "@/features/expenses/schemas";
 import type { ExpenseRecord } from "@/features/expenses/service";
 import { normalizeCurrency } from "@/lib/currency";
 import { formatIsoDate, formatMoney } from "@/lib/format";
@@ -18,7 +14,10 @@ import { cn } from "@/lib/utils";
 interface ExpenseLedgerProps {
   expenses: ExpenseRecord[];
   defaultCurrency: string;
+  onSelectExpense: (item: ExpenseRecord) => void;
 }
+
+const INITIAL_VISIBLE_ROWS = 50;
 
 function formatFxRateLabel(rate: string): string {
   const num = Number(rate);
@@ -44,230 +43,159 @@ function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boo
   return orig !== conv && conv === normalizeCurrency(defaultCurrency);
 }
 
-export function ExpenseLedger({ expenses, defaultCurrency }: ExpenseLedgerProps) {
-  const router = useRouter();
+/** Calm scannable expense ledger whose rows open the slide-over Edit Sheet on click or Enter. */
+export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: ExpenseLedgerProps) {
   const { locale, t } = useLocale();
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ROWS);
   const categoryLabels = t.categories as Record<string, string>;
 
-  async function handleCategoryChange(id: string, category: string) {
-    if (pendingId !== null || isPending) {
-      return;
-    }
-    setPendingId(id);
-    try {
-      const result = await updateExpenseCategoryAction({ id, category });
-      if (!result.ok) {
-        toast.error(result.error || t.expenses.categoryUpdateError);
-        return;
-      }
-
-      startTransition(() => {
-        router.refresh();
-      });
-    } catch {
-      toast.error(t.expenses.categoryUpdateError);
-    } finally {
-      setPendingId(null);
-    }
-  }
-
-  async function handleDelete(id: string) {
-    if (pendingId !== null || isPending) {
-      return;
-    }
-    setPendingId(id);
-    try {
-      const result = await deleteExpenseAction({ id });
-      if (!result.ok) {
-        toast.error(result.error || t.expenses.expenseDeleteError);
-        return;
-      }
-
-      toast.success(t.expenses.expenseDeleted);
-      startTransition(() => {
-        router.refresh();
-      });
-    } catch {
-      toast.error(t.expenses.expenseDeleteError);
-    } finally {
-      setPendingId(null);
-    }
-  }
+  const visibleExpenses = expenses.slice(0, visibleLimit);
+  const remainingCount = Math.max(0, expenses.length - visibleExpenses.length);
 
   return (
     <section
       aria-label={t.expenses.ledgerTitle}
       className={cn(cardSurfaceClass, "overflow-hidden")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-        <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
-          {t.expenses.ledgerTitle}
-        </h2>
-        <span className="tabular-nums text-[13px] text-muted-foreground">
-          {expenses.length}{" "}
-          {expenses.length === 1 ? t.expenses.entrySingular : t.expenses.entryPlural}
-        </span>
-      </div>
-
       {expenses.length === 0 ? (
         <div className="px-5 py-10 text-center text-[15px] text-muted-foreground">
           {t.expenses.emptyLedger}
         </div>
       ) : (
         <>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-border text-[13px] font-medium text-muted-foreground">
-                  <th className="px-5 py-3">{t.expenses.colDate}</th>
-                  <th className="px-3 py-3">{t.expenses.colMerchant}</th>
-                  <th className="px-3 py-3">{t.expenses.colCategory}</th>
-                  <th className="px-3 py-3 text-right">{t.expenses.colAmount}</th>
-                  <th className="px-5 py-3 text-right">{t.expenses.colAction}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border text-[15px]">
-                {expenses.map((item) => {
-                  const busy = pendingId === item.id || isPending;
-                  return (
-                    <tr key={item.id} className="transition-colors duration-150 hover:bg-muted/40">
-                      <td className="tabular-nums whitespace-nowrap px-5 py-3 text-[13px] text-muted-foreground">
+          <div
+            aria-hidden="true"
+            className="hidden grid-cols-[116px_minmax(0,1fr)_140px_170px_24px] items-center gap-3 border-b border-border px-5 py-2.5 text-[13px] font-medium text-muted-foreground md:grid"
+          >
+            <span>{t.expenses.colDate}</span>
+            <span>{t.expenses.colMerchant}</span>
+            <span>{t.expenses.colCategory}</span>
+            <span className="text-right">{t.expenses.colAmount}</span>
+            <span />
+          </div>
+
+          <ul className="divide-y divide-border">
+            {visibleExpenses.map((item) => {
+              const convertedCents =
+                hasConvertedSnapshot(item, defaultCurrency) &&
+                typeof item.convertedAmountCents === "number" &&
+                item.convertedCurrency
+                  ? item.convertedAmountCents
+                  : null;
+              const convertedCurrency =
+                convertedCents !== null && item.convertedCurrency ? item.convertedCurrency : null;
+              const categoryLabel = categoryLabels[item.category] ?? item.category;
+              const primaryAmountText =
+                convertedCents !== null && convertedCurrency
+                  ? formatMoney(convertedCents, convertedCurrency, locale)
+                  : formatMoney(item.amountCents, item.currency, locale);
+
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectExpense(item)}
+                    aria-label={`${t.expenses.editRowHint}: ${item.merchant}, ${primaryAmountText}, ${formatIsoDate(item.occurredDate, locale)}`}
+                    className="group w-full text-left transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    {/* Desktop row */}
+                    <div className="hidden grid-cols-[116px_minmax(0,1fr)_140px_170px_24px] items-center gap-3 px-5 py-3 md:grid">
+                      <span className="tabular-nums whitespace-nowrap text-[13px] text-muted-foreground">
                         {formatIsoDate(item.occurredDate, locale)}
-                      </td>
-                      <td className="max-w-xs px-3 py-3">
-                        <p className="truncate font-medium text-foreground">{item.merchant}</p>
+                      </span>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-[15px] font-medium text-foreground">
+                          {item.merchant}
+                        </p>
                         {item.description !== item.merchant ? (
                           <p className="truncate text-[13px] text-muted-foreground">
                             {item.description}
                           </p>
                         ) : null}
-                      </td>
-                      <td className="px-3 py-3">
-                        <Select
-                          aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
-                          shape="pill"
-                          controlSize="sm"
-                          value={item.category}
-                          disabled={busy}
-                          onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                        >
-                          {EXPENSE_CATEGORIES.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {categoryLabels[cat] ?? cat}
-                            </option>
-                          ))}
-                        </Select>
-                      </td>
-                      <td className="tabular-nums whitespace-nowrap px-3 py-3 text-right font-medium text-foreground">
-                        {hasConvertedSnapshot(item, defaultCurrency) &&
-                        typeof item.convertedAmountCents === "number" &&
-                        item.convertedCurrency ? (
-                          <div className="space-y-0.5">
-                            <p className="font-semibold text-foreground">
-                              {formatMoney(
-                                item.convertedAmountCents,
-                                item.convertedCurrency,
-                                locale,
-                              )}
-                            </p>
-                            <p className="text-[12px] font-normal text-muted-foreground">
-                              {formatMoney(item.amountCents, item.currency, locale)}
-                              {item.fxRate
-                                ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(item.convertedCurrency)}`
-                                : ""}
-                            </p>
-                          </div>
-                        ) : (
-                          formatMoney(item.amountCents, item.currency, locale)
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <button
-                          type="button"
-                          aria-label={`${t.expenses.remove} ${item.merchant}`}
-                          disabled={busy}
-                          onClick={() => handleDelete(item.id)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-danger-soft hover:text-destructive disabled:opacity-50"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
 
-          <ul className="divide-y divide-border md:hidden">
-            {expenses.map((item) => {
-              const busy = pendingId === item.id;
-              return (
-                <li key={item.id} className="space-y-2.5 px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-medium text-foreground">
-                        {item.merchant}
-                      </p>
-                      <p className="tabular-nums text-[13px] text-muted-foreground">
-                        {formatIsoDate(item.occurredDate, locale)}
-                      </p>
-                    </div>
-                    <div className="tabular-nums shrink-0 text-right">
-                      {hasConvertedSnapshot(item, defaultCurrency) &&
-                      typeof item.convertedAmountCents === "number" &&
-                      item.convertedCurrency ? (
-                        <div className="space-y-0.5">
-                          <span className="block text-[15px] font-semibold text-foreground">
-                            {formatMoney(item.convertedAmountCents, item.convertedCurrency, locale)}
-                          </span>
-                          <span className="block text-[12px] text-muted-foreground">
+                      <div className="min-w-0">
+                        <span className="inline-flex max-w-full items-center truncate rounded-full bg-muted px-2.5 py-0.5 text-[12.5px] font-medium text-foreground">
+                          {categoryLabel}
+                        </span>
+                      </div>
+
+                      <div className="tabular-nums whitespace-nowrap text-right">
+                        <p className="text-[15px] font-semibold text-foreground">
+                          {primaryAmountText}
+                        </p>
+                        {convertedCurrency ? (
+                          <p className="text-[12px] font-normal text-muted-foreground">
                             {formatMoney(item.amountCents, item.currency, locale)}
                             {item.fxRate
-                              ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(item.convertedCurrency)}`
+                              ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(convertedCurrency)}`
                               : ""}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <span className="flex justify-end text-muted-foreground/70 transition-colors group-hover:text-foreground">
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    {/* Mobile row */}
+                    <div className="flex items-start justify-between gap-3 px-4 py-3.5 md:hidden">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-[15px] font-medium text-foreground">
+                          {item.merchant}
+                        </p>
+                        {item.description !== item.merchant ? (
+                          <p className="truncate text-[13px] text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+                            {categoryLabel}
+                          </span>
+                          <span className="tabular-nums text-[12.5px] text-muted-foreground">
+                            {formatIsoDate(item.occurredDate, locale)}
                           </span>
                         </div>
-                      ) : (
-                        <span className="text-[15px] font-semibold text-foreground">
-                          {formatMoney(item.amountCents, item.currency, locale)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                      </div>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <Select
-                      aria-label={`${t.expenses.colCategory}: ${item.merchant}`}
-                      shape="pill"
-                      value={item.category}
-                      disabled={busy}
-                      onChange={(event) => handleCategoryChange(item.id, event.target.value)}
-                      className="text-[13px]"
-                    >
-                      {EXPENSE_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {categoryLabels[cat] ?? cat}
-                        </option>
-                      ))}
-                    </Select>
-                    <button
-                      type="button"
-                      aria-label={`${t.expenses.remove} ${item.merchant}`}
-                      disabled={busy}
-                      onClick={() => handleDelete(item.id)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive disabled:opacity-50"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      <span>{t.expenses.remove}</span>
-                    </button>
-                  </div>
+                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                        <div className="tabular-nums text-right">
+                          <p className="text-[15px] font-semibold text-foreground">
+                            {primaryAmountText}
+                          </p>
+                          {convertedCurrency ? (
+                            <p className="text-[12px] text-muted-foreground">
+                              {formatMoney(item.amountCents, item.currency, locale)}
+                            </p>
+                          ) : null}
+                        </div>
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-muted-foreground/70"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </button>
                 </li>
               );
             })}
           </ul>
+
+          {remainingCount > 0 ? (
+            <div className="border-t border-border px-4 py-3 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setVisibleLimit((prev) => prev + INITIAL_VISIBLE_ROWS)}
+                className="min-h-11 sm:min-h-9"
+              >
+                {t.expenses.showMore} ({remainingCount} {t.expenses.remainingSuffix})
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </section>

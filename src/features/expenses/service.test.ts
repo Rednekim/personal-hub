@@ -3,15 +3,20 @@ import { describe, expect, it } from "vitest";
 import { parseCsvExpenses } from "./lib/csv-parser";
 import { assignOccurrenceHashes } from "./lib/dedupe";
 import { parsePdfExpenseStatement } from "./lib/pdf-parser";
-import { createManualExpenseSchema } from "./schemas";
+import { createManualExpenseSchema, updateExpenseSchema } from "./schemas";
 import {
   buildBreakdown,
   buildPeriodSeries,
+  computeCategoryCounts,
   computeCurrencySummary,
+  computeMonthOverMonthDelta,
   type ExpenseRecord,
   filterExpensesList,
   getEffectiveAmount,
+  getPreviousMonthKey,
   resolveActiveMonth,
+  resolveDefaultExpenseDate,
+  sortExpensesList,
 } from "./service";
 
 describe("expenses domain service", () => {
@@ -316,5 +321,110 @@ describe("expenses domain service", () => {
         currency: "EUR",
       }).success,
     ).toBe(false);
+
+    expect(
+      updateExpenseSchema.safeParse({
+        id: "exp-1",
+        occurredDate: "2026-12-20",
+        merchant: "Coop",
+        description: "Weekly shop",
+        category: "Groceries",
+        amount: "42.50",
+        currency: "CHF",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("sorts expenses, computes month-over-month delta, resolves default dates, and counts active-month categories", () => {
+    const records: ExpenseRecord[] = [
+      {
+        id: "oct-1",
+        occurredDate: "2026-10-10",
+        monthKey: "2026-10",
+        merchant: "Rent Oct",
+        description: "Rent",
+        category: "Housing",
+        amountCents: 200000,
+        currency: "CHF",
+        createdAt: "2026-10-10T10:00:00.000Z",
+      },
+      {
+        id: "nov-1",
+        occurredDate: "2026-11-05",
+        monthKey: "2026-11",
+        merchant: "Coop",
+        description: "Groceries",
+        category: "Groceries",
+        amountCents: 10000,
+        currency: "CHF",
+        createdAt: "2026-11-05T10:00:00.000Z",
+      },
+      {
+        id: "nov-2",
+        occurredDate: "2026-11-12",
+        monthKey: "2026-11",
+        merchant: "Rent Nov",
+        description: "Rent",
+        category: "Housing",
+        amountCents: 170000,
+        currency: "CHF",
+        createdAt: "2026-11-12T10:00:00.000Z",
+      },
+      {
+        id: "nov-3",
+        occurredDate: "2026-11-18",
+        monthKey: "2026-11",
+        merchant: "Esselunga",
+        description: "Groceries",
+        category: "Groceries",
+        amountCents: 9000,
+        currency: "EUR",
+        convertedAmountCents: 8400,
+        convertedCurrency: "CHF",
+        createdAt: "2026-11-18T10:00:00.000Z",
+      },
+    ];
+
+    const novRecords = filterExpensesList(records, { monthKey: "2026-11" });
+    expect(sortExpensesList(novRecords, "date_desc", "CHF").map((r) => r.id)).toEqual([
+      "nov-3",
+      "nov-2",
+      "nov-1",
+    ]);
+    expect(sortExpensesList(novRecords, "date_asc", "CHF").map((r) => r.id)).toEqual([
+      "nov-1",
+      "nov-2",
+      "nov-3",
+    ]);
+    expect(sortExpensesList(novRecords, "amount_desc", "CHF").map((r) => r.id)).toEqual([
+      "nov-2",
+      "nov-1",
+      "nov-3",
+    ]);
+    expect(sortExpensesList(novRecords, "amount_asc", "CHF").map((r) => r.id)).toEqual([
+      "nov-3",
+      "nov-1",
+      "nov-2",
+    ]);
+
+    expect(getPreviousMonthKey("2026-01")).toBe("2025-12");
+    expect(getPreviousMonthKey("2026-11")).toBe("2026-10");
+
+    const delta = computeMonthOverMonthDelta(records, "2026-11", 188400, "CHF");
+    expect(delta).toEqual({
+      previousMonth: "2026-10",
+      previousTotalCents: 200000,
+      deltaPercent: -6,
+    });
+    expect(computeMonthOverMonthDelta(records, "2026-10", 200000, "CHF")).toBeNull();
+
+    expect(resolveDefaultExpenseDate("2026-12", "2026-12-25")).toBe("2026-12-25");
+    expect(resolveDefaultExpenseDate("2026-11", "2026-12-25")).toBe("2026-11-30");
+    expect(resolveDefaultExpenseDate("2026-02", "2026-12-25")).toBe("2026-02-28");
+
+    expect(computeCategoryCounts(novRecords)).toEqual([
+      { category: "Groceries", count: 2 },
+      { category: "Housing", count: 1 },
+    ]);
   });
 });

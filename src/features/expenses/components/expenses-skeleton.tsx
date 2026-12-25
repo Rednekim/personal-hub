@@ -1,28 +1,41 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Fixed-height Suspense fallback matching the Expenses workspace layout. */
+/** Fixed-height Suspense fallback matching the Direction C Expenses workspace layout. */
 export function ExpensesSkeleton() {
   return (
-    <output aria-busy="true" aria-label="Loading expenses workspace" className="block space-y-6">
+    <output aria-busy="true" aria-label="Loading expenses workspace" className="block space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Skeleton className="h-9 w-48" />
-        <Skeleton className="h-10 w-40" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-36" />
+          <Skeleton className="h-9 w-44 rounded-full" />
+        </div>
+        <div className="hidden items-center gap-2 lg:flex">
+          <Skeleton className="h-9 w-36 rounded-full" />
+          <Skeleton className="h-9 w-32 rounded-full" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Skeleton className="h-[104px] w-full rounded-md" />
-        <Skeleton className="h-[104px] w-full rounded-md" />
-        <Skeleton className="h-[104px] w-full rounded-md" />
+      <Skeleton className="h-[88px] w-full rounded-[var(--radius)]" />
+
+      <div className="flex gap-6 border-b border-border pb-2.5">
+        <Skeleton className="h-6 w-28" />
+        <Skeleton className="h-6 w-24" />
       </div>
 
-      <Skeleton className="h-[56px] w-full rounded-md" />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Skeleton className="h-[320px] w-full rounded-md lg:col-span-7" />
-        <Skeleton className="h-[320px] w-full rounded-md lg:col-span-5" />
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Skeleton className="h-10 flex-1 rounded-full" />
+          <Skeleton className="h-10 w-36 rounded-full" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-16 rounded-full" />
+          <Skeleton className="h-8 w-24 rounded-full" />
+          <Skeleton className="h-8 w-28 rounded-full" />
+          <Skeleton className="h-8 w-24 rounded-full" />
+        </div>
       </div>
 
-      <Skeleton className="h-[360px] w-full rounded-md" />
+      <Skeleton className="h-[380px] w-full rounded-[var(--radius)]" />
     </output>
   );
 }

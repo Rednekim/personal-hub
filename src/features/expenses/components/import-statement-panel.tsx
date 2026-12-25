@@ -16,9 +16,10 @@ import { cn } from "@/lib/utils";
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
   embedded?: boolean;
-  onImportDone?: () => void;
+  onImportDone?: (latestMonth: string | null) => void;
 }
 
+/** Dropzone and recent-import log for CSV/PDF bank statement ingestion. */
 export function ImportStatementPanel({
   recentImports,
   embedded = false,
@@ -52,7 +53,7 @@ export function ImportStatementPanel({
         description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
       });
       router.refresh();
-      onImportDone?.();
+      onImportDone?.(result.data.latestMonth);
     } catch {
       setError(t.expenses.importError);
     } finally {
@@ -100,23 +101,23 @@ export function ImportStatementPanel({
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`flex flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed px-4 py-7 text-center transition-colors duration-150 ${
-          dragActive ? "border-foreground bg-muted/80" : "border-input bg-background/70"
-        }`}
+        className={cn(
+          "flex flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed px-4 py-7 text-center transition-colors duration-150",
+          dragActive ? "border-foreground bg-muted/80" : "border-input bg-background/70",
+        )}
       >
         <Upload className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
         <div className="space-y-1">
-          <label
-            htmlFor="statement-upload-input"
-            className="cursor-pointer text-[15px] font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
-          >
+          <p className="text-[15px] font-medium text-foreground">
             {busy ? t.expenses.parsingStatement : t.expenses.chooseFile}
-          </label>
+          </p>
           <p className="text-[13px] text-muted-foreground">{t.expenses.fileHelp}</p>
         </div>
         <input
           ref={fileInputRef}
           id="statement-upload-input"
+          aria-label={t.expenses.chooseFile}
+          tabIndex={-1}
           type="file"
           accept=".csv,.pdf,.txt,text/csv,application/pdf"
           disabled={busy}
@@ -126,9 +127,9 @@ export function ImportStatementPanel({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
+          className="min-h-11 sm:min-h-9"
         >
           <FileUp className="h-4 w-4" aria-hidden="true" />
           <span>{t.expenses.browseFile}</span>
