@@ -5,8 +5,8 @@
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "vars": {
-    "BETTER_AUTH_URL": "https://personal-hub.rednekim.workers.dev",
-    "NEXT_PUBLIC_APP_URL": "https://personal-hub.rednekim.workers.dev",
+    "BETTER_AUTH_URL": "https://phub.win",
+    "NEXT_PUBLIC_APP_URL": "https://phub.win",
     "NEXT_PUBLIC_SENTRY_DSN": "https://4eb2bbb4d056652584e6114650466aaa@o4508279654711296.ingest.de.sentry.io/4512625357291600",
     "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "",
     "EMAIL_FROM": "PersonalHub <onboarding@resend.dev>",
