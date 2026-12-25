@@ -225,7 +225,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   ].join("|");
 
   return (
-    <div className="space-y-5">
+    <div className={cn("space-y-5", !isZeroExpenses && "pb-16 lg:pb-0")}>
       {/* Header with inline month switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">

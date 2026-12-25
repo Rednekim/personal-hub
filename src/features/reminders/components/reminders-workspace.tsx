@@ -358,7 +358,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     !data.deliveryCapabilities.emailLive;
 
   return (
-    <div className={cn("space-y-4 sm:space-y-5", reminders.length > 0 && "pb-20 lg:pb-0")}>
+    <div className={cn("space-y-4 sm:space-y-5", reminders.length > 0 && "pb-16 lg:pb-0")}>
       {/* Header matching /expenses layout */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
@@ -209,6 +210,17 @@ async function AccountContent({
       </header>
 
       <AccountTabs preferences={preferencesPanel} security={securityPanel} data={dataPanel} />
+
+      {/* Mobile-only legal links; the AppShell footer is desktop-only. */}
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4 text-[13px] text-muted-foreground lg:hidden">
+        <span>PersonalHub</span>
+        <Link
+          href="/privacy"
+          className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
+        >
+          {t.nav.privacyPolicy}
+        </Link>
+      </footer>
     </article>
   );
 }
