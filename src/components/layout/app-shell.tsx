@@ -128,10 +128,11 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8">
           <RouteTransition>{children}</RouteTransition>
         </main>
-        <footer className="border-t border-border py-5 pb-24 text-[13px] text-muted-foreground lg:pb-5">
+        {/* Desktop-only footer; on mobile the privacy link lives on /account so floating action buttons never cover it. */}
+        <footer className="hidden border-t border-border py-5 text-[13px] text-muted-foreground lg:block">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
             <span>PersonalHub</span>
             <div className="flex flex-wrap items-center gap-5">
