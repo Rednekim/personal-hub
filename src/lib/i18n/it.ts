@@ -429,6 +429,7 @@ export const itDictionary: Dictionary = {
     noAttachments:
       "Nessun file allegato. Carica una foto della ricevuta o un bollettino PDF fino a 10 MB.",
     openInNewTab: "Apri in nuova scheda",
+    openPdf: "Apri PDF",
     download: "Scarica",
     removeAttachment: "Rimuovi",
     pdfUnavailable: "Anteprima PDF non disponibile in questo browser.",
@@ -560,5 +561,12 @@ export const itDictionary: Dictionary = {
     placeholder: "Scegli un orario",
     hours: "Ore",
     minutes: "Min",
+  },
+  offline: {
+    metaTitle: "Offline",
+    heading: "Sei offline",
+    description:
+      "PersonalHub richiede una connessione internet per caricare spese e promemoria. Controlla il segnale e riprova.",
+    retry: "Riprova",
   },
 };

@@ -426,6 +426,7 @@ export const enDictionary = {
     attachImageOrPdf: "Attach image or PDF",
     noAttachments: "No files attached yet. Add a receipt photo or payment slip PDF up to 10 MB.",
     openInNewTab: "Open in new tab",
+    openPdf: "Open PDF",
     download: "Download",
     removeAttachment: "Remove",
     pdfUnavailable: "Inline PDF preview is unavailable in this browser.",
@@ -556,6 +557,13 @@ export const enDictionary = {
     placeholder: "Pick a time",
     hours: "Hours",
     minutes: "Min",
+  },
+  offline: {
+    metaTitle: "Offline",
+    heading: "You are offline",
+    description:
+      "PersonalHub needs an internet connection to load your expenses and reminders. Check your signal and try again.",
+    retry: "Retry",
   },
 } as const;
 
