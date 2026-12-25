@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
     <fieldset
       aria-label={ariaLabel}
       className={cn(
-        "max-w-full overflow-x-auto rounded-full border border-border bg-muted p-0.5 transition-opacity duration-150",
+        "min-w-0 max-w-full overflow-x-auto rounded-full border border-border bg-muted p-0.5 transition-opacity duration-150",
         fullWidth ? "grid w-full grid-flow-col auto-cols-fr" : "inline-flex",
         disabled && "opacity-70",
         className,

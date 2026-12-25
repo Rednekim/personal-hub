@@ -1,27 +1,40 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Fixed-height Suspense fallback matching the Direction 1 Reminders triage layout. */
+/** Fixed-height Suspense fallback matching the redesigned Reminders hub layout. */
 export function RemindersSkeleton() {
   return (
-    <output aria-busy="true" aria-label="Loading reminders workspace" className="block space-y-5">
-      <div className="space-y-1.5">
-        <Skeleton className="h-9 w-44" />
-        <Skeleton className="h-5 w-36" />
+    <output
+      aria-busy="true"
+      aria-label="Loading reminders workspace"
+      className="block space-y-4 sm:space-y-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-6 w-20 rounded-full" />
+        </div>
+        <Skeleton className="hidden h-9 w-36 rounded-full lg:block" />
       </div>
 
-      <Skeleton className="h-[62px] w-full rounded-md" />
+      <Skeleton className="h-[108px] w-full rounded-[var(--radius)]" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Skeleton className="h-[40px] w-80 rounded-md" />
-        <Skeleton className="h-9 w-56 rounded-md" />
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-9 w-24 rounded-full" />
+        <Skeleton className="h-9 w-28 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-full" />
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-11 w-full max-w-sm rounded-full md:h-9" />
+        <Skeleton className="hidden h-9 w-56 rounded-full sm:block" />
       </div>
 
       <div className="space-y-3">
-        <Skeleton className="h-5 w-28" />
-        <Skeleton className="h-[240px] w-full rounded-md" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-[220px] w-full rounded-[var(--radius)]" />
       </div>
 
-      <Skeleton className="h-[46px] w-full rounded-md" />
+      <Skeleton className="h-[46px] w-full rounded-[var(--radius)]" />
     </output>
   );
 }

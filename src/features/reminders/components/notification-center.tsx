@@ -17,7 +17,7 @@ import {
   isEndpointRegistered,
 } from "@/features/reminders/lib/push-device";
 import type { NotificationLogView } from "@/features/reminders/queries";
-import { formatUtcDate } from "@/lib/format";
+import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -288,27 +288,33 @@ export function NotificationCenter({
           <p className="text-[13px] text-muted-foreground">{t.reminders.noLogsYet}</p>
         ) : (
           <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
-            {logs.map((entry) => (
-              <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {entry.channel === "email" ? (
-                      <Mail className="h-4 w-4 shrink-0 text-foreground" aria-hidden="true" />
-                    ) : (
-                      <BellRing className="h-4 w-4 shrink-0 text-accent-red" aria-hidden="true" />
-                    )}
-                    <span className="truncate font-medium text-foreground">{entry.subject}</span>
+            {logs.map((entry) => {
+              const localCreated = formatLocalDateTime(entry.createdAt, locale);
+              return (
+                <li key={entry.id} className="space-y-1 px-4 py-3 text-[14px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {entry.channel === "email" ? (
+                        <Mail className="h-4 w-4 shrink-0 text-foreground" aria-hidden="true" />
+                      ) : (
+                        <BellRing className="h-4 w-4 shrink-0 text-accent-red" aria-hidden="true" />
+                      )}
+                      <span className="truncate font-medium text-foreground">{entry.subject}</span>
+                    </div>
+                    <span
+                      suppressHydrationWarning
+                      className="tabular-nums shrink-0 text-[13px] text-muted-foreground"
+                    >
+                      {entry.channel.toUpperCase()} · {entry.mode} ({entry.status}) ·{" "}
+                      {localCreated.dateLabel} {localCreated.timeLabel}
+                    </span>
                   </div>
-                  <span className="tabular-nums shrink-0 text-[13px] text-muted-foreground">
-                    {entry.channel.toUpperCase()} · {entry.mode} ({entry.status}) ·{" "}
-                    {formatUtcDate(entry.createdAt, locale)}
-                  </span>
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  {t.reminders.toRecipient} {entry.recipient}: {entry.bodyPreview}
-                </p>
-              </li>
-            ))}
+                  <p className="text-[13px] text-muted-foreground">
+                    {t.reminders.toRecipient} {entry.recipient}: {entry.bodyPreview}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -2,34 +2,40 @@
 
 import {
   ArrowLeft,
-  Check,
+  ArrowRight,
+  BellRing,
   ChevronDown,
   ChevronUp,
-  Paperclip,
   Plus,
   Search,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
-import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { createReminderAction, toggleReminderStatusAction } from "@/features/reminders/actions";
+import {
+  buildWeekStripDays,
+  reminderMatchesCalendarDay,
+} from "@/features/reminders/lib/calendar-strip";
 import type { RemindersPageData, ReminderView } from "@/features/reminders/queries";
-import { getLocalIsoDateMonthOffset, getLocalIsoDateOffset } from "@/lib/date";
-import { formatRelativeCountdown, formatUtcDate } from "@/lib/format";
+import { getLocalIsoDateOffset } from "@/lib/date";
+import { formatIsoDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 import { NotificationCenter } from "./notification-center";
-import { getCountdownBadgeClass, ReminderDetailPanel } from "./reminder-detail-panel";
+import { ReminderDetailPanel } from "./reminder-detail-panel";
 import { localDateTimeToUtcParts, ReminderForm } from "./reminder-form";
+import { type ReminderDraftPreset, ReminderQuickTemplates } from "./reminder-quick-templates";
+import { ReminderRow } from "./reminder-row";
+import { ReminderWeekStrip } from "./reminder-week-strip";
 
 interface RemindersWorkspaceProps {
   data: RemindersPageData;
@@ -39,24 +45,32 @@ type ReminderFilterTab = "all" | "deadline" | "one_off" | "completed";
 type SheetState =
   | { kind: "closed" }
   | { kind: "detail"; reminderId: string }
-  | { kind: "create" }
+  | { kind: "create"; draft?: Partial<ReminderDraftPreset> }
   | { kind: "edit"; reminderId: string };
 
-function getTomorrowLocalDate(): string {
-  return getLocalIsoDateOffset(1);
-}
+const EMPTY_SUBSCRIBE = () => () => {};
 
-/** Focused triage list with inline quick-add, time grouping, 1-tap slip access, and slide-over sheet. */
+/** Unified Reminders workspace with above-the-fold overdue triage, 7-day calendar strip, presets, and timeline sheet. */
 export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
   const { locale, t } = useLocale();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const deliverySectionRef = useRef<HTMLDivElement | null>(null);
+  const isHydrated = useSyncExternalStore(
+    EMPTY_SUBSCRIBE,
+    () => true,
+    () => false,
+  );
 
   const [filterTab, setFilterTab] = useState<ReminderFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
 
-  const [quickTitle, setQuickTitle] = useState("");
-  const [quickDate, setQuickDate] = useState(getTomorrowLocalDate);
+  const [emptyQuickTitle, setEmptyQuickTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +90,40 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     (item) => new Date(item.dueAt).getTime() < nowMs,
   ).length;
 
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || sheet.kind !== "closed") {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key === "/" && reminders.length > 0) {
+        event.preventDefault();
+        if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
+          searchInputRef.current.focus();
+        } else {
+          setMobileSearchOpen(true);
+          requestAnimationFrame(() => mobileSearchInputRef.current?.focus());
+        }
+      } else if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        setSheet({ kind: "create" });
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [reminders.length, sheet.kind]);
+
   const counts = {
     all: activeReminders.length,
     deadline: activeReminders.filter((item) => item.kind === "deadline").length,
@@ -84,7 +132,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredReminders = reminders.filter((item) => {
+  const baseFilteredReminders = reminders.filter((item) => {
     if (filterTab === "completed") {
       if (item.status !== "completed") {
         return false;
@@ -110,38 +158,64 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     return true;
   });
 
+  const weekModel = buildWeekStripDays({
+    reference: new Date(nowMs),
+    weekOffset,
+    reminders: isHydrated && filterTab !== "completed" ? baseFilteredReminders : [],
+    locale,
+  });
+
+  const dayMatchedEntries = selectedDayIso
+    ? baseFilteredReminders
+        .map((item) => ({
+          item,
+          match: reminderMatchesCalendarDay(item, selectedDayIso),
+        }))
+        .filter((entry) => entry.match.matchesDue || entry.match.matchingAlertIds.length > 0)
+    : null;
+
   const sevenDaysMs = nowMs + 7 * 24 * 60 * 60 * 1000;
-  const groups =
+  const overdueItems =
+    filterTab === "completed" || selectedDayIso !== null
+      ? []
+      : baseFilteredReminders.filter((item) => new Date(item.dueAt).getTime() < nowMs);
+  const next7Items =
+    filterTab === "completed" || selectedDayIso !== null
+      ? []
+      : baseFilteredReminders.filter((item) => {
+          const dueMs = new Date(item.dueAt).getTime();
+          return dueMs >= nowMs && dueMs <= sevenDaysMs;
+        });
+  const laterItems =
+    filterTab === "completed" || selectedDayIso !== null
+      ? []
+      : baseFilteredReminders.filter((item) => new Date(item.dueAt).getTime() > sevenDaysMs);
+
+  const pinOverdueAboveStrip =
+    overdueItems.length > 0 && filterTab !== "completed" && selectedDayIso === null;
+
+  const lowerGroups =
     filterTab === "completed"
       ? [
           {
             id: "completed",
             label: t.reminders.groupCompleted,
             urgent: false,
-            items: filteredReminders,
+            items: baseFilteredReminders,
           },
         ]
       : [
           {
-            id: "overdue",
-            label: t.reminders.groupOverdue,
-            urgent: true,
-            items: filteredReminders.filter((item) => new Date(item.dueAt).getTime() < nowMs),
-          },
-          {
             id: "next7",
             label: t.reminders.groupNext7Days,
             urgent: false,
-            items: filteredReminders.filter((item) => {
-              const dueMs = new Date(item.dueAt).getTime();
-              return dueMs >= nowMs && dueMs <= sevenDaysMs;
-            }),
+            items: next7Items,
           },
           {
             id: "later",
             label: t.reminders.groupLater,
             urgent: false,
-            items: filteredReminders.filter((item) => new Date(item.dueAt).getTime() > sevenDaysMs),
+            items: laterItems,
           },
         ].filter((group) => group.items.length > 0);
 
@@ -150,7 +224,15 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
 
+  function handleTabChange(nextTab: ReminderFilterTab) {
+    setFilterTab(nextTab);
+    if (nextTab === "completed") {
+      setSelectedDayIso(null);
+    }
+  }
+
   async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
+    const appliedStatus = previousStatus === "completed" ? "active" : "completed";
     setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: previousStatus }));
     try {
       const result = await toggleReminderStatusAction({
@@ -158,10 +240,12 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
         status: previousStatus,
       });
       if (!result.ok) {
+        setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
         setError(result.error);
         toast.error(result.error);
       }
     } catch {
+      setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
       const message = "Could not undo status change. Please try again.";
       setError(message);
       toast.error(message);
@@ -218,9 +302,9 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     }
   }
 
-  async function handleQuickAdd(event: React.FormEvent<HTMLFormElement>) {
+  async function handleEmptyQuickAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmed = quickTitle.trim();
+    const trimmed = emptyQuickTitle.trim();
     if (trimmed.length < 2) {
       setSheet({ kind: "create" });
       return;
@@ -229,7 +313,8 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
     setError(null);
     setBusy(true);
     try {
-      const utcParts = localDateTimeToUtcParts(quickDate, "09:00");
+      const tomorrow = getLocalIsoDateOffset(1);
+      const utcParts = localDateTimeToUtcParts(tomorrow, "09:00");
       const formData = new FormData();
       formData.set("title", trimmed);
       formData.set("notes", "");
@@ -241,15 +326,13 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
 
       const result = await createReminderAction(formData);
-
       if (!result.ok) {
         setError(result.error);
         toast.error(result.error);
         return;
       }
 
-      setQuickTitle("");
-      setQuickDate(getTomorrowLocalDate());
+      setEmptyQuickTitle("");
       toast.success(`${t.reminders.toastCreated}: ${trimmed}`);
     } catch {
       const message = "Could not save reminder. Please try again.";
@@ -262,69 +345,45 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
 
   const deviceUnit =
     data.pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
+  const deliverySummaryText = `${t.reminders.channelEmailLabel} ${
+    data.deliveryCapabilities.emailLive ? t.reminders.emailLive : t.reminders.emailPreview
+  } · ${
+    data.pushSubscriptionCount > 0
+      ? `${t.reminders.pushOn} (${data.pushSubscriptionCount} ${deviceUnit})`
+      : `${t.reminders.pushOff} (0 ${t.reminders.devicePlural})`
+  }`;
+  const showDeliverySetupNotice =
+    activeReminders.some((item) => item.notifyPush) &&
+    data.pushSubscriptionCount === 0 &&
+    !data.deliveryCapabilities.emailLive;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.reminders.title}</h1>
-        <p className="tabular-nums text-[14px] text-muted-foreground">
-          {activeReminders.length} {t.reminders.activeSummary}
+    <div className={cn("space-y-4 sm:space-y-5", reminders.length > 0 && "pb-20 lg:pb-0")}>
+      {/* Header matching /expenses layout */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.reminders.title}</h1>
+          <Badge variant="muted" size="sm">
+            {activeReminders.length} {t.reminders.activeSummary}
+          </Badge>
           {overdueCount > 0 ? (
-            <>
-              {" "}
-              ·{" "}
-              <span className="font-medium text-destructive">
-                {overdueCount} {t.reminders.overdueSummary}
-              </span>
-            </>
+            <Badge variant="danger" size="sm">
+              {overdueCount} {t.reminders.overdueSummary}
+            </Badge>
           ) : null}
-        </p>
-      </div>
+        </div>
 
-      {/* Single calm quick-add entry point */}
-      <form
-        onSubmit={handleQuickAdd}
-        className={cn(cardSurfaceClass, "flex flex-wrap items-center gap-2 p-2.5")}
-      >
-        <Input
-          type="text"
-          shape="pill"
-          controlSize="lg"
-          value={quickTitle}
-          onChange={(event) => setQuickTitle(event.target.value)}
-          placeholder={t.reminders.quickAddPlaceholder}
-          aria-label={t.reminders.titleLabel}
-          className="min-w-[200px] flex-1 px-4"
-        />
-        <DatePicker
-          shape="pill"
-          controlSize="lg"
-          value={quickDate}
-          onChange={setQuickDate}
-          ariaLabel={t.reminders.dueDateLabel}
-          presets={[
-            { label: t.datePicker.presetToday, value: getLocalIsoDateOffset(0) },
-            { label: t.datePicker.presetTomorrow, value: getLocalIsoDateOffset(1) },
-            { label: t.datePicker.presetNextWeek, value: getLocalIsoDateOffset(7) },
-            { label: t.datePicker.presetNextMonth, value: getLocalIsoDateMonthOffset(1) },
-          ]}
-          className="w-[172px] px-3.5 text-[14px]"
-        />
-        <Button type="submit" disabled={busy} className="h-10 px-4">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t.reminders.quickAddButton}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => setSheet({ kind: "create" })}
-          className="h-10 px-3.5"
-        >
-          <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-          <span>{t.reminders.moreOptions}</span>
-        </Button>
-      </form>
+        {reminders.length > 0 ? (
+          <Button
+            type="button"
+            onClick={() => setSheet({ kind: "create" })}
+            className="hidden lg:inline-flex"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t.reminders.newReminder}</span>
+          </Button>
+        ) : null}
+      </div>
 
       {error ? (
         <p role="alert" className="text-[14px] font-medium text-destructive">
@@ -332,63 +391,288 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
         </p>
       ) : null}
 
-      {reminders.length === 0 ? (
-        <section
-          aria-label={t.reminders.title}
+      {showDeliverySetupNotice ? (
+        <div
           className={cn(
             cardSurfaceClass,
-            "flex flex-col items-center justify-center gap-4 px-6 py-14 text-center",
+            "flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px]",
           )}
         >
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              {t.reminders.emptyZeroTitle}
-            </h2>
-            <p className="max-w-md text-[15px] text-muted-foreground">
-              {t.reminders.emptyZeroBody}
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button type="button" onClick={() => setSheet({ kind: "create" })}>
+          <span className="text-muted-foreground">{t.reminders.deliverySetupNotice}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDeliveryOpen(true);
+              requestAnimationFrame(() => {
+                deliverySectionRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "nearest",
+                });
+              });
+            }}
+          >
+            {t.reminders.deliverySetupAction}
+          </Button>
+        </div>
+      ) : null}
+
+      {reminders.length === 0 ? (
+        <div className="space-y-4">
+          {/* Guided empty state card */}
+          <section
+            aria-label={t.reminders.emptyZeroTitle}
+            className={cn(
+              cardSurfaceClass,
+              "flex flex-col items-center justify-center gap-4 px-6 py-10 text-center sm:py-12",
+            )}
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-foreground">
+              <BellRing className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold tracking-[-0.02em]">
+                {t.reminders.emptyZeroTitle}
+              </h2>
+              <p className="max-w-md text-[15px] text-muted-foreground">
+                {t.reminders.emptyZeroBody}
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => setSheet({ kind: "create" })}
+              className="min-h-11 px-5 sm:min-h-9"
+            >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{t.reminders.newReminder}</span>
             </Button>
-          </div>
-        </section>
+            <ReminderQuickTemplates
+              compact
+              onSelectPreset={(preset) => setSheet({ kind: "create", draft: preset })}
+              className="justify-center pt-1"
+            />
+          </section>
+
+          {/* Lightweight 1-line quick-add for tomorrow */}
+          <form onSubmit={handleEmptyQuickAdd} className={cn(cardSurfaceClass, "space-y-2.5 p-4")}>
+            <label
+              htmlFor="empty-quick-add-input"
+              className="block text-[13px] font-medium text-muted-foreground"
+            >
+              {t.reminders.quickAddTomorrowHeading}
+            </label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="empty-quick-add-input"
+                type="text"
+                shape="pill"
+                controlSize="lg"
+                value={emptyQuickTitle}
+                onChange={(event) => setEmptyQuickTitle(event.target.value)}
+                placeholder={t.reminders.quickAddTomorrowPlaceholder}
+                className="min-w-0 flex-1 px-4"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={busy}
+                aria-label={t.reminders.quickAddTomorrowSubmit}
+                className="h-11 w-11 shrink-0"
+              >
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </form>
+        </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SegmentedControl
-              ariaLabel={t.reminders.title}
-              value={filterTab}
-              options={[
-                { value: "all", label: t.reminders.tabAllActive, count: counts.all },
-                { value: "deadline", label: t.reminders.tabDeadlines, count: counts.deadline },
-                { value: "one_off", label: t.reminders.tabOneOff, count: counts.one_off },
-                { value: "completed", label: t.reminders.tabCompleted, count: counts.completed },
-              ]}
-              onChange={setFilterTab}
-              size="default"
-            />
+          {/* Pin Overdue directly below the header so urgent items never fall below the fold */}
+          {pinOverdueAboveStrip ? (
+            <section aria-label={t.reminders.groupOverdue} className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="flex items-center gap-2 font-sans text-[13px] font-semibold text-destructive">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-red" />
+                  <span>
+                    {t.reminders.groupOverdue} ({overdueItems.length})
+                  </span>
+                </h2>
+              </div>
 
-            <div className="relative w-full sm:w-56">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                shape="pill"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t.reminders.searchPlaceholder}
-                aria-label={t.reminders.searchPlaceholder}
-                className="w-full pl-9 text-[13px]"
-              />
+              <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
+                {overdueItems.map((item) => (
+                  <ReminderRow
+                    key={item.id}
+                    item={item}
+                    nowMs={nowMs}
+                    onToggleStatus={handleQuickToggleStatus}
+                    onOpenDetail={(id) => setSheet({ kind: "detail", reminderId: id })}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {/* Navigable 7-day calendar strip (hidden on Completed tab) */}
+          {filterTab !== "completed" ? (
+            <ReminderWeekStrip
+              model={weekModel}
+              weekOffset={weekOffset}
+              selectedDayIso={selectedDayIso}
+              onSelectDay={setSelectedDayIso}
+              onChangeWeekOffset={(nextOffset) => {
+                setWeekOffset(nextOffset);
+                setSelectedDayIso(null);
+              }}
+              onReset={() => {
+                setWeekOffset(0);
+                setSelectedDayIso(null);
+              }}
+            />
+          ) : null}
+
+          {/* Compact quick-start template pills */}
+          <ReminderQuickTemplates
+            onSelectPreset={(preset) => setSheet({ kind: "create", draft: preset })}
+          />
+
+          {/* Responsive filter tabs and search */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 sm:flex-initial">
+                <SegmentedControl
+                  ariaLabel={t.reminders.title}
+                  value={filterTab}
+                  options={[
+                    { value: "all", label: t.reminders.tabAllActive, count: counts.all },
+                    { value: "deadline", label: t.reminders.tabDeadlines, count: counts.deadline },
+                    { value: "one_off", label: t.reminders.tabOneOff, count: counts.one_off },
+                    {
+                      value: "completed",
+                      label: t.reminders.tabCompleted,
+                      count: counts.completed,
+                    },
+                  ]}
+                  onChange={handleTabChange}
+                  size="responsive"
+                />
+              </div>
+
+              {/* Mobile search icon toggle */}
+              <Button
+                type="button"
+                variant={mobileSearchOpen || searchQuery ? "secondary" : "outline"}
+                size="icon"
+                aria-label={t.reminders.openSearch}
+                aria-expanded={mobileSearchOpen || Boolean(searchQuery)}
+                onClick={() => {
+                  setMobileSearchOpen((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      requestAnimationFrame(() => mobileSearchInputRef.current?.focus());
+                    }
+                    return next;
+                  });
+                }}
+                className="min-h-11 min-w-11 shrink-0 sm:hidden"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </Button>
+
+              {/* Desktop inline search */}
+              <div className="relative hidden w-56 sm:block">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  ref={searchInputRef}
+                  type="search"
+                  shape="pill"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={t.reminders.searchPlaceholder}
+                  aria-label={t.reminders.searchPlaceholder}
+                  className="w-full pl-9 text-[13px]"
+                />
+              </div>
             </div>
+
+            {mobileSearchOpen || searchQuery ? (
+              <div className="relative sm:hidden">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  ref={mobileSearchInputRef}
+                  type="search"
+                  shape="pill"
+                  controlSize="lg"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={t.reminders.searchPlaceholder}
+                  aria-label={t.reminders.searchPlaceholder}
+                  className="w-full pl-9 pr-10 text-[14px]"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label={t.reminders.clearSearch}
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
-          {filteredReminders.length === 0 ? (
+          {/* Selected day view or grouped triage view */}
+          {selectedDayIso && dayMatchedEntries ? (
+            dayMatchedEntries.length === 0 ? (
+              <section
+                aria-label={formatIsoDate(selectedDayIso, locale)}
+                className={cn(
+                  cardSurfaceClass,
+                  "flex flex-col items-center gap-3 px-6 py-8 text-center",
+                )}
+              >
+                <p className="text-[14.5px] text-muted-foreground">{t.reminders.emptyDay}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedDayIso(null)}
+                >
+                  {t.reminders.showAllDays}
+                </Button>
+              </section>
+            ) : (
+              <section aria-label={formatIsoDate(selectedDayIso, locale)} className="space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <h2 className="tabular-nums font-sans text-[13px] font-semibold text-foreground">
+                    {formatIsoDate(selectedDayIso, locale)} ({dayMatchedEntries.length})
+                  </h2>
+                </div>
+                <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
+                  {dayMatchedEntries.map(({ item, match }) => (
+                    <ReminderRow
+                      key={item.id}
+                      item={item}
+                      nowMs={nowMs}
+                      selectedDayIso={selectedDayIso}
+                      matchesDue={match.matchesDue}
+                      matchingAlertIds={match.matchingAlertIds}
+                      onToggleStatus={handleQuickToggleStatus}
+                      onOpenDetail={(id) => setSheet({ kind: "detail", reminderId: id })}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
+          ) : baseFilteredReminders.length === 0 ? (
             <section
               aria-label={t.reminders.title}
               className={cn(
@@ -402,158 +686,47 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
                   ? t.reminders.emptyCompleted
                   : t.reminders.emptyList}
             </section>
-          ) : (
+          ) : lowerGroups.length > 0 ? (
             <div className="space-y-4">
-              {groups.map((group) => (
+              {lowerGroups.map((group) => (
                 <section key={group.id} aria-label={group.label} className="space-y-2">
                   <div className="flex items-center justify-between px-0.5">
-                    <h2
-                      className={cn(
-                        "flex items-center gap-2 font-sans text-[13px] font-semibold",
-                        group.urgent ? "text-destructive" : "text-muted-foreground",
-                      )}
-                    >
-                      {group.urgent ? (
-                        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-red" />
-                      ) : null}
-                      <span>
-                        {group.label} ({group.items.length})
-                      </span>
+                    <h2 className="font-sans text-[13px] font-semibold text-muted-foreground">
+                      {group.label} ({group.items.length})
                     </h2>
                   </div>
 
                   <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
-                    {group.items.map((item) => {
-                      const isDone = item.status === "completed";
-                      const countdown = formatRelativeCountdown(
-                        new Date(item.dueAt),
-                        new Date(nowMs),
-                        locale,
-                      );
-                      const firstAttachment = item.attachments[0] ?? null;
-                      const fileCountLabel =
-                        item.attachments.length === 1
-                          ? `1 ${t.reminders.fileSingular}`
-                          : `${item.attachments.length} ${t.reminders.filePlural}`;
-
-                      return (
-                        <li
-                          key={item.id}
-                          className={cn(
-                            "flex items-center gap-1.5 pr-3 transition-colors duration-150 hover:bg-muted/45 sm:gap-2 sm:pr-4",
-                            isDone && "opacity-65",
-                          )}
-                        >
-                          {/* 44x44px hit-area completion checkbox */}
-                          <button
-                            type="button"
-                            onClick={() => handleQuickToggleStatus(item)}
-                            aria-label={
-                              isDone
-                                ? `${t.reminders.reopen} ${item.title}`
-                                : `${t.reminders.markDone} ${item.title}`
-                            }
-                            aria-pressed={isDone}
-                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span
-                              className={cn(
-                                "flex h-5 w-5 items-center justify-center rounded-full border transition-colors duration-150",
-                                isDone
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-input bg-background hover:border-foreground",
-                              )}
-                            >
-                              {isDone ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                            </span>
-                          </button>
-
-                          <div className="flex min-w-0 flex-1 items-center justify-between gap-2 py-3 sm:gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setSheet({ kind: "detail", reminderId: item.id })}
-                              className="min-w-0 flex-1 space-y-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              <div
-                                className={cn(
-                                  "line-clamp-2 text-[15px] font-semibold leading-snug text-foreground",
-                                  isDone && "line-through",
-                                )}
-                              >
-                                {item.title}
-                              </div>
-                              <div className="tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground">
-                                <span>{formatUtcDate(item.dueAt, locale)}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>
-                                  {item.kind === "deadline"
-                                    ? t.reminders.kindDeadline
-                                    : t.reminders.kindOneOff}
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>
-                                  {item.alerts.length}{" "}
-                                  {item.alerts.length === 1
-                                    ? t.reminders.alertSingular
-                                    : t.reminders.alertPlural}
-                                </span>
-                              </div>
-                            </button>
-
-                            <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
-                              {firstAttachment ? (
-                                <a
-                                  href={`/api/reminders/attachments/${firstAttachment.id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={firstAttachment.filename}
-                                  className="order-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted sm:order-1 sm:h-8 sm:px-3 sm:text-[12.5px]"
-                                >
-                                  <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span className="hidden sm:inline">{t.reminders.openSlip}</span>
-                                  <span className="sm:hidden">{fileCountLabel}</span>
-                                </a>
-                              ) : null}
-
-                              <button
-                                type="button"
-                                onClick={() => setSheet({ kind: "detail", reminderId: item.id })}
-                                className={cn(
-                                  "order-1 shrink-0 transition-opacity hover:opacity-85 sm:order-2",
-                                  getCountdownBadgeClass(item.dueAt, item.status, nowMs),
-                                )}
-                              >
-                                {isDone ? t.reminders.doneLabel : countdown}
-                              </button>
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
+                    {group.items.map((item) => (
+                      <ReminderRow
+                        key={item.id}
+                        item={item}
+                        nowMs={nowMs}
+                        onToggleStatus={handleQuickToggleStatus}
+                        onOpenDetail={(id) => setSheet({ kind: "detail", reminderId: id })}
+                      />
+                    ))}
                   </ul>
                 </section>
               ))}
             </div>
-          )}
+          ) : null}
         </>
       )}
 
       {/* Collapsed single-line delivery strip */}
-      <div className={cn(cardSurfaceClass, "overflow-hidden")}>
+      <div ref={deliverySectionRef} className={cn(cardSurfaceClass, "overflow-hidden")}>
         <button
           type="button"
           aria-expanded={deliveryOpen}
           onClick={() => setDeliveryOpen((prev) => !prev)}
-          className="flex min-h-[44px] w-full flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted/50"
+          className="flex min-h-[44px] w-full flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="tabular-nums">
             <strong className="font-medium text-foreground">
-              {t.reminders.deliveryStatusPrefix}:
+              {t.reminders.deliveryChannelsHeading}:
             </strong>{" "}
-            Email {data.deliveryCapabilities.emailLive ? t.reminders.emailLive : "preview"} ·{" "}
-            {data.pushSubscriptionCount > 0
-              ? `${t.reminders.pushOn} (${data.pushSubscriptionCount} ${deviceUnit})`
-              : `${t.reminders.pushOff} (0 ${t.reminders.devicePlural})`}
+            {deliverySummaryText}
           </span>
           <span className="inline-flex items-center gap-1 font-medium text-foreground">
             <span>{t.reminders.deliverySettingsLog}</span>
@@ -576,6 +749,18 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
         ) : null}
       </div>
 
+      {/* Mobile thumb-zone floating New reminder button */}
+      {reminders.length > 0 ? (
+        <Button
+          type="button"
+          onClick={() => setSheet({ kind: "create" })}
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 min-h-11 px-4 shadow-md lg:hidden"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{t.reminders.newReminder}</span>
+        </Button>
+      ) : null}
+
       {/* Shared accessible slide-over Sheet for detail, create, and edit */}
       <Sheet
         open={sheet.kind !== "closed"}
@@ -585,7 +770,14 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
           }
         }}
       >
-        <SheetContent>
+        <SheetContent
+          onOpenAutoFocus={(event) => {
+            if (sheet.kind === "create") {
+              event.preventDefault();
+              document.getElementById("sheet-reminder-title")?.focus();
+            }
+          }}
+        >
           <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6">
             <button
               type="button"
@@ -638,16 +830,12 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
 
           {sheet.kind === "create" ? (
             <ReminderForm
-              key="create-reminder"
+              key={`create-${sheet.draft?.templateId ?? "blank"}`}
               mode="create"
-              initialDraft={{
-                title: quickTitle,
-                dueDate: quickDate,
-                kind: "one_off",
-              }}
+              initialDraft={sheet.draft}
+              deliveryCapabilities={data.deliveryCapabilities}
+              pushSubscriptionCount={data.pushSubscriptionCount}
               onSuccess={(createdId) => {
-                setQuickTitle("");
-                setQuickDate(getTomorrowLocalDate());
                 setSheet({ kind: "detail", reminderId: createdId });
               }}
               onCancel={() => setSheet({ kind: "closed" })}
@@ -659,6 +847,8 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
               key={`edit-${activeSheetReminder.id}`}
               mode="edit"
               initialReminder={activeSheetReminder}
+              deliveryCapabilities={data.deliveryCapabilities}
+              pushSubscriptionCount={data.pushSubscriptionCount}
               onSuccess={(updatedId) => {
                 setSheet({ kind: "detail", reminderId: updatedId });
               }}

@@ -25,7 +25,7 @@ export const inputVariants = cva(
 );
 
 export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement>, VariantProps<typeof inputVariants> {}
+  extends React.ComponentProps<"input">, VariantProps<typeof inputVariants> {}
 
 /** Shared text, date, search, and password input styled with PersonalHub semantic tokens. */
 export function Input({ className, shape, controlSize, ...props }: InputProps) {
