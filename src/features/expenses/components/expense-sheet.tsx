@@ -228,7 +228,8 @@ function ExpenseSheetForm({
               controlSize="lg"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
-              className="w-full font-medium"
+              wrapperClassName="w-full"
+              className="font-medium"
             >
               {currencyOptions.map((code) => (
                 <option key={code} value={code}>
@@ -281,7 +282,7 @@ function ExpenseSheetForm({
               controlSize="lg"
               value={category}
               onChange={(event) => setCategory(event.target.value as ExpenseCategory)}
-              className="w-full"
+              wrapperClassName="w-full"
             >
               {EXPENSE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>

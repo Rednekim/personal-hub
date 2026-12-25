@@ -88,6 +88,12 @@ export const enDictionary = {
     oauthEmailMismatch: "The Google account email must match your signed-in account email.",
     oauthAlreadyLinked: "That Google account is already linked to another user.",
     oauthGenericError: "Google sign-in could not be completed. Try again.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    passwordReqLength: "8+ characters",
+    passwordReqUpper: "Uppercase",
+    passwordReqNumber: "Number",
+    passwordReqSymbol: "Symbol",
   },
   twoFactor: {
     title: "Two-factor verification",

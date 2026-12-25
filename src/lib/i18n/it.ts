@@ -88,6 +88,12 @@ export const itDictionary: Dictionary = {
     oauthEmailMismatch: "L'email dell'account Google deve corrispondere a quella del tuo account.",
     oauthAlreadyLinked: "Questo account Google e gia collegato a un altro utente.",
     oauthGenericError: "Impossibile completare l'accesso con Google. Riprova.",
+    showPassword: "Mostra password",
+    hidePassword: "Nascondi password",
+    passwordReqLength: "8+ caratteri",
+    passwordReqUpper: "Maiuscola",
+    passwordReqNumber: "Numero",
+    passwordReqSymbol: "Simbolo",
   },
   twoFactor: {
     title: "Verifica in due passaggi",
