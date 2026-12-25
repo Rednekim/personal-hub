@@ -34,36 +34,23 @@ export function ReminderWeekStrip({
       aria-label={t.reminders.weekCalendarAria}
       className={cn(cardSurfaceClass, "space-y-2.5 p-3 sm:px-4 sm:py-3")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t.reminders.previousWeek}
-            onClick={() => onChangeWeekOffset(weekOffset - 1)}
-            className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t.reminders.previousWeek}
+          onClick={() => onChangeWeekOffset(weekOffset - 1)}
+          className="min-h-11 min-w-11 shrink-0 sm:h-8 sm:min-h-8 sm:w-8 sm:min-w-8"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </Button>
 
-          <span className="tabular-nums min-w-[108px] text-center text-[13px] font-semibold text-foreground sm:min-w-[120px]">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+          <span className="tabular-nums text-[13px] font-semibold text-foreground">
             {model.monthLabel}
           </span>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={t.reminders.nextWeek}
-            onClick={() => onChangeWeekOffset(weekOffset + 1)}
-            className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-2">
           {model.nextScheduledWeekOffset !== null ? (
             <button
               type="button"
@@ -72,7 +59,7 @@ export function ReminderWeekStrip({
                   onChangeWeekOffset(model.nextScheduledWeekOffset);
                 }
               }}
-              className="inline-flex min-h-11 items-center rounded-full border border-border bg-background px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7 sm:px-2.5"
+              className="inline-flex min-h-9 items-center rounded-full border border-border bg-background px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
             >
               {t.reminders.nextScheduledWeek}
             </button>
@@ -82,12 +69,23 @@ export function ReminderWeekStrip({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-11 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
+              className="inline-flex min-h-9 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
             >
               {t.reminders.showAllDays}
             </button>
           ) : null}
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t.reminders.nextWeek}
+          onClick={() => onChangeWeekOffset(weekOffset + 1)}
+          className="min-h-11 min-w-11 shrink-0 sm:h-8 sm:min-h-8 sm:w-8 sm:min-w-8"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
