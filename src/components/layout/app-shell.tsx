@@ -3,6 +3,7 @@
 import { BellRing, Receipt, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brand-mark";
 import { LocaleSwitcher } from "./locale-switcher";
+import { RouteTransition } from "./route-transition";
 import { SignOutButton } from "./sign-out-button";
 
 interface AppShellProps {
@@ -29,6 +31,19 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const { t } = useLocale();
+  const [navState, setNavState] = useState<{
+    pathname: string;
+    hasNavigated: boolean;
+    pendingTo: string | null;
+  }>({
+    pathname,
+    hasNavigated: false,
+    pendingTo: null,
+  });
+
+  if (navState.pathname !== pathname) {
+    setNavState({ pathname, hasNavigated: true, pendingTo: null });
+  }
 
   const navItems = [
     { href: "/expenses", label: t.nav.expenses, icon: Receipt, badgeCount: 0 },
@@ -40,6 +55,12 @@ export function AppShell({
     },
     { href: "/account", label: t.nav.account, icon: UserCircle2, badgeCount: 0 },
   ] as const;
+
+  const visualHref = navState.pendingTo ?? pathname;
+  const hasNavigated = navState.hasNavigated;
+  const activeMobileIndex = navItems.findIndex(
+    (item) => visualHref === item.href || visualHref.startsWith(`${item.href}/`),
+  );
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -108,7 +129,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 lg:py-8">
-          {children}
+          <RouteTransition>{children}</RouteTransition>
         </main>
         <footer className="border-t border-border py-5 pb-24 text-[13px] text-muted-foreground lg:pb-5">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
@@ -126,27 +147,55 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] text-sidebar-foreground backdrop-blur-sm lg:hidden"
       >
-        <div className="grid h-16 grid-cols-3">
+        <div className="relative grid h-16 grid-cols-3">
+          {activeMobileIndex >= 0 ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 flex w-1/3 justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.45,0.64,1)] motion-reduce:transition-none"
+              style={{ transform: `translateX(${activeMobileIndex * 100}%)` }}
+            >
+              <span className="h-[2.5px] w-11 rounded-b bg-foreground" />
+            </span>
+          ) : null}
+
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isCurrentRoute = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = visualHref === item.href || visualHref.startsWith(`${item.href}/`);
+            const shouldBounce = active && hasNavigated;
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={active ? "page" : undefined}
+                aria-current={isCurrentRoute ? "page" : undefined}
+                onClick={(event) => {
+                  if (
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  if (!active) {
+                    setNavState({ pathname, hasNavigated: true, pendingTo: item.href });
+                  }
+                }}
                 className={cn(
-                  "relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[13px] font-medium transition-colors duration-150",
+                  "relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.94] motion-reduce:active:scale-100",
                   active ? "text-foreground" : "text-sidebar-foreground hover:text-foreground",
                 )}
               >
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-8 top-0 h-[2.5px] rounded-b bg-foreground"
-                  />
-                ) : null}
-                <span className="relative">
+                <span
+                  className={cn(
+                    "relative inline-flex items-center justify-center",
+                    shouldBounce &&
+                      "animate-[nav-icon-spring_300ms_cubic-bezier(0.34,1.56,0.64,1)]",
+                  )}
+                >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {item.badgeCount > 0 ? (
                     <Badge
