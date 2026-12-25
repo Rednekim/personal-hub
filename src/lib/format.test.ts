@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isSupportedCurrency, normalizeCurrency } from "./currency";
 import {
   formatIsoDate,
+  formatLocalDateTime,
   formatMoney,
   formatMoneyCompact,
   formatMonthLabel,
@@ -62,5 +63,20 @@ describe("format utilities", () => {
     expect(formatRelativeCountdown(new Date("2026-12-14T12:00:00.000Z"), now, "it")).toBe(
       "Scaduto da 3 giorni",
     );
+  });
+
+  it("formats local dates and 24-hour times in English and Italian", () => {
+    const localDate = new Date(2026, 11, 25, 9, 5, 0, 0);
+    expect(formatLocalDateTime(localDate, "en")).toEqual({
+      dateLabel: "25 Dec 2026",
+      timeLabel: "09:05",
+      shortDateLabel: "25 Dec",
+    });
+    expect(formatLocalDateTime(localDate, "it")).toEqual({
+      dateLabel: "25 dic 2026",
+      timeLabel: "09:05",
+      shortDateLabel: "25 dic",
+    });
+    expect(formatLocalDateTime("not-a-date", "en").dateLabel).toBe("Invalid date");
   });
 });

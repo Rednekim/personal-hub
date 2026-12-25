@@ -31,7 +31,7 @@ import {
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetUnit } from "@/features/reminders/schemas";
-import { formatRelativeCountdown, formatUtcDate } from "@/lib/format";
+import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -170,14 +170,16 @@ export function ReminderDetailPanel({
         try {
           if ("serviceWorker" in navigator) {
             const registration = await navigator.serviceWorker.ready;
+            const localDue = formatLocalDateTime(reminder.dueAt, locale);
             await registration.showNotification(`PersonalHub: ${reminder.title}`, {
-              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+              body: `${t.reminders.duePrefix} ${localDue.dateLabel} · ${localDue.timeLabel}`,
               icon: "/icons/icon-192.png",
               data: { url: "/reminders" },
             });
           } else {
+            const localDue = formatLocalDateTime(reminder.dueAt, locale);
             const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
-              body: `${t.reminders.duePrefix} ${formatUtcDate(reminder.dueAt, locale)}`,
+              body: `${t.reminders.duePrefix} ${localDue.dateLabel} · ${localDue.timeLabel}`,
             });
             void fallbackNotification;
           }
@@ -260,6 +262,7 @@ export function ReminderDetailPanel({
   }
 
   const dueDateObj = new Date(reminder.dueAt);
+  const localDue = formatLocalDateTime(dueDateObj, locale);
   const countdown = formatRelativeCountdown(dueDateObj, new Date(nowMs), locale);
 
   return (
@@ -272,11 +275,14 @@ export function ReminderDetailPanel({
           <p className="tabular-nums text-[14px] text-muted-foreground">
             {reminder.kind === "deadline" ? t.reminders.kindDeadline : t.reminders.kindOneOff} ·{" "}
             {t.reminders.duePrefix}{" "}
-            <span className="font-medium text-foreground">
-              {formatUtcDate(reminder.dueAt, locale)}
+            <span suppressHydrationWarning className="font-medium text-foreground">
+              {localDue.dateLabel} · {localDue.timeLabel}
             </span>{" "}
             ·{" "}
-            <span className={getCountdownToneClass(reminder.dueAt, reminder.status, nowMs)}>
+            <span
+              suppressHydrationWarning
+              className={getCountdownToneClass(reminder.dueAt, reminder.status, nowMs)}
+            >
               {reminder.status === "completed" ? t.reminders.completedStatus : countdown}
             </span>
           </p>
@@ -423,9 +429,10 @@ export function ReminderDetailPanel({
               locale,
             );
             const triggerMs = new Date(alert.triggerAt).getTime();
+            const localTrigger = formatLocalDateTime(alert.triggerAt, locale);
             const isPastUnsent = !alert.sentAt && triggerMs < nowMs;
             const statusLabel = alert.sentAt
-              ? `${t.reminders.sentPrefix} ${formatUtcDate(alert.sentAt, locale)}`
+              ? `${t.reminders.sentPrefix} ${formatLocalDateTime(alert.sentAt, locale).dateLabel}`
               : isPastUnsent
                 ? t.reminders.pendingDispatchStatus
                 : t.reminders.scheduledStatus;
@@ -437,12 +444,13 @@ export function ReminderDetailPanel({
               >
                 <span className="font-medium text-foreground">{localizedLabel}</span>
                 <span
+                  suppressHydrationWarning
                   className={cn(
                     "tabular-nums text-[13px]",
                     isPastUnsent ? "text-destructive" : "text-muted-foreground",
                   )}
                 >
-                  {formatUtcDate(alert.triggerAt, locale)} · {statusLabel}
+                  {localTrigger.dateLabel} · {localTrigger.timeLabel} · {statusLabel}
                 </span>
               </li>
             );

@@ -1,4 +1,5 @@
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { formatTimeParts, toLocalIsoDate } from "@/lib/date";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
 const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
@@ -97,6 +98,24 @@ export function formatUtcDate(
   const monthName = MONTH_NAMES[locale][date.getUTCMonth()] ?? MONTH_NAMES[locale][0] ?? "Jan";
   const year = date.getUTCFullYear();
   return `${day} ${monthName} ${year}`;
+}
+
+/** Formats a Date or ISO timestamp into local date ("20 Feb 2027") and 24-hour time ("09:00"). */
+export function formatLocalDateTime(
+  dateInput: Date | string,
+  locale: AppLocale = DEFAULT_LOCALE,
+): { dateLabel: string; timeLabel: string; shortDateLabel: string } {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) {
+    const fallback = locale === "it" ? "Data non valida" : "Invalid date";
+    return { dateLabel: fallback, timeLabel: "", shortDateLabel: fallback };
+  }
+  const isoDate = toLocalIsoDate(date);
+  const dateLabel = formatIsoDate(isoDate, locale);
+  const monthName = MONTH_NAMES[locale][date.getMonth()] ?? MONTH_NAMES[locale][0] ?? "Jan";
+  const shortDateLabel = `${date.getDate()} ${monthName}`;
+  const timeLabel = formatTimeParts(date.getHours(), date.getMinutes());
+  return { dateLabel, timeLabel, shortDateLabel };
 }
 
 /** Formats a human-readable countdown relative to a reference date. */

@@ -74,6 +74,16 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 - `Transactions` is the default tab and leads with live debounced search, Date/Amount sorting, horizontally scrollable active-month category chips (`44px` minimum height on mobile), and clickable ledger rows without per-row `<select>` clutter.
 - `Analytics` houses `Weekly / Monthly` spending and `Where money goes / Top merchants` with header-local segmented controls (`size="responsive"`), click-to-filter jump into `Transactions`, and a collapsed one-line `Recent imports` disclosure card.
 
+## Reminders workspace layout and controls
+
+- The header pairs `Reminders` with tabular active and overdue `Badge` pills and places `+ New reminder` in the desktop header (`lg:`) while rendering a thumb-zone floating `+ New reminder` pill above the mobile bottom bar (`< lg`).
+- When a user has zero reminders, `/reminders` hides the week strip, filter tabs, and search bar and displays a guided empty-state card (with `+ New reminder` and quick-start presets), a 1-line quick-add card for tomorrow, and a collapsible delivery-channels card.
+- When overdue active reminders exist and no specific calendar day is selected, the `Overdue` group is pinned directly below the header ahead of the 7-day calendar strip so urgent deadlines stay above the fold on mobile and desktop.
+- `ReminderWeekStrip` renders a Monday-through-Sunday navigable week grid with solid dots for due dates (`--accent-red` for overdue or due today, `--primary` for future due dates), hollow rings for advance-alert-only days, a `Next scheduled` jump when the visible week is empty, and a `Show all` reset.
+- Compact `rounded-full` quick-start presets (`+ Bill`, `+ Deadline`, `+ Appointment`) open the create `Sheet` with mode, date, time, alerts, and placeholder pre-configured while leaving `Title` empty and focused; the same presets appear at the top of `ReminderForm` in create mode.
+- Grouped `divide-y` reminder rows display a `44x44px` completion toggle with Undo toast, local date and `HH:MM` time, inline deadline alert offset pills, channel icons, a thumb-safe `Open slip` attachment pill, and an urgency badge.
+- `ReminderForm` inside `Sheet` provides a 2-card `One-off` / `Deadline` selector, `DatePicker` and `TimePicker`, preset and custom alert chips with a live computed send-schedule preview (flagging past trigger timestamps with `--accent-red` and explicit text), interactive `Email` and `Push` channel cards, a dashed optional attachment picker, and a sticky thumb-zone footer.
+
 ## Responsive chart container rules
 
 - Every chart lives inside a `w-full min-w-0` container with explicit overflow protection so neither `1440px` desktop nor `390px` mobile develops horizontal page scroll.
