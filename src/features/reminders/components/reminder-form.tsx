@@ -5,12 +5,15 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetInput, AlertOffsetUnit, ReminderKind } from "@/features/reminders/schemas";
+import { getLocalIsoDateMonthOffset, getLocalIsoDateOffset, toLocalIsoDate } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +25,8 @@ const DEADLINE_PRESETS: AlertOffsetInput[] = [
   { offsetValue: 2, offsetUnit: "days" },
 ];
 
+const REMINDER_TIME_PRESETS = ["08:00", "09:00", "12:00", "18:00"] as const;
+
 function isPreset(alert: AlertOffsetInput): boolean {
   return DEADLINE_PRESETS.some(
     (preset) => preset.offsetValue === alert.offsetValue && preset.offsetUnit === alert.offsetUnit,
@@ -32,12 +37,7 @@ function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** Formats a local Date into YYYY-MM-DD for <input type="date">. */
-export function toLocalDateInput(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
-
-/** Formats a local Date into HH:MM for <input type="time">. */
+/** Formats a local Date into 24-hour HH:MM for TimePicker. */
 function toLocalTimeInput(date: Date): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
@@ -60,12 +60,6 @@ export function localDateTimeToUtcParts(
     dueDate: `${local.getUTCFullYear()}-${pad2(local.getUTCMonth() + 1)}-${pad2(local.getUTCDate())}`,
     dueTime: `${pad2(local.getUTCHours())}:${pad2(local.getUTCMinutes())}`,
   };
-}
-
-function getDefaultDueDate(offsetDays: number): string {
-  const target = new Date();
-  target.setDate(target.getDate() + offsetDays);
-  return toLocalDateInput(target);
 }
 
 interface ReminderFormProps {
@@ -94,8 +88,8 @@ export function ReminderForm({
   const [title, setTitle] = useState(initialReminder?.title ?? initialDraft?.title ?? "");
   const [dueDate, setDueDate] = useState(
     initialDueObj
-      ? toLocalDateInput(initialDueObj)
-      : (initialDraft?.dueDate ?? getDefaultDueDate(initialKind === "one_off" ? 1 : 7)),
+      ? toLocalIsoDate(initialDueObj)
+      : (initialDraft?.dueDate ?? getLocalIsoDateOffset(initialKind === "one_off" ? 1 : 7)),
   );
   const [dueTime, setDueTime] = useState(initialDueObj ? toLocalTimeInput(initialDueObj) : "09:00");
   const [notes, setNotes] = useState(initialReminder?.notes ?? "");
@@ -259,28 +253,35 @@ export function ReminderForm({
           <label htmlFor="sheet-reminder-date" className="text-[13px] font-medium">
             {t.reminders.dueDateLabel}
           </label>
-          <Input
+          <DatePicker
             id="sheet-reminder-date"
-            type="date"
             controlSize="lg"
             required
+            modal
             value={dueDate}
-            onChange={(event) => setDueDate(event.target.value)}
-            className="tabular-nums w-full"
+            onChange={setDueDate}
+            presets={[
+              { label: t.datePicker.presetToday, value: getLocalIsoDateOffset(0) },
+              { label: t.datePicker.presetTomorrow, value: getLocalIsoDateOffset(1) },
+              { label: t.datePicker.presetNextWeek, value: getLocalIsoDateOffset(7) },
+              { label: t.datePicker.presetNextMonth, value: getLocalIsoDateMonthOffset(1) },
+            ]}
+            className="w-full"
           />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="sheet-reminder-time" className="text-[13px] font-medium">
             {t.reminders.dueTimeLocalLabel}
           </label>
-          <Input
+          <TimePicker
             id="sheet-reminder-time"
-            type="time"
             controlSize="lg"
-            required
+            modal
+            align="end"
             value={dueTime}
-            onChange={(event) => setDueTime(event.target.value)}
-            className="tabular-nums w-full"
+            onChange={setDueTime}
+            presets={REMINDER_TIME_PRESETS}
+            className="w-full"
           />
         </div>
       </div>

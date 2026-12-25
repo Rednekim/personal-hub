@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 import { parseCsvExpenses } from "./lib/csv-parser";
 import { assignOccurrenceHashes } from "./lib/dedupe";
 import { parsePdfExpenseStatement } from "./lib/pdf-parser";
-import {
-  buildSampleStatementPdfBytes,
-  SAMPLE_INITIAL_CSV,
-  SAMPLE_OVERLAP_CSV,
-} from "./lib/sample-statements";
 import { createManualExpenseSchema } from "./schemas";
 import {
   buildBreakdown,
@@ -46,8 +41,31 @@ describe("expenses domain service", () => {
   });
 
   it("assigns deterministic hashes that keep genuine same-day repeats while deduplicating overlapping uploads", async () => {
-    const initialRows = parseCsvExpenses(SAMPLE_INITIAL_CSV);
-    const overlapRows = parseCsvExpenses(SAMPLE_OVERLAP_CSV);
+    const initialCsv = [
+      "Booking date;Description;Debit;Credit;Currency",
+      "2026-10-03;Wincasa Immobilien Rent October;1680.00;;CHF",
+      "2026-11-08;Netflix Subscription;24.90;;CHF",
+      "2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF",
+      "2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF",
+      "2026-11-15;SBB CFF FFS Bern Return;68.00;;CHF",
+      "2026-11-17;Esselunga Milano Groceries;52.40;;EUR",
+      "2026-11-19;Apotheke Bellevue;44.50;;CHF",
+    ].join("\n");
+    const overlapCsv = [
+      "Booking date;Description;Debit;Credit;Currency",
+      "2026-11-08;Netflix Subscription;24.90;;CHF",
+      "2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF",
+      "2026-11-12;Kaffee Zuerich Espresso;5.50;;CHF",
+      "2026-11-15;SBB CFF FFS Bern Return;68.00;;CHF",
+      "2026-11-17;Esselunga Milano Groceries;52.40;;EUR",
+      "2026-11-19;Apotheke Bellevue;44.50;;CHF",
+      "2026-11-22;Migros City Groceries;78.90;;CHF",
+      "2026-11-25;Swisscom Mobile & Fiber;89.00;;CHF",
+      "2026-11-28;Bistro Enge Dinner;64.20;;CHF",
+    ].join("\n");
+
+    const initialRows = parseCsvExpenses(initialCsv);
+    const overlapRows = parseCsvExpenses(overlapCsv);
 
     const hashedInitial = await assignOccurrenceHashes("user-1", initialRows);
     const hashedOverlap = await assignOccurrenceHashes("user-1", overlapRows);
@@ -65,7 +83,24 @@ describe("expenses domain service", () => {
   });
 
   it("extracts transactions from binary PDF statements", () => {
-    const pdfBytes = buildSampleStatementPdfBytes();
+    const lines = [
+      "Viseca Card Statement November 2026",
+      "2026-11-26 Coop Supermarkt Basel CHF 54.80",
+      "2026-11-27 Spotify Premium Family CHF 22.90",
+      "2026-11-29 SBB Mobile App Ticket CHF 19.40",
+      "2026-11-30 Hotel Krone Chur CHF 185.00",
+    ];
+    const stream = [
+      "BT",
+      "/F1 10 Tf",
+      "48 760 Td",
+      "14 TL",
+      ...lines.map((line, i) => (i === 0 ? `(${line}) Tj` : `T* (${line}) Tj`)),
+      "ET",
+    ].join("\n");
+    const pdfBytes = new TextEncoder().encode(
+      `%PDF-1.4\n1 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n%%EOF\n`,
+    );
     const result = parsePdfExpenseStatement(pdfBytes);
 
     expect(result.rows).toHaveLength(4);
