@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { setPasswordAction } from "@/features/auth/actions";
 import { authClient } from "@/features/auth/lib/auth-client";
@@ -462,48 +463,46 @@ export function SecurityControls({
           {localHasPassword ? (
             <form onSubmit={handleChangePassword} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="sec-current-password" className="text-[13px] font-medium">
+                <label htmlFor="sec-current-password" className="block text-[13px] font-medium">
                   {t.security.currentPassword}
                 </label>
-                <Input
+                <PasswordInput
                   id="sec-current-password"
-                  type="password"
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(event) => setCurrentPassword(event.target.value)}
                   required
-                  className="h-10 w-full sm:h-9"
+                  className="h-10 sm:h-9"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-new-password" className="text-[13px] font-medium">
+                  <label htmlFor="sec-new-password" className="block text-[13px] font-medium">
                     {t.security.newPassword}
                   </label>
-                  <Input
+                  <PasswordInput
                     id="sec-new-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
+                    showStrength
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9"
+                    className="h-10 sm:h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-confirm-password" className="text-[13px] font-medium">
+                  <label htmlFor="sec-confirm-password" className="block text-[13px] font-medium">
                     {t.security.confirmPassword}
                   </label>
-                  <Input
+                  <PasswordInput
                     id="sec-confirm-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9"
+                    className="h-10 sm:h-9"
                   />
                 </div>
               </div>
@@ -520,33 +519,35 @@ export function SecurityControls({
             <form onSubmit={handleSetPassword} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-set-new-password" className="text-[13px] font-medium">
+                  <label htmlFor="sec-set-new-password" className="block text-[13px] font-medium">
                     {t.security.newPassword}
                   </label>
-                  <Input
+                  <PasswordInput
                     id="sec-set-new-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
+                    showStrength
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9"
+                    className="h-10 sm:h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-set-confirm-password" className="text-[13px] font-medium">
+                  <label
+                    htmlFor="sec-set-confirm-password"
+                    className="block text-[13px] font-medium"
+                  >
                     {t.security.confirmPassword}
                   </label>
-                  <Input
+                  <PasswordInput
                     id="sec-set-confirm-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={8}
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9"
+                    className="h-10 sm:h-9"
                   />
                 </div>
               </div>
@@ -593,7 +594,7 @@ export function SecurityControls({
               ) : null}
               <form onSubmit={handleVerifySetup} className="space-y-3">
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-totp-verify" className="text-[13px] font-medium">
+                  <label htmlFor="sec-totp-verify" className="block text-[13px] font-medium">
                     {t.twoFactor.totpCodeLabel}
                   </label>
                   <Input
@@ -629,17 +630,20 @@ export function SecurityControls({
               <form onSubmit={handleRegenerateBackupCodes} className="space-y-3">
                 <p className="text-sm text-muted-foreground">{t.security.twoFactorManageHint}</p>
                 <div className="space-y-1.5">
-                  <label htmlFor="sec-twofactor-regen-password" className="text-[13px] font-medium">
+                  <label
+                    htmlFor="sec-twofactor-regen-password"
+                    className="block text-[13px] font-medium"
+                  >
                     {t.security.currentPassword}
                   </label>
-                  <Input
+                  <PasswordInput
                     id="sec-twofactor-regen-password"
-                    type="password"
                     autoComplete="current-password"
                     value={twoFactorPassword}
                     onChange={(event) => setTwoFactorPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9 sm:max-w-xs"
+                    wrapperClassName="sm:max-w-xs"
+                    className="h-10 sm:h-9"
                   />
                 </div>
                 <Button
@@ -665,18 +669,18 @@ export function SecurityControls({
                     <div className="space-y-1.5">
                       <label
                         htmlFor="sec-twofactor-disable-password"
-                        className="text-[13px] font-medium"
+                        className="block text-[13px] font-medium"
                       >
                         {t.security.currentPassword}
                       </label>
-                      <Input
+                      <PasswordInput
                         id="sec-twofactor-disable-password"
-                        type="password"
                         autoComplete="current-password"
                         value={disablePassword}
                         onChange={(event) => setDisablePassword(event.target.value)}
                         required
-                        className="h-10 w-full sm:h-9 sm:max-w-xs"
+                        wrapperClassName="sm:max-w-xs"
+                        className="h-10 sm:h-9"
                       />
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -719,18 +723,21 @@ export function SecurityControls({
           ) : (
             <form onSubmit={handleEnableTwoFactor} className="space-y-3">
               <div className="space-y-1.5">
-                <label htmlFor="sec-twofactor-enable-password" className="text-[13px] font-medium">
+                <label
+                  htmlFor="sec-twofactor-enable-password"
+                  className="block text-[13px] font-medium"
+                >
                   {t.security.currentPassword}
                 </label>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Input
+                  <PasswordInput
                     id="sec-twofactor-enable-password"
-                    type="password"
                     autoComplete="current-password"
                     value={twoFactorPassword}
                     onChange={(event) => setTwoFactorPassword(event.target.value)}
                     required
-                    className="h-10 w-full sm:h-9 sm:max-w-xs"
+                    wrapperClassName="w-full sm:max-w-xs"
+                    className="h-10 sm:h-9"
                   />
                   <Button
                     type="submit"
