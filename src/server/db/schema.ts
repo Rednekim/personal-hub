@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -24,46 +25,61 @@ export const user = pgTable("user", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const session = pgTable("session", {
-  id: text("id").primaryKey(),
-  expiresAt: timestamp("expires_at").notNull(),
-  token: text("token").notNull().unique(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  ipAddress: text("ip_address"),
-  userAgent: text("user_agent"),
-  impersonatedBy: text("impersonated_by"),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-});
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    impersonatedBy: text("impersonated_by"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("session_user_id_idx").on(table.userId)],
+);
 
-export const account = pgTable("account", {
-  id: text("id").primaryKey(),
-  accountId: text("account_id").notNull(),
-  providerId: text("provider_id").notNull(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  accessToken: text("access_token"),
-  refreshToken: text("refresh_token"),
-  idToken: text("id_token"),
-  accessTokenExpiresAt: timestamp("access_token_expires_at"),
-  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
-  scope: text("scope"),
-  password: text("password"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("account_user_id_idx").on(table.userId),
+    index("account_provider_account_idx").on(table.providerId, table.accountId),
+  ],
+);
 
-export const verification = pgTable("verification", {
-  id: text("id").primaryKey(),
-  identifier: text("identifier").notNull(),
-  value: text("value").notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
 
 export const twoFactor = pgTable(
   "two_factor",
@@ -128,6 +144,7 @@ export const expense = pgTable(
     uniqueIndex("expense_user_dedupe_uidx").on(table.userId, table.dedupeHash),
     index("expense_user_date_idx").on(table.userId, table.occurredDate),
     index("expense_user_month_idx").on(table.userId, table.monthKey),
+    index("expense_import_id_idx").on(table.importId),
   ],
 );
 
@@ -149,7 +166,12 @@ export const reminder = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("reminder_user_due_idx").on(table.userId, table.dueAt)],
+  (table) => [
+    index("reminder_user_due_idx").on(table.userId, table.dueAt),
+    index("reminder_user_active_due_idx")
+      .on(table.userId, table.dueAt)
+      .where(sql`${table.status} = 'active'`),
+  ],
 );
 
 export const reminderAlert = pgTable(
@@ -169,7 +191,11 @@ export const reminderAlert = pgTable(
     sentAt: timestamp("sent_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("reminder_alert_due_idx").on(table.sentAt, table.triggerAt)],
+  (table) => [
+    index("reminder_alert_due_idx").on(table.sentAt, table.triggerAt),
+    index("reminder_alert_user_trigger_idx").on(table.userId, table.triggerAt),
+    index("reminder_alert_reminder_id_idx").on(table.reminderId),
+  ],
 );
 
 export const reminderAttachment = pgTable(
@@ -188,7 +214,10 @@ export const reminderAttachment = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("reminder_attachment_reminder_idx").on(table.reminderId)],
+  (table) => [
+    index("reminder_attachment_reminder_idx").on(table.reminderId),
+    index("reminder_attachment_user_created_idx").on(table.userId, table.createdAt),
+  ],
 );
 
 export const pushSubscription = pgTable(
@@ -224,7 +253,11 @@ export const notificationLog = pgTable(
     bodyPreview: text("body_preview").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("notification_log_user_created_idx").on(table.userId, table.createdAt)],
+  (table) => [
+    index("notification_log_user_created_idx").on(table.userId, table.createdAt),
+    index("notification_log_reminder_id_idx").on(table.reminderId),
+    index("notification_log_alert_id_idx").on(table.alertId),
+  ],
 );
 
 export const exchangeRate = pgTable(
