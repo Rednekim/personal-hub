@@ -64,6 +64,13 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-[14px] focus:font-medium focus:text-primary-foreground focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        {t.nav.skipToContent}
+      </a>
+
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar lg:text-sidebar-foreground">
         <div className="flex h-16 items-center px-6">
           <BrandMark href="/expenses" />
@@ -128,7 +135,11 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] focus:outline-none sm:px-8 lg:py-8"
+        >
           <RouteTransition>{children}</RouteTransition>
         </main>
         {/* Desktop-only footer; on mobile the privacy link lives on /account so floating action buttons never cover it. */}
