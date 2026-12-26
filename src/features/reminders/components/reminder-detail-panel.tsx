@@ -525,6 +525,7 @@ export function ReminderDetailPanel({
                         variant="outline"
                         size="sm"
                         onClick={() => toggleAttachmentPreview(att.id)}
+                        className={isPdf ? "hidden sm:inline-flex" : undefined}
                       >
                         {isPreviewOpen ? (
                           <>
@@ -540,11 +541,23 @@ export function ReminderDetailPanel({
                       </Button>
                     ) : null}
 
+                    {isPdf ? (
+                      <Button asChild variant="outline" size="sm" className="sm:hidden">
+                        <a href={fileUrl} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t.reminders.openPdf}</span>
+                        </a>
+                      </Button>
+                    ) : null}
+
                     <a
                       href={fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+                      className={cn(
+                        "h-8 items-center gap-1 rounded-full px-2 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground",
+                        isPdf ? "hidden sm:inline-flex" : "inline-flex",
+                      )}
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.reminders.openInNewTab}</span>
@@ -583,7 +596,7 @@ export function ReminderDetailPanel({
                   ) : null}
 
                   {isPreviewOpen && isPdf ? (
-                    <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background">
+                    <div className="hidden overflow-hidden rounded-[var(--radius)] border border-border bg-background sm:block">
                       <object
                         data={pdfEmbedUrl}
                         type="application/pdf"

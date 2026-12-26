@@ -70,6 +70,9 @@ module.exports = {
     },
   ],
   options: {
+    exclude: {
+      path: "^android-twa/",
+    },
     doNotFollow: {
       path: "node_modules",
     },

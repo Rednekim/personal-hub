@@ -52,6 +52,7 @@
     "coverage",
     "drizzle",
     "cloudflare-env.d.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    "android-twa"
   ]
 }
