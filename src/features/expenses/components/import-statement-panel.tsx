@@ -7,11 +7,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import { FormError } from "@/components/ui/form-field";
 import { type ImportOutcome, importStatementAction } from "@/features/expenses/actions";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
-import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
+
+import { RecentImportsList } from "./recent-imports-list";
 
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
@@ -26,7 +28,7 @@ export function ImportStatementPanel({
   onImportDone,
 }: ImportStatementPanelProps) {
   const router = useRouter();
-  const { locale, t } = useLocale();
+  const { t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -127,9 +129,9 @@ export function ImportStatementPanel({
         <Button
           type="button"
           variant="secondary"
+          touch
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-11 sm:min-h-9"
         >
           <FileUp className="h-4 w-4" aria-hidden="true" />
           <span>{t.expenses.browseFile}</span>
@@ -150,30 +152,14 @@ export function ImportStatementPanel({
         </output>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="text-[14px] font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FormError message={error} />
 
       {recentImports.length > 0 ? (
         <div className="space-y-2 border-t border-border pt-4">
           <h3 className="text-[13px] font-medium text-muted-foreground">
             {t.expenses.recentImports}
           </h3>
-          <ul className="divide-y divide-border text-[13px]">
-            {recentImports.slice(0, 4).map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0 truncate font-medium text-foreground">
-                  {item.filename} ({item.fileType.toUpperCase()})
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  +{item.insertedRows} {t.expenses.added}, {item.duplicateRows} {t.expenses.skipped}{" "}
-                  · {formatUtcDate(item.createdAt, locale)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <RecentImportsList imports={recentImports} limit={4} itemClassName="py-2" />
         </div>
       ) : null}
     </section>

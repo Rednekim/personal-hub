@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import { FormError } from "@/components/ui/form-field";
 import {
   dispatchDueRemindersAction,
   savePushSubscriptionAction,
@@ -17,6 +18,7 @@ import {
   isEndpointRegistered,
 } from "@/features/reminders/lib/push-device";
 import type { NotificationLogView } from "@/features/reminders/queries";
+import { decodeBase64Url } from "@/lib/base64url";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -31,17 +33,6 @@ interface NotificationCenterProps {
     vapidPublicKey: string | null;
   };
   embedded?: boolean;
-}
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; i++) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
 }
 
 export function NotificationCenter({
@@ -100,6 +91,33 @@ export function NotificationCenter({
     };
   }, [capabilities.vapidPublicKey, pushSubscriptionEndpoints]);
 
+  async function persistPushSubscription(
+    payload: {
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      userAgent: string;
+    },
+    savedMessage: string,
+  ) {
+    const result = await savePushSubscriptionAction(payload);
+    if (!result.ok) {
+      setError(result.error);
+      toast.error(result.error);
+      return;
+    }
+    setCurrentDeviceRegistered(true);
+    const message = result.data.alreadyRegistered
+      ? t.reminders.pushAlreadyRegistered
+      : savedMessage;
+    setFeedback(message);
+    if (result.data.alreadyRegistered) {
+      toast.info(message);
+    } else {
+      toast.success(message);
+    }
+  }
+
   async function handleEnablePush() {
     if (currentDeviceRegistered) {
       return;
@@ -125,7 +143,7 @@ export function NotificationCenter({
         capabilities.vapidPublicKey
       ) {
         const reg = await navigator.serviceWorker.ready;
-        const appServerKey = urlBase64ToUint8Array(capabilities.vapidPublicKey);
+        const appServerKey = decodeBase64Url(capabilities.vapidPublicKey);
         const existingSub = await reg.pushManager.getSubscription();
         const sub =
           existingSub ??
@@ -134,50 +152,26 @@ export function NotificationCenter({
             applicationServerKey: appServerKey.buffer as ArrayBuffer,
           }));
         const json = sub.toJSON();
-        const result = await savePushSubscriptionAction({
-          endpoint: sub.endpoint,
-          p256dh: json.keys?.p256dh ?? "local-p256dh",
-          auth: json.keys?.auth ?? "local-auth",
-          userAgent: navigator.userAgent,
-        });
-        if (!result.ok) {
-          setError(result.error);
-          toast.error(result.error);
-          return;
-        }
-        setCurrentDeviceRegistered(true);
-        const message = result.data.alreadyRegistered
-          ? t.reminders.pushAlreadyRegistered
-          : t.reminders.pushSaved;
-        setFeedback(message);
-        if (result.data.alreadyRegistered) {
-          toast.info(message);
-        } else {
-          toast.success(message);
-        }
+        await persistPushSubscription(
+          {
+            endpoint: sub.endpoint,
+            p256dh: json.keys?.p256dh ?? "local-p256dh",
+            auth: json.keys?.auth ?? "local-auth",
+            userAgent: navigator.userAgent,
+          },
+          t.reminders.pushSaved,
+        );
       } else {
         const deviceId = getOrCreatePreviewDeviceId();
-        const result = await savePushSubscriptionAction({
-          endpoint: buildPreviewPushEndpoint(deviceId),
-          p256dh: "local-preview-p256dh",
-          auth: "local-preview-auth",
-          userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
-        });
-        if (!result.ok) {
-          setError(result.error);
-          toast.error(result.error);
-          return;
-        }
-        setCurrentDeviceRegistered(true);
-        const message = result.data.alreadyRegistered
-          ? t.reminders.pushAlreadyRegistered
-          : t.reminders.pushPreviewSaved;
-        setFeedback(message);
-        if (result.data.alreadyRegistered) {
-          toast.info(message);
-        } else {
-          toast.success(message);
-        }
+        await persistPushSubscription(
+          {
+            endpoint: buildPreviewPushEndpoint(deviceId),
+            p256dh: "local-preview-p256dh",
+            auth: "local-preview-auth",
+            userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
+          },
+          t.reminders.pushPreviewSaved,
+        );
       }
     } catch {
       setError(t.reminders.pushFailed);
@@ -243,9 +237,9 @@ export function NotificationCenter({
             type="button"
             variant="outline"
             size="sm"
+            touch
             disabled={busy || currentDeviceRegistered}
             onClick={handleEnablePush}
-            className="min-h-11 sm:min-h-8"
           >
             {currentDeviceRegistered ? (
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -260,9 +254,9 @@ export function NotificationCenter({
             type="button"
             variant="secondary"
             size="sm"
+            touch
             disabled={busy}
             onClick={handleRunDueAlerts}
-            className="min-h-11 sm:min-h-8"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{t.reminders.runDueNow}</span>
@@ -276,11 +270,7 @@ export function NotificationCenter({
         </output>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="text-[14px] font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FormError message={error} />
 
       <div className="space-y-2.5">
         <h3 className="text-[13px] font-medium text-muted-foreground">

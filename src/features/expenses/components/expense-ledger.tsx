@@ -3,11 +3,13 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
-import type { ExpenseRecord } from "@/features/expenses/service";
+import { getCategoryLabel } from "@/features/expenses/lib/display";
+import type { ExpenseRecord } from "@/features/expenses/types";
 import { normalizeCurrency } from "@/lib/currency";
-import { formatIsoDate, formatMoney } from "@/lib/format";
+import { formatFxRateLabel, formatIsoDate, formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -18,21 +20,6 @@ interface ExpenseLedgerProps {
 }
 
 const INITIAL_VISIBLE_ROWS = 50;
-
-function formatFxRateLabel(rate: string): string {
-  const num = Number(rate);
-  if (!Number.isFinite(num)) {
-    return rate;
-  }
-  if (num > 0 && num < 0.001) {
-    return num.toPrecision(4);
-  }
-  let fixed = num.toFixed(4);
-  while (fixed.endsWith("0")) {
-    fixed = fixed.slice(0, -1);
-  }
-  return fixed.endsWith(".") ? fixed.slice(0, -1) : fixed;
-}
 
 function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boolean {
   if (typeof item.convertedAmountCents !== "number" || !item.convertedCurrency) {
@@ -47,7 +34,6 @@ function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boo
 export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: ExpenseLedgerProps) {
   const { locale, t } = useLocale();
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ROWS);
-  const categoryLabels = t.categories as Record<string, string>;
 
   const visibleExpenses = expenses.slice(0, visibleLimit);
   const remainingCount = Math.max(0, expenses.length - visibleExpenses.length);
@@ -84,7 +70,7 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
                   : null;
               const convertedCurrency =
                 convertedCents !== null && item.convertedCurrency ? item.convertedCurrency : null;
-              const categoryLabel = categoryLabels[item.category] ?? item.category;
+              const categoryLabel = getCategoryLabel(item.category, t.categories);
               const primaryAmountText =
                 convertedCents !== null && convertedCurrency
                   ? formatMoney(convertedCents, convertedCurrency, locale)
@@ -116,9 +102,9 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
                       </div>
 
                       <div className="min-w-0">
-                        <span className="inline-flex max-w-full items-center truncate rounded-full bg-muted px-2.5 py-0.5 text-[12.5px] font-medium text-foreground">
+                        <Badge variant="neutral" size="md" className="max-w-full truncate">
                           {categoryLabel}
-                        </span>
+                        </Badge>
                       </div>
 
                       <div className="tabular-nums whitespace-nowrap text-right">
@@ -152,9 +138,9 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
                           </p>
                         ) : null}
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+                          <Badge variant="neutral" size="sm">
                             {categoryLabel}
-                          </span>
+                          </Badge>
                           <span className="tabular-nums text-[12.5px] text-muted-foreground">
                             {formatIsoDate(item.occurredDate, locale)}
                           </span>
@@ -189,8 +175,8 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
               <Button
                 type="button"
                 variant="outline"
+                touch
                 onClick={() => setVisibleLimit((prev) => prev + INITIAL_VISIBLE_ROWS)}
-                className="min-h-11 sm:min-h-9"
               >
                 {t.expenses.showMore} ({remainingCount} {t.expenses.remainingSuffix})
               </Button>

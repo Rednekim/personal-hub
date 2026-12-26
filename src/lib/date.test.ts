@@ -6,6 +6,7 @@ import {
   getLocalIsoDateMonthOffset,
   getLocalIsoDateOffset,
   getMinuteOptions,
+  localDateTimeToUtcParts,
   parseLocalIsoDate,
   parseTimeParts,
   resolveDefaultExpenseDate,
@@ -79,5 +80,20 @@ describe("src/lib/date", () => {
     expect(resolveDefaultExpenseDate("2026-12", "2026-12-15")).toBe("2026-12-15");
     expect(resolveDefaultExpenseDate("2026-11", "2026-12-15")).toBe("2026-11-30");
     expect(resolveDefaultExpenseDate("invalid", "2026-12-15")).toBe("2026-12-15");
+  });
+
+  it("converts local date and time parts into UTC parts and falls back on malformed input", () => {
+    const local = new Date(2026, 5, 15, 9, 30, 0, 0);
+    const expectedUtcDate = `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, "0")}-${String(local.getUTCDate()).padStart(2, "0")}`;
+    const expectedUtcTime = formatTimeParts(local.getUTCHours(), local.getUTCMinutes());
+
+    expect(localDateTimeToUtcParts("2026-06-15", "09:30")).toEqual({
+      dueDate: expectedUtcDate,
+      dueTime: expectedUtcTime,
+    });
+    expect(localDateTimeToUtcParts("bad-date", "")).toEqual({
+      dueDate: "bad-date",
+      dueTime: "09:00",
+    });
   });
 });

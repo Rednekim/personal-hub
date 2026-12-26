@@ -118,3 +118,33 @@ export function getMinuteOptions(step = 5, selectedMinute?: number): number[] {
   }
   return values;
 }
+
+/** Converts local YYYY-MM-DD and HH:MM strings into UTC date and time strings for server persistence. */
+export function localDateTimeToUtcParts(
+  localDate: string,
+  localTime: string,
+): { dueDate: string; dueTime: string } {
+  const parsedDate = parseLocalIsoDate(localDate);
+  const parsedTime = parseTimeParts(localTime);
+  if (!parsedDate || !parsedTime) {
+    return { dueDate: localDate, dueTime: localTime || "09:00" };
+  }
+  const local = new Date(
+    parsedDate.getFullYear(),
+    parsedDate.getMonth(),
+    parsedDate.getDate(),
+    parsedTime.hours,
+    parsedTime.minutes,
+    0,
+    0,
+  );
+  if (Number.isNaN(local.getTime())) {
+    return { dueDate: localDate, dueTime: localTime || "09:00" };
+  }
+  const utcMonth = String(local.getUTCMonth() + 1).padStart(2, "0");
+  const utcDay = String(local.getUTCDate()).padStart(2, "0");
+  return {
+    dueDate: `${local.getUTCFullYear()}-${utcMonth}-${utcDay}`,
+    dueTime: formatTimeParts(local.getUTCHours(), local.getUTCMinutes()),
+  };
+}

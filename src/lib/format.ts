@@ -197,3 +197,19 @@ export function formatRelativeCountdown(
   const months = Math.round(diffDays / 30);
   return months === 1 ? "In 1 month" : `In ${months} months`;
 }
+
+/** Formats a decimal FX exchange rate string with up to 4 trimmed decimal places. */
+export function formatFxRateLabel(rate: string): string {
+  const num = Number(rate);
+  if (!Number.isFinite(num)) {
+    return rate;
+  }
+  if (num > 0 && num < 0.001) {
+    return num.toPrecision(4);
+  }
+  let fixed = num.toFixed(4);
+  while (fixed.endsWith("0")) {
+    fixed = fixed.slice(0, -1);
+  }
+  return fixed.endsWith(".") ? fixed.slice(0, -1) : fixed;
+}
