@@ -39,7 +39,7 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 - `ThemeProvider` (`src/components/theme/theme-provider.tsx`) supports `light`, `dark`, and `system` modes persisted in `localStorage` under `personalhub-theme`.
 - `src/app/layout.tsx` includes a blocking inline script in `<head>` (with `suppressHydrationWarning` on `<html>`) that applies the `.dark` class and `color-scheme` before first paint so reloading in Dark Mode never flashes Light Mode.
 - `viewport.themeColor` provides separate media entries for light (`#f2ebdd`) and dark (`#121110`).
-- Users can toggle theme from the desktop `PublicShell` header (`lg:` and wider), the desktop `AppShell` sidebar footer, or the `Appearance` card in `/account` Preferences (mobile users manage both theme and language in `/account` Preferences).
+- Users can toggle theme from the `PublicShell` header (mobile and desktop), the desktop `AppShell` sidebar footer, or the `Appearance` card in `/account` Preferences.
 
 ## Radii and interactive controls
 
@@ -60,7 +60,7 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 
 ## Navigation and layout shell
 
-- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub`, desktop-only (`lg:`) `ThemeToggle`, `LocaleSwitcher`, and a clean footer.
+- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub` (`sm:` and wider), `ThemeToggle`, `LocaleSwitcher`, and a clean footer.
 - **Authenticated workspace (`/expenses`, `/reminders`, and `/account` when signed in):** Rendered inside `AppShell` with zero global top header.
   - **Desktop (`lg:` and wider):** Fixed recessed sidebar (`w-64`, `bg-sidebar`, `border-sidebar-border`) containing the PersonalHub mark, 3 navigation links (`Expenses`, `Reminders`, `Account`), an elevated active pill (`bg-sidebar-active text-foreground shadow-xs`) with no red active left bar, a soft danger badge (`bg-danger-soft text-destructive`) next to `Reminders` when overdue items exist, and a footer with `ThemeToggle`, `LocaleSwitcher`, user identity, and sign-out.
   - **Mobile (`< lg`):** Content opens directly with the page `<h1>` at the top. A fixed bottom navigation bar (`h-16` plus `env(safe-area-inset-bottom)`) styled with `bg-sidebar/95` and `border-sidebar-border` holds 3 equal-width tabs with `44px` minimum tap targets and a subtle `bg-foreground` active top indicator. Main workspace content adds `pb-24 lg:pb-5` on the footer so the bottom bar never covers actions or table rows.
@@ -97,10 +97,10 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 
 ## Currency formatting and multi-currency handling
 
-- Store monetary amounts as signed or unsigned integer minor units (`amountCents`) paired with an uppercase 3-letter ISO currency code (`CHF` default).
-- Format standard figures via `Intl.NumberFormat("de-CH", { style: "currency", currency })` with `tabular-nums whitespace-nowrap`.
-- Format compact chart axis figures via `formatMoneyCompact(amountCents, currency)` (for example `CHF 1.4k`).
-- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `CHF` fallback) for the headline total and show secondary currencies in an inline note beneath it.
+- Store monetary amounts as signed or unsigned integer minor units (`amountCents`) paired with an uppercase 3-letter ISO currency code (`EUR` default).
+- Format standard figures via cached `Intl.NumberFormat` instances using one consistent locale per UI language (`en-GB` for English, `it-IT` for Italian) with `style: "currency"` and `currencyDisplay: "narrowSymbol"`, paired with `tabular-nums whitespace-nowrap`.
+- Format compact chart axis figures via `formatMoneyCompact(amountCents, currency, locale)` using the same UI locale and `narrowSymbol` currency display (for example `€1.4k` or `CHF 1.4k`).
+- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `EUR` fallback) for the headline total and show secondary currencies in an inline note beneath it.
 
 ## Latest-active-month overview behavior
 

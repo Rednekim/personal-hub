@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
@@ -28,6 +29,7 @@ export function AuthForm({
   const router = useRouter();
   const { t } = useLocale();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [showRecoveryHelp, setShowRecoveryHelp] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -148,113 +150,153 @@ export function AuthForm({
   }
 
   return (
-    <div className="space-y-4">
-      {googleEnabled ? (
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            disabled={pending}
-            onClick={handleGoogleSignIn}
-          >
-            {t.auth.continueWithGoogle}
-          </Button>
+    <>
+      <CardHeader>
+        <CardTitle as="h2">
+          {mode === "sign-up" ? t.auth.signUpTitle : t.auth.signInTitle}
+        </CardTitle>
+        <CardDescription>
+          {mode === "sign-up"
+            ? t.auth.signUpDescription
+            : googleEnabled
+              ? t.auth.signInDescription
+              : t.auth.signInDescriptionLocal}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {googleEnabled ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full sm:min-h-9"
+                disabled={pending}
+                onClick={handleGoogleSignIn}
+              >
+                {t.auth.continueWithGoogle}
+              </Button>
 
-          <div className="relative flex items-center py-1">
-            <div className="grow border-t border-border" />
-            <span className="px-3 text-[13px] text-muted-foreground">{t.auth.orEmail}</span>
-            <div className="grow border-t border-border" />
+              <div className="relative flex items-center py-1">
+                <div className="grow border-t border-border" />
+                <span className="px-3 text-[13px] text-muted-foreground">{t.auth.orEmail}</span>
+                <div className="grow border-t border-border" />
+              </div>
+            </>
+          ) : null}
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === "sign-up" ? (
+              <div className="space-y-1">
+                <label htmlFor="auth-name" className="text-[13px] font-medium">
+                  {t.auth.nameLabel}
+                </label>
+                <Input
+                  id="auth-name"
+                  type="text"
+                  controlSize="lg"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  autoComplete="name"
+                  className="w-full"
+                />
+              </div>
+            ) : null}
+
+            <div className="space-y-1">
+              <label htmlFor="auth-email" className="text-[13px] font-medium">
+                {t.auth.emailLabel}
+              </label>
+              <Input
+                id="auth-email"
+                type="email"
+                controlSize="lg"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                autoComplete="email"
+                className="w-full"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="auth-password" className="block text-[13px] font-medium">
+                {t.auth.passwordLabel}
+              </label>
+              <PasswordInput
+                id="auth-password"
+                controlSize="lg"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                minLength={8}
+                showStrength={mode === "sign-up"}
+                autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+              />
+            </div>
+
+            {turnstileSiteKey ? (
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                resetSignal={turnstileReset}
+                onToken={handleTurnstileToken}
+                onExpire={handleTurnstileExpire}
+                onError={handleTurnstileError}
+              />
+            ) : null}
+
+            {error ? (
+              <p role="alert" className="text-[13px] font-medium text-destructive">
+                {error}
+              </p>
+            ) : null}
+
+            <Button
+              type="submit"
+              className="h-11 w-full sm:h-10"
+              disabled={pending || Boolean(turnstileSiteKey && !captchaToken)}
+            >
+              {pending ? t.auth.working : mode === "sign-up" ? t.auth.createAccount : t.auth.signIn}
+            </Button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setShowRecoveryHelp(false);
+                setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
+              }}
+              className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:min-h-0"
+            >
+              {mode === "sign-in" ? t.auth.needAccount : t.auth.haveAccount}
+            </button>
+
+            {mode === "sign-in" ? (
+              <button
+                type="button"
+                aria-expanded={showRecoveryHelp}
+                aria-controls="auth-recovery-help"
+                onClick={() => setShowRecoveryHelp((current) => !current)}
+                className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:min-h-0"
+              >
+                {t.auth.forgotPassword}
+              </button>
+            ) : null}
           </div>
-        </>
-      ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        {mode === "sign-up" ? (
-          <div className="space-y-1">
-            <label htmlFor="auth-name" className="text-[13px] font-medium">
-              {t.auth.nameLabel}
-            </label>
-            <Input
-              id="auth-name"
-              type="text"
-              controlSize="lg"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-              autoComplete="name"
-              className="w-full"
-            />
-          </div>
-        ) : null}
-
-        <div className="space-y-1">
-          <label htmlFor="auth-email" className="text-[13px] font-medium">
-            {t.auth.emailLabel}
-          </label>
-          <Input
-            id="auth-email"
-            type="email"
-            controlSize="lg"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            autoComplete="email"
-            className="w-full"
-          />
+          {mode === "sign-in" && showRecoveryHelp ? (
+            <p
+              id="auth-recovery-help"
+              className="rounded-[var(--radius-sm)] border border-border bg-muted/50 px-3.5 py-2.5 text-[13px] text-muted-foreground"
+            >
+              {googleEnabled ? t.auth.recoveryHelpWithGoogle : t.auth.recoveryHelpLocal}
+            </p>
+          ) : null}
         </div>
-
-        <div className="space-y-1">
-          <label htmlFor="auth-password" className="block text-[13px] font-medium">
-            {t.auth.passwordLabel}
-          </label>
-          <PasswordInput
-            id="auth-password"
-            controlSize="lg"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={8}
-            showStrength={mode === "sign-up"}
-            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-          />
-        </div>
-
-        {turnstileSiteKey ? (
-          <TurnstileWidget
-            siteKey={turnstileSiteKey}
-            resetSignal={turnstileReset}
-            onToken={handleTurnstileToken}
-            onExpire={handleTurnstileExpire}
-            onError={handleTurnstileError}
-          />
-        ) : null}
-
-        {error ? (
-          <p role="alert" className="text-[13px] font-medium text-destructive">
-            {error}
-          </p>
-        ) : null}
-
-        <Button
-          type="submit"
-          className="h-10 w-full"
-          disabled={pending || Boolean(turnstileSiteKey && !captchaToken)}
-        >
-          {pending ? t.auth.working : mode === "sign-up" ? t.auth.createAccount : t.auth.signIn}
-        </Button>
-      </form>
-
-      <button
-        type="button"
-        onClick={() => {
-          setError(null);
-          setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
-        }}
-        className="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        {mode === "sign-in" ? t.auth.needAccount : t.auth.haveAccount}
-      </button>
-    </div>
+      </CardContent>
+    </>
   );
 }

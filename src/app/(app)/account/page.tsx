@@ -14,6 +14,7 @@ import { AccountTabs } from "@/features/account/components/account-tabs";
 import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { SecurityControls } from "@/features/auth/components/security-controls";
+import { resolveSignedOutSubtitle } from "@/features/auth/lib/redirect-context";
 import { normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
@@ -62,10 +63,12 @@ function resolveOAuthErrorMessage(
 
 async function AccountContent({
   nextPath,
+  requestedNext,
   errorCode,
   locale,
 }: {
   nextPath: string;
+  requestedNext?: string;
   errorCode?: string;
   locale: AppLocale;
 }) {
@@ -77,25 +80,21 @@ async function AccountContent({
     return (
       <article className="mx-auto max-w-md space-y-6">
         <header className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-[-0.03em]">{t.account.title}</h1>
-          <p className="text-[15px] text-muted-foreground">{t.account.subtitle}</p>
+          <h1 className="text-2xl font-bold tracking-[-0.03em]">{t.auth.signedOutPageTitle}</h1>
+          <p className="text-[15px] text-muted-foreground">
+            {resolveSignedOutSubtitle(requestedNext, t)}
+          </p>
         </header>
 
         <Card>
-          <CardHeader>
-            <CardTitle as="h2">{t.auth.signInTitle}</CardTitle>
-            <CardDescription>{t.auth.signInDescription}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AuthForm
-              googleEnabled={isGoogleAuthConfigured}
-              redirectTo={nextPath}
-              initialError={oauthError}
-              turnstileSiteKey={
-                isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
-              }
-            />
-          </CardContent>
+          <AuthForm
+            googleEnabled={isGoogleAuthConfigured}
+            redirectTo={nextPath}
+            initialError={oauthError}
+            turnstileSiteKey={
+              isTurnstileConfigured ? env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
+            }
+          />
         </Card>
       </article>
     );
@@ -234,11 +233,17 @@ export default async function AccountPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const [params, locale] = await Promise.all([searchParams, getServerLocale()]);
-  const nextPath = resolveSafeRedirect(params.next);
+  const requestedNext = params.next ? resolveSafeRedirect(params.next, "") || undefined : undefined;
+  const nextPath = requestedNext ?? "/expenses";
 
   return (
     <Suspense fallback={<AccountSummarySkeleton />}>
-      <AccountContent nextPath={nextPath} errorCode={params.error} locale={locale} />
+      <AccountContent
+        nextPath={nextPath}
+        requestedNext={requestedNext}
+        errorCode={params.error}
+        locale={locale}
+      />
     </Suspense>
   );
 }
