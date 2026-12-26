@@ -1,23 +1,42 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 
-import { auth } from "@/server/auth";
+import { getServerSession } from "@/server/auth";
 import { db } from "@/server/db";
 import { reminderAttachment } from "@/server/db/schema";
-import { getAttachmentObject } from "@/server/storage/attachments";
+import { getAttachmentStream } from "@/server/storage/attachments";
+
+function normalizeEtag(tag: string): string {
+  return tag.trim().replace(/^W\//, "");
+}
+
+function etagMatches(ifNoneMatchHeader: string | null, currentEtag: string | undefined): boolean {
+  if (!ifNoneMatchHeader || !currentEtag) {
+    return false;
+  }
+  const normalizedCurrent = normalizeEtag(currentEtag);
+  return ifNoneMatchHeader.split(",").some((part) => {
+    const trimmed = part.trim();
+    return trimmed === "*" || normalizeEtag(trimmed) === normalizedCurrent;
+  });
+}
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session) {
     return new Response("Unauthorized", { status: 401 });
   }
 
   const { id } = await context.params;
   const rows = await db
-    .select()
+    .select({
+      storageKey: reminderAttachment.storageKey,
+      filename: reminderAttachment.filename,
+      contentType: reminderAttachment.contentType,
+      sizeBytes: reminderAttachment.sizeBytes,
+    })
     .from(reminderAttachment)
     .where(and(eq(reminderAttachment.id, id), eq(reminderAttachment.userId, session.user.id)))
     .limit(1);
@@ -27,25 +46,34 @@ export async function GET(
     return new Response("Not Found", { status: 404 });
   }
 
-  const bytes = await getAttachmentObject(record.storageKey);
-  if (!bytes) {
+  const stream = await getAttachmentStream(record.storageKey);
+  if (!stream) {
     return new Response("File Not Found", { status: 404 });
+  }
+
+  if (stream.etag && etagMatches(request.headers.get("if-none-match"), stream.etag)) {
+    await stream.body.cancel().catch(() => {});
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: stream.etag,
+        "Cache-Control": "private, max-age=3600",
+      },
+    });
   }
 
   const url = new URL(request.url);
   const download = url.searchParams.get("download") === "1";
   const safeName = record.filename.replace(/["\\\r\n]/g, "_");
   const disposition = download ? "attachment" : "inline";
-  const bodyBuffer = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
 
-  return new Response(bodyBuffer, {
+  return new Response(stream.body, {
     status: 200,
     headers: {
       "Content-Type": record.contentType,
       "Content-Disposition": `${disposition}; filename="${safeName}"`,
+      "Content-Length": String(stream.size ?? record.sizeBytes),
+      ...(stream.etag ? { ETag: stream.etag } : {}),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, max-age=3600",
     },

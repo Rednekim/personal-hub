@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mockSelectResults,
+  mockLimitCalls,
   mockInsertValues,
   mockUpdateSet,
   mockGetAttachmentObject,
@@ -10,6 +11,7 @@ const {
   mockLogger,
 } = vi.hoisted(() => ({
   mockSelectResults: [] as unknown[][],
+  mockLimitCalls: [] as number[],
   mockInsertValues: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockGetAttachmentObject: vi.fn(),
@@ -28,7 +30,11 @@ function makeQueryChain(rows: unknown[]) {
     from: () => chain,
     innerJoin: () => chain,
     where: () => chain,
-    limit: () => promise,
+    orderBy: () => chain,
+    limit: (n: number) => {
+      mockLimitCalls.push(n);
+      return promise;
+    },
   });
   return chain;
 }
@@ -71,13 +77,16 @@ import {
   dispatchPendingDueAlerts,
   dispatchTestNotificationForReminder,
   loadEmailAttachments,
+  MAX_DUE_ALERTS_PER_RUN,
   MAX_EMAIL_ATTACHMENTS_BYTES,
 } from "./dispatch";
+import { deliverReminderNotification } from "./service";
 
 describe("reminders dispatch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSelectResults.length = 0;
+    mockLimitCalls.length = 0;
   });
 
   it("loads attachments up to the 15 MB cap and skips oversized or missing objects", async () => {
@@ -115,8 +124,10 @@ describe("reminders dispatch", () => {
     expect(result.skippedFilenames).toEqual(["huge.pdf", "missing.png"]);
   });
 
-  it("dispatches pending due alerts with loaded attachments and branded HTML", async () => {
+  it("caps due alerts at 50 per run, loads attachments just-in-time, and batches log inserts", async () => {
     const pdfBytes = new Uint8Array([37, 80, 68, 70]);
+    const events: string[] = [];
+
     mockSelectResults.push(
       [
         {
@@ -129,10 +140,13 @@ describe("reminders dispatch", () => {
           dueAt: new Date("2026-12-25T09:00:00.000Z"),
           alertLabel: "1 day before",
           notifyEmail: true,
-          notifyPush: false,
+          notifyPush: true,
         },
       ],
-      [],
+      [
+        { userId: "user-1", endpoint: "https://push.example.com/sub-1" },
+        { userId: "user-1", endpoint: "https://push.example.com/sub-2" },
+      ],
       [
         {
           reminderId: "rem-1",
@@ -143,15 +157,25 @@ describe("reminders dispatch", () => {
         },
       ],
     );
-    mockGetAttachmentObject.mockResolvedValueOnce(pdfBytes);
-    mockSendReminderEmail.mockResolvedValueOnce({ mode: "live", status: "sent" });
+
+    mockGetAttachmentObject.mockImplementationOnce(async () => {
+      events.push("load-attachment");
+      return pdfBytes;
+    });
+    mockSendReminderEmail.mockImplementationOnce(async () => {
+      events.push("send-email");
+      return { mode: "live", status: "sent" };
+    });
+    mockSendTickleWebPush.mockResolvedValue({ mode: "live", status: "sent" });
 
     const summary = await dispatchPendingDueAlerts({
       userId: "user-1",
       now: new Date("2026-12-24T09:00:00.000Z"),
     });
 
-    expect(summary).toEqual({ processed: 1, emailCount: 1, pushCount: 0 });
+    expect(summary).toEqual({ processed: 1, emailCount: 1, pushCount: 2 });
+    expect(mockLimitCalls).toContain(MAX_DUE_ALERTS_PER_RUN);
+    expect(events).toEqual(["load-attachment", "send-email"]);
     expect(mockSendReminderEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "user@example.ch",
@@ -169,17 +193,81 @@ describe("reminders dispatch", () => {
     const sentCall = mockSendReminderEmail.mock.calls[0]?.[0] as { html?: string };
     expect(sentCall.html).toContain("https://hub.example.ch/icons/icon-192.png");
     expect(sentCall.html).toContain("rent.pdf");
+    // 1 email + 2 push logs written in a single batched insert statement.
     expect(mockInsertValues).toHaveBeenCalledTimes(1);
+    const insertedBatch = mockInsertValues.mock.calls[0]?.[0] as unknown[];
+    expect(insertedBatch).toHaveLength(3);
     expect(mockUpdateSet).toHaveBeenCalledTimes(1);
   });
 
-  it("dispatches a test alert email with rendered HTML and reminder attachments", async () => {
+  it("defers loading attachments until each reminder's email is sent (no upfront batch buffering)", async () => {
+    const timeline: string[] = [];
+    const bytesA = new Uint8Array([1]);
+    const bytesB = new Uint8Array([2]);
+
+    mockSelectResults.push(
+      [
+        {
+          alertId: "alert-a",
+          reminderId: "rem-a",
+          userId: "user-1",
+          userEmail: "user@example.ch",
+          reminderTitle: "First reminder",
+          reminderNotes: "",
+          dueAt: new Date("2026-12-25T09:00:00.000Z"),
+          alertLabel: "1 day before",
+          notifyEmail: true,
+          notifyPush: false,
+        },
+        {
+          alertId: "alert-b",
+          reminderId: "rem-b",
+          userId: "user-1",
+          userEmail: "user@example.ch",
+          reminderTitle: "Second reminder",
+          reminderNotes: "",
+          dueAt: new Date("2026-12-26T09:00:00.000Z"),
+          alertLabel: "1 day before",
+          notifyEmail: false,
+          notifyPush: true,
+        },
+      ],
+      [],
+      [
+        {
+          reminderId: "rem-a",
+          storageKey: "user-1/a.pdf",
+          filename: "a.pdf",
+          contentType: "application/pdf",
+          sizeBytes: 1,
+        },
+      ],
+    );
+
+    mockGetAttachmentObject.mockImplementation(async (key: string) => {
+      timeline.push(`load:${key}`);
+      return key.endsWith("a.pdf") ? bytesA : bytesB;
+    });
+    mockSendReminderEmail.mockImplementation(async () => {
+      timeline.push("send-email");
+      return { mode: "live", status: "sent" };
+    });
+
+    const summary = await dispatchPendingDueAlerts({
+      now: new Date("2026-12-24T09:00:00.000Z"),
+    });
+
+    expect(summary).toEqual({ processed: 2, emailCount: 1, pushCount: 1 });
+    expect(timeline).toEqual(["load:user-1/a.pdf", "send-email"]);
+    expect(mockGetAttachmentObject).toHaveBeenCalledTimes(1);
+  });
+
+  it("dispatches a test alert email with rendered HTML and reminder attachments via shared helper", async () => {
     const imgBytes = new Uint8Array([137, 80, 78, 71]);
     mockSelectResults.push(
       [
         {
           id: "rem-2",
-          userId: "user-1",
           title: "Insurance renewal",
           notes: "Check policy PDF",
           dueAt: new Date("2026-12-30T09:00:00.000Z"),
@@ -220,9 +308,50 @@ describe("reminders dispatch", () => {
         ],
       }),
     );
-    const sentCall = mockSendReminderEmail.mock.calls[0]?.[0] as { html?: string };
+    const sentCall = mockSendReminderEmail.mock.calls[0]?.[0] as {
+      html?: string;
+      idempotencyKey?: string;
+    };
     expect(sentCall.html).toContain("Test alert");
     expect(sentCall.html).toContain("policy.png");
+    expect(sentCall.idempotencyKey).toBeUndefined();
     expect(mockInsertValues).toHaveBeenCalledTimes(1);
+  });
+
+  it("deliverReminderNotification records failed push when an endpoint rejects", async () => {
+    const recordLogs = vi.fn();
+    const outcome = await deliverReminderNotification(
+      {
+        alertId: "alert-9",
+        reminderId: "rem-9",
+        userId: "user-1",
+        userEmail: "user@example.ch",
+        reminderTitle: "Tax filing",
+        reminderNotes: "",
+        dueAt: new Date("2026-12-30T09:00:00.000Z"),
+        alertLabel: "1 week before",
+        notifyEmail: false,
+        notifyPush: true,
+        pushEndpoints: ["https://ok.push.test/1", "https://fail.push.test/2"],
+      },
+      {
+        sendEmail: vi.fn(),
+        sendPush: async (endpoint) => {
+          if (endpoint.includes("fail")) {
+            throw new Error("Push timeout");
+          }
+          return { mode: "live", status: "sent" };
+        },
+        recordLogs,
+      },
+    );
+
+    expect(outcome).toEqual({ emailCount: 0, pushCount: 2 });
+    expect(recordLogs).toHaveBeenCalledTimes(1);
+    const entries = recordLogs.mock.calls[0]?.[0] as Array<{ recipient: string; status: string }>;
+    expect(entries.map((e) => ({ recipient: e.recipient, status: e.status }))).toEqual([
+      { recipient: "ok.push.test", status: "sent" },
+      { recipient: "fail.push.test", status: "failed" },
+    ]);
   });
 });
