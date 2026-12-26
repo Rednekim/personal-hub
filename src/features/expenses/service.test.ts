@@ -45,6 +45,19 @@ describe("expenses domain service", () => {
     });
   });
 
+  it("preserves explicit valid CSV categories case-insensitively", () => {
+    const csv = [
+      "Date,Merchant,Description,Category,Amount,Currency",
+      "2026-11-20,Corner Shop,Lunch sandwich,dining,14.50,EUR",
+      "2026-11-21,Unknown Store,Misc purchase,unlisted,9.99,EUR",
+    ].join("\n");
+
+    const rows = parseCsvExpenses(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.category).toBe("Dining");
+    expect(rows[1]?.category).toBe("Other");
+  });
+
   it("assigns deterministic hashes that keep genuine same-day repeats while deduplicating overlapping uploads", async () => {
     const initialCsv = [
       "Booking date;Description;Debit;Credit;Currency",
