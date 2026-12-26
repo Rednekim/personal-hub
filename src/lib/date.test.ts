@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  daysInMonth,
   formatTimeParts,
   getLocalIsoDateMonthOffset,
   getLocalIsoDateOffset,
   getMinuteOptions,
   parseLocalIsoDate,
   parseTimeParts,
+  resolveDefaultExpenseDate,
   toLocalIsoDate,
 } from "./date";
 
@@ -64,5 +66,18 @@ describe("src/lib/date", () => {
     expect(getMinuteOptions(15)).toEqual([0, 15, 30, 45]);
     expect(getMinuteOptions(15, 17)).toEqual([0, 15, 17, 30, 45]);
     expect(getMinuteOptions(5)).toHaveLength(12);
+  });
+
+  it("returns calendar days in a month and falls back to 30 for invalid input", () => {
+    expect(daysInMonth("2026-02")).toBe(28);
+    expect(daysInMonth("2028-02")).toBe(29);
+    expect(daysInMonth("2026-11")).toBe(30);
+    expect(daysInMonth("invalid")).toBe(30);
+  });
+
+  it("resolves default expense dates inside the active month or falls back cleanly", () => {
+    expect(resolveDefaultExpenseDate("2026-12", "2026-12-15")).toBe("2026-12-15");
+    expect(resolveDefaultExpenseDate("2026-11", "2026-12-15")).toBe("2026-11-30");
+    expect(resolveDefaultExpenseDate("invalid", "2026-12-15")).toBe("2026-12-15");
   });
 });

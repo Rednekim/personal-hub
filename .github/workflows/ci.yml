@@ -32,6 +32,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
+        # `next typegen` loads next.config.ts, which imports env validation. Route types need no real values.
+        env:
+          SKIP_ENV_VALIDATION: "1"
         run: pnpm typecheck
 
       - name: Lint and formatting check

@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { inputVariants, Select } from "@/components/ui/input";
-import type { ExpenseSort } from "@/features/expenses/schemas";
-import type { CategoryCount } from "@/features/expenses/service";
+import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 

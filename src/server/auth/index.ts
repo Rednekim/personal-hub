@@ -3,6 +3,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin, captcha, haveIBeenPwned, twoFactor } from "better-auth/plugins";
+import { headers } from "next/headers";
+import { cache } from "react";
 
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
@@ -34,6 +36,12 @@ export const auth = betterAuth({
     provider: "pg",
     schema,
   }),
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
+  },
   account: {
     encryptOAuthTokens: true,
     accountLinking: {
@@ -90,4 +98,10 @@ export const auth = betterAuth({
     ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
     nextCookies(),
   ],
+});
+
+/** Request-memoized Better Auth session reader for Server Components and layouts. */
+export const getServerSession = cache(async () => {
+  const requestHeaders = await headers();
+  return auth.api.getSession({ headers: requestHeaders });
 });

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -8,7 +7,7 @@ import { ExpensesSkeleton } from "@/features/expenses/components/expenses-skelet
 import { getExpensesPageData } from "@/features/expenses/queries";
 import { expenseFilterSchema } from "@/features/expenses/schemas";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
-import { auth } from "@/server/auth";
+import { getServerSession } from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
 
 export const dynamic = "force-dynamic";
@@ -82,9 +81,8 @@ export default async function ExpensesPage({
 }: {
   searchParams: Promise<ExpensesSearchParams>;
 }) {
-  const requestHeaders = await headers();
   const [session, locale, resolvedParams] = await Promise.all([
-    auth.api.getSession({ headers: requestHeaders }),
+    getServerSession(),
     getServerLocale(),
     searchParams,
   ]);

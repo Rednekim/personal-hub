@@ -54,6 +54,29 @@ export function getLocalIsoDateMonthOffset(
   return toLocalIsoDate(target);
 }
 
+/** Returns the number of calendar days in a YYYY-MM month key (defaults to 30 if invalid). */
+export function daysInMonth(monthKey: string): number {
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) {
+    return 30;
+  }
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** Picks today when inside activeMonth, otherwise the last calendar day of activeMonth. */
+export function resolveDefaultExpenseDate(activeMonth: string, todayIso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(todayIso) && todayIso.startsWith(activeMonth)) {
+    return todayIso;
+  }
+  if (/^\d{4}-\d{2}$/.test(activeMonth)) {
+    const lastDay = daysInMonth(activeMonth);
+    return `${activeMonth}-${String(lastDay).padStart(2, "0")}`;
+  }
+  return todayIso;
+}
+
 /** Parses an HH:MM 24-hour time string into numeric hour and minute parts. */
 export function parseTimeParts(time: string): { hours: number; minutes: number } | undefined {
   const match = /^(\d{2}):(\d{2})$/.exec(time.trim());

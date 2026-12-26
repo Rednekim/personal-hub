@@ -38,7 +38,10 @@ export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string
 export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
   try {
     const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({ headers: requestHeaders });
+    const currentSession = await auth.api.getSession({
+      headers: requestHeaders,
+      query: { disableCookieCache: true },
+    });
 
     const data = await buildUserDataExport(
       {
@@ -144,7 +147,10 @@ export async function updateDefaultCurrencyAction(
 ): Promise<ActionResult<{ defaultCurrency: string; updatedExpenses: number }>> {
   try {
     const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({ headers: requestHeaders });
+    const currentSession = await auth.api.getSession({
+      headers: requestHeaders,
+      query: { disableCookieCache: true },
+    });
     if (!currentSession) {
       return { ok: false, error: "Authentication required." };
     }
@@ -261,6 +267,16 @@ export async function updateDefaultCurrencyAction(
       .set({ defaultCurrency: targetCurrency, updatedAt: new Date() })
       .where(eq(user.id, userId));
 
+    // Refresh Better Auth's signed session cookie cache so subsequent requests see the new currency.
+    try {
+      await auth.api.getSession({
+        headers: requestHeaders,
+        query: { disableCookieCache: true },
+      });
+    } catch (refreshError) {
+      logger.warn("account.session_cache_refresh_failed", { userId, error: refreshError });
+    }
+
     const updatedExpenses = pendingUpdates.length;
 
     logger.info("account.currency_updated", {
@@ -284,7 +300,10 @@ export async function deleteAccount(
 ): Promise<ActionResult<{ deleted: true }>> {
   try {
     const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({ headers: await headers() });
+    const currentSession = await auth.api.getSession({
+      headers: requestHeaders,
+      query: { disableCookieCache: true },
+    });
 
     const data = await deleteUserAccount(
       {
@@ -294,12 +313,12 @@ export async function deleteAccount(
             .from(reminderAttachment)
             .where(eq(reminderAttachment.userId, userId));
 
-          await Promise.all(attachments.map((att) => deleteAttachmentObject(att.storageKey)));
-
           await auth.api.deleteUser({
             body: {},
             headers: requestHeaders,
           });
+
+          await Promise.all(attachments.map((att) => deleteAttachmentObject(att.storageKey)));
         },
         logAudit: (event, context) => logger.info(event, context),
       },
