@@ -89,8 +89,8 @@ export function SpendingCharts({
 
   return (
     <section aria-label={trendTitle} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-7">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3 xl:flex-nowrap">
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">{trendTitle}</h2>
             <p className="text-[13px] text-muted-foreground">
@@ -101,6 +101,7 @@ export function SpendingCharts({
           <SegmentedControl
             ariaLabel={t.expenses.timeGrouping}
             size="responsive"
+            className="shrink-0"
             value={groupBy}
             options={[
               { value: "week", label: t.expenses.week },
@@ -136,8 +137,8 @@ export function SpendingCharts({
               aria-hidden="true"
               className="flex h-[168px] w-16 shrink-0 flex-col justify-between pb-4 text-right text-[13px] text-muted-foreground tabular-nums"
             >
-              <span>{formatMoneyCompact(maxCents, primaryCurrency)}</span>
-              <span>{formatMoneyCompact(midCents, primaryCurrency)}</span>
+              <span>{formatMoneyCompact(maxCents, primaryCurrency, locale)}</span>
+              <span>{formatMoneyCompact(midCents, primaryCurrency, locale)}</span>
               <span>0</span>
             </div>
 
@@ -217,8 +218,8 @@ export function SpendingCharts({
         )}
       </Card>
 
-      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+      <Card className="min-w-0 p-4 sm:p-5 lg:col-span-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3 xl:flex-nowrap">
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">
               {breakdownTitle}
@@ -229,6 +230,7 @@ export function SpendingCharts({
           <SegmentedControl
             ariaLabel={t.expenses.breakdownGrouping}
             size="responsive"
+            className="shrink-0"
             value={breakdownBy}
             options={[
               { value: "category", label: t.expenses.categoryLabel },

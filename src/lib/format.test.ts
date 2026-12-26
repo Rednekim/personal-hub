@@ -11,24 +11,22 @@ import {
 } from "./format";
 
 describe("format utilities", () => {
-  it("formats EUR by default with currency-aware locales and keeps CHF in Swiss locales", () => {
+  it("formats EUR, CHF, USD, and GBP with consistent locale separators per UI language", () => {
     const defaultEur = formatMoney(124050);
     expect(defaultEur).toContain("€");
 
-    const enEur = formatMoney(124050, "EUR", "en");
-    const itEur = formatMoney(124050, "EUR", "it");
-    expect(enEur).toContain("€");
-    expect(itEur).toContain("€");
+    // English (en-GB) uses comma thousands and dot decimals across every currency.
+    expect(formatMoney(124050, "EUR", "en")).toBe("€1,240.50");
+    expect(formatMoney(124050, "CHF", "en")).toMatch(/^CHF\s1,240\.50$/);
+    expect(formatMoney(124050, "USD", "en")).toBe("$1,240.50");
+    expect(formatMoney(124050, "GBP", "en")).toBe("£1,240.50");
 
-    const enChf = formatMoney(124050, "CHF", "en");
-    const itChf = formatMoney(124050, "CHF", "it");
-    expect(enChf).toContain("CHF");
-    expect(enChf).toContain("240.50");
-    expect(itChf).toContain("CHF");
-    expect(itChf).toContain("240.50");
+    // Italian (it-IT) uses dot thousands (5+ digits) and comma decimals across every currency.
+    expect(formatMoney(1282748, "EUR", "it")).toMatch(/^12\.827,48\s€$/);
+    expect(formatMoney(1282748, "CHF", "it")).toMatch(/^12\.827,48\sCHF$/);
+    expect(formatMoney(1282748, "USD", "it")).toMatch(/^12\.827,48\s\$$/);
+    expect(formatMoney(1282748, "GBP", "it")).toMatch(/^12\.827,48\s£$/);
 
-    expect(formatMoney(1000, "USD", "en")).toContain("$");
-    expect(formatMoney(1000, "USD", "it")).toContain("10,00");
     expect(normalizeCurrency("  usd ")).toBe("USD");
     expect(normalizeCurrency("invalid")).toBe("EUR");
     expect(normalizeCurrency(null)).toBe("EUR");
@@ -36,10 +34,13 @@ describe("format utilities", () => {
     expect(isSupportedCurrency("JPY")).toBe(false);
   });
 
-  it("formats compact chart axis labels without overflowing", () => {
-    expect(formatMoneyCompact(146000)).toBe("EUR 1.5k");
-    expect(formatMoneyCompact(146000, "CHF")).toBe("CHF 1.5k");
-    expect(formatMoneyCompact(8500, "EUR")).toBe("EUR 85");
+  it("formats compact chart axis labels matching the currency symbol convention", () => {
+    expect(formatMoneyCompact(146000)).toContain("€");
+    expect(formatMoneyCompact(146000, "EUR", "en")).toBe("€1.5k");
+    expect(formatMoneyCompact(146000, "CHF", "en")).toMatch(/^CHF\s1\.5k$/);
+    expect(formatMoneyCompact(8500, "EUR", "en")).toBe("€85");
+    expect(formatMoneyCompact(146000, "USD", "en")).toBe("$1.5k");
+    expect(formatMoneyCompact(146000, "EUR", "it")).toMatch(/^1,5\s?K\s€$/i);
   });
 
   it("formats ISO dates and month keys in English and Italian", () => {

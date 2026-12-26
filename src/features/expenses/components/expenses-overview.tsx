@@ -439,11 +439,11 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
 
             {/* Mobile compact 2-column summary */}
             <div className="flex items-baseline justify-between gap-3 px-4 py-3 sm:hidden">
-              <div className="min-w-0">
+              <div className="shrink-0">
                 <p className="text-[12.5px] text-muted-foreground">
                   {isFiltered ? t.expenses.filteredTotal : t.expenses.totalSpent}
                 </p>
-                <p className="tabular-nums font-display text-2xl font-bold tracking-[-0.03em]">
+                <p className="tabular-nums whitespace-nowrap font-display text-2xl font-bold tracking-[-0.03em]">
                   {formatMoney(
                     activeSummary.primaryTotalCents,
                     activeSummary.primaryCurrency,
@@ -451,12 +451,14 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
                   )}
                 </p>
                 {deltaLabel ? (
-                  <p className="tabular-nums text-[12px] text-muted-foreground">{deltaLabel}</p>
+                  <p className="tabular-nums whitespace-nowrap text-[12px] text-muted-foreground">
+                    {deltaLabel}
+                  </p>
                 ) : null}
               </div>
 
-              <div className="shrink-0 text-right">
-                <p className="tabular-nums text-[13px] font-medium text-foreground">
+              <div className="min-w-0 flex-1 text-right">
+                <p className="tabular-nums truncate text-[13px] font-medium text-foreground">
                   {activeSummary.transactionCount}
                   {isFiltered
                     ? ` ${t.expenses.ofEntries} ${data.monthSummary.transactionCount}`
@@ -465,13 +467,23 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
                     ? t.expenses.entrySingular
                     : t.expenses.entryPlural}
                 </p>
-                <p className="tabular-nums text-[12.5px] text-muted-foreground">
-                  {isFiltered && filteredShareOfMonth !== null
-                    ? `${filteredShareOfMonth}% ${t.expenses.filteredShare.toLowerCase()}`
-                    : activeTopDriver
-                      ? `${activeTopLabel} · ${activeTopDriver.sharePercent}%`
-                      : t.expenses.noActivity}
-                </p>
+                {isFiltered && filteredShareOfMonth !== null ? (
+                  <p className="tabular-nums truncate text-[12.5px] text-muted-foreground">
+                    {`${filteredShareOfMonth}% ${t.expenses.filteredShare.toLowerCase()}`}
+                  </p>
+                ) : activeTopDriver ? (
+                  <p
+                    className="tabular-nums flex items-baseline justify-end gap-1 text-[12.5px] text-muted-foreground"
+                    title={`${activeTopLabel} · ${activeTopDriver.sharePercent}%`}
+                  >
+                    <span className="min-w-0 truncate">{activeTopLabel}</span>
+                    <span className="shrink-0">· {activeTopDriver.sharePercent}%</span>
+                  </p>
+                ) : (
+                  <p className="tabular-nums truncate text-[12.5px] text-muted-foreground">
+                    {t.expenses.noActivity}
+                  </p>
+                )}
               </div>
             </div>
 

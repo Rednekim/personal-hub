@@ -97,10 +97,10 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 
 ## Currency formatting and multi-currency handling
 
-- Store monetary amounts as signed or unsigned integer minor units (`amountCents`) paired with an uppercase 3-letter ISO currency code (`CHF` default).
-- Format standard figures via `Intl.NumberFormat("de-CH", { style: "currency", currency })` with `tabular-nums whitespace-nowrap`.
-- Format compact chart axis figures via `formatMoneyCompact(amountCents, currency)` (for example `CHF 1.4k`).
-- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `CHF` fallback) for the headline total and show secondary currencies in an inline note beneath it.
+- Store monetary amounts as signed or unsigned integer minor units (`amountCents`) paired with an uppercase 3-letter ISO currency code (`EUR` default).
+- Format standard figures via cached `Intl.NumberFormat` instances using one consistent locale per UI language (`en-GB` for English, `it-IT` for Italian) with `style: "currency"` and `currencyDisplay: "narrowSymbol"`, paired with `tabular-nums whitespace-nowrap`.
+- Format compact chart axis figures via `formatMoneyCompact(amountCents, currency, locale)` using the same UI locale and `narrowSymbol` currency display (for example `€1.4k` or `CHF 1.4k`).
+- Never sum different currencies into a single number. Compute the primary currency by highest total spend (or `EUR` fallback) for the headline total and show secondary currencies in an inline note beneath it.
 
 ## Latest-active-month overview behavior
 

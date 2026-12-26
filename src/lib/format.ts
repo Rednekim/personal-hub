@@ -7,17 +7,49 @@ const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
   it: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
 };
 
-function resolveIntlLocale(currency: string, locale: AppLocale): string {
-  if (currency === "CHF") {
-    return locale === "it" ? "it-CH" : "de-CH";
-  }
-  if (currency === "EUR") {
-    return locale === "it" ? "it-IT" : "en-IE";
-  }
-  return locale === "it" ? "it-IT" : "en-US";
+const moneyFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function resolveIntlLocale(locale: AppLocale): string {
+  return locale === "it" ? "it-IT" : "en-GB";
 }
 
-/** Formats integer minor units (for example 12450 cents) using a locale matching the currency. */
+function getMoneyFormatter(
+  intlLocale: string,
+  currency: string,
+  compact: boolean,
+): Intl.NumberFormat {
+  const key = `${intlLocale}:${currency}:${compact ? "compact" : "standard"}`;
+  const cached = moneyFormatterCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const formatter = new Intl.NumberFormat(
+    intlLocale,
+    compact
+      ? {
+          style: "currency",
+          currency,
+          currencyDisplay: "narrowSymbol",
+          notation: "compact",
+          maximumFractionDigits: 1,
+        }
+      : {
+          style: "currency",
+          currency,
+          currencyDisplay: "narrowSymbol",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        },
+  );
+  if (moneyFormatterCache.size >= 64) {
+    moneyFormatterCache.clear();
+  }
+  moneyFormatterCache.set(key, formatter);
+  return formatter;
+}
+
+/** Formats integer minor units (for example 12450 cents) using a consistent locale per UI language. */
 export function formatMoney(
   amountCents: number,
   currency = DEFAULT_CURRENCY,
@@ -25,33 +57,37 @@ export function formatMoney(
 ): string {
   const safeCurrency = normalizeCurrency(currency);
   const amount = amountCents / 100;
-  const intlLocale = resolveIntlLocale(safeCurrency, locale);
+  const intlLocale = resolveIntlLocale(locale);
   try {
-    return new Intl.NumberFormat(intlLocale, {
-      style: "currency",
-      currency: safeCurrency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    return getMoneyFormatter(intlLocale, safeCurrency, false).format(amount);
   } catch {
     return `${safeCurrency} ${amount.toFixed(2)}`;
   }
 }
 
-/** Formats integer minor units compactly for chart axes (for example EUR 1.4k). */
-export function formatMoneyCompact(amountCents: number, currency = DEFAULT_CURRENCY): string {
+/** Formats integer minor units compactly for chart axes using the same locale and currency display as formatMoney. */
+export function formatMoneyCompact(
+  amountCents: number,
+  currency = DEFAULT_CURRENCY,
+  locale: AppLocale = DEFAULT_LOCALE,
+): string {
   const safeCurrency = normalizeCurrency(currency);
   const amount = amountCents / 100;
-  const abs = Math.abs(amount);
-  const sign = amount < 0 ? "-" : "";
-
-  if (abs >= 1_000_000) {
-    return `${safeCurrency} ${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  const displayAmount = Math.abs(amount) < 1_000 ? Math.round(amount) : amount;
+  const intlLocale = resolveIntlLocale(locale);
+  try {
+    return getMoneyFormatter(intlLocale, safeCurrency, true).format(displayAmount);
+  } catch {
+    const abs = Math.abs(amount);
+    const sign = amount < 0 ? "-" : "";
+    if (abs >= 1_000_000) {
+      return `${safeCurrency} ${sign}${(abs / 1_000_000).toFixed(1)}M`;
+    }
+    if (abs >= 1_000) {
+      return `${safeCurrency} ${sign}${(abs / 1_000).toFixed(1)}k`;
+    }
+    return `${safeCurrency} ${sign}${Math.round(abs)}`;
   }
-  if (abs >= 1_000) {
-    return `${safeCurrency} ${sign}${(abs / 1_000).toFixed(1)}k`;
-  }
-  return `${safeCurrency} ${sign}${Math.round(abs)}`;
 }
 
 /** Formats a YYYY-MM-DD string into a concise Swiss/EU display date like "20 Feb 2027". */
