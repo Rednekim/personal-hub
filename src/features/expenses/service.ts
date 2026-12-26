@@ -1,79 +1,37 @@
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { daysInMonth, resolveDefaultExpenseDate } from "@/lib/date";
 import { formatMonthLabel } from "@/lib/format";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
 import { parseCsvExpenses } from "./lib/csv-parser";
 import { assignOccurrenceHashes, type PreparedExpenseInsert } from "./lib/dedupe";
 import { parsePdfExpenseStatement } from "./lib/pdf-parser";
-import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ParsedExpenseRow } from "./schemas";
+import type { ParsedExpenseRow } from "./schemas";
+import type {
+  ActiveMonthResolution,
+  BreakdownItem,
+  CategoryCount,
+  CurrencySummary,
+  ExpenseBreakdownBy,
+  ExpenseGroupBy,
+  ExpenseImportRecord,
+  ExpenseRecord,
+  ExpenseSort,
+  MonthDelta,
+  PeriodBucket,
+} from "./types";
 
-export interface ExpenseRecord {
-  id: string;
-  occurredDate: string;
-  monthKey: string;
-  merchant: string;
-  description: string;
-  category: string;
-  amountCents: number;
-  currency: string;
-  convertedAmountCents?: number | null;
-  convertedCurrency?: string | null;
-  fxRate?: string | null;
-  fxRateDate?: string | null;
-  createdAt: string;
-}
-
-export interface ExpenseImportRecord {
-  id: string;
-  filename: string;
-  fileType: string;
-  totalRows: number;
-  insertedRows: number;
-  duplicateRows: number;
-  createdAt: string;
-}
-
-export interface PeriodBucket {
-  key: string;
-  label: string;
-  shortLabel: string;
-  totalCents: number;
-  count: number;
-  currency: string;
-  isPeak: boolean;
-}
-
-export interface BreakdownItem {
-  label: string;
-  totalCents: number;
-  count: number;
-  sharePercent: number;
-  currency: string;
-  isTop: boolean;
-}
-
-export interface CurrencySummary {
-  primaryCurrency: string;
-  primaryTotalCents: number;
-  secondaryTotals: Array<{ currency: string; totalCents: number }>;
-  transactionCount: number;
-}
-
-export interface MonthDelta {
-  previousMonth: string;
-  previousTotalCents: number;
-  deltaPercent: number;
-}
-
-export interface CategoryCount {
-  category: string;
-  count: number;
-}
-
-export interface ActiveMonthResolution {
-  activeMonth: string;
-  isLatestActiveFallback: boolean;
-}
+export { resolveDefaultExpenseDate };
+export type {
+  ActiveMonthResolution,
+  BreakdownItem,
+  CategoryCount,
+  CurrencySummary,
+  ExpenseImportRecord,
+  ExpenseRecord,
+  MonthDelta,
+  PeriodBucket,
+};
 
 /** Resolves the active YYYY-MM month, picking the latest month with activity when unspecified. */
 export function resolveActiveMonth(
@@ -243,16 +201,6 @@ export function sortExpensesList(
   });
 }
 
-function daysInMonth(monthKey: string): number {
-  const [yearStr, monthStr] = monthKey.split("-");
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month)) {
-    return 30;
-  }
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
 /** Returns the previous calendar YYYY-MM key (for example 2026-01 -> 2025-12). */
 export function getPreviousMonthKey(monthKey: string): string | null {
   const match = /^(\d{4})-(\d{2})$/.exec(monthKey.trim());
@@ -304,18 +252,6 @@ export function computeMonthOverMonthDelta(
     previousTotalCents,
     deltaPercent,
   };
-}
-
-/** Picks today when inside activeMonth, otherwise the last calendar day of activeMonth. */
-export function resolveDefaultExpenseDate(activeMonth: string, todayIso: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(todayIso) && todayIso.startsWith(activeMonth)) {
-    return todayIso;
-  }
-  if (/^\d{4}-\d{2}$/.test(activeMonth)) {
-    const lastDay = daysInMonth(activeMonth);
-    return `${activeMonth}-${String(lastDay).padStart(2, "0")}`;
-  }
-  return todayIso;
 }
 
 /** Counts categories present in a scoped list of expenses, ordered by frequency then name. */

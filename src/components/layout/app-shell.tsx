@@ -3,7 +3,7 @@
 import { BellRing, Receipt, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -18,17 +18,52 @@ import { SignOutButton } from "./sign-out-button";
 interface AppShellProps {
   userName: string;
   userEmail: string;
-  overdueRemindersCount?: number;
+  overdueCountPromise: Promise<number>;
   children: React.ReactNode;
 }
 
+function OverdueNavBadge({
+  countPromise,
+  variant,
+}: {
+  countPromise: Promise<number>;
+  variant: "sidebar" | "mobile-badge" | "mobile-sr";
+}) {
+  const count = use(countPromise);
+  const { t } = useLocale();
+  if (count <= 0) {
+    return null;
+  }
+
+  if (variant === "mobile-sr") {
+    return <span className="sr-only">{` (${count} ${t.reminders.overdueSummary})`}</span>;
+  }
+
+  if (variant === "mobile-badge") {
+    return (
+      <Badge
+        variant="danger"
+        size="xs"
+        aria-hidden="true"
+        className="absolute -right-2 -top-1.5 h-4 px-1 text-[10px]"
+      >
+        {count}
+      </Badge>
+    );
+  }
+
+  return (
+    <>
+      <Badge variant="danger" size="sm" aria-hidden="true" className="ml-auto min-w-5 px-1.5">
+        {count}
+      </Badge>
+      <span className="sr-only">{` (${count} ${t.reminders.overdueSummary})`}</span>
+    </>
+  );
+}
+
 /** Authenticated workspace shell with a recessed sidebar and mobile bottom navigation bar. */
-export function AppShell({
-  userName,
-  userEmail,
-  overdueRemindersCount = 0,
-  children,
-}: AppShellProps) {
+export function AppShell({ userName, userEmail, overdueCountPromise, children }: AppShellProps) {
   const pathname = usePathname();
   const { t } = useLocale();
   const [navState, setNavState] = useState<{
@@ -46,14 +81,14 @@ export function AppShell({
   }
 
   const navItems = [
-    { href: "/expenses", label: t.nav.expenses, icon: Receipt, badgeCount: 0 },
+    { href: "/expenses", label: t.nav.expenses, icon: Receipt, showOverdueBadge: false },
     {
       href: "/reminders",
       label: t.nav.reminders,
       icon: BellRing,
-      badgeCount: overdueRemindersCount,
+      showOverdueBadge: true,
     },
-    { href: "/account", label: t.nav.account, icon: UserCircle2, badgeCount: 0 },
+    { href: "/account", label: t.nav.account, icon: UserCircle2, showOverdueBadge: false },
   ] as const;
 
   const visualHref = navState.pendingTo ?? pathname;
@@ -87,20 +122,10 @@ export function AppShell({
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{item.label}</span>
-                {item.badgeCount > 0 ? (
-                  <>
-                    <Badge
-                      variant="danger"
-                      size="sm"
-                      aria-hidden="true"
-                      className="ml-auto min-w-5 px-1.5"
-                    >
-                      {item.badgeCount}
-                    </Badge>
-                    <span className="sr-only">
-                      {` (${item.badgeCount} ${t.reminders.overdueSummary})`}
-                    </span>
-                  </>
+                {item.showOverdueBadge ? (
+                  <Suspense fallback={null}>
+                    <OverdueNavBadge countPromise={overdueCountPromise} variant="sidebar" />
+                  </Suspense>
                 ) : null}
               </Link>
             );
@@ -198,23 +223,18 @@ export function AppShell({
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {item.badgeCount > 0 ? (
-                    <Badge
-                      variant="danger"
-                      size="xs"
-                      aria-hidden="true"
-                      className="absolute -right-2 -top-1.5 h-4 px-1 text-[10px]"
-                    >
-                      {item.badgeCount}
-                    </Badge>
+                  {item.showOverdueBadge ? (
+                    <Suspense fallback={null}>
+                      <OverdueNavBadge countPromise={overdueCountPromise} variant="mobile-badge" />
+                    </Suspense>
                   ) : null}
                 </span>
                 <span>
                   {item.label}
-                  {item.badgeCount > 0 ? (
-                    <span className="sr-only">
-                      {` (${item.badgeCount} ${t.reminders.overdueSummary})`}
-                    </span>
+                  {item.showOverdueBadge ? (
+                    <Suspense fallback={null}>
+                      <OverdueNavBadge countPromise={overdueCountPromise} variant="mobile-sr" />
+                    </Suspense>
                   ) : null}
                 </span>
               </Link>

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import { type ImportOutcome, importStatementAction } from "@/features/expenses/actions";
-import type { ExpenseImportRecord } from "@/features/expenses/service";
+import type { ExpenseImportRecord } from "@/features/expenses/types";
 import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";

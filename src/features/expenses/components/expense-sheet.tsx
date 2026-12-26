@@ -13,10 +13,10 @@ import {
   deleteExpenseAction,
   updateExpenseAction,
 } from "@/features/expenses/actions";
-import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/schemas";
-import { type ExpenseRecord, resolveDefaultExpenseDate } from "@/features/expenses/service";
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/constants";
+import type { ExpenseRecord } from "@/features/expenses/types";
 import { normalizeCurrency, SUPPORTED_CURRENCIES } from "@/lib/currency";
-import { getLocalIsoDateOffset } from "@/lib/date";
+import { getLocalIsoDateOffset, resolveDefaultExpenseDate } from "@/lib/date";
 import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 
@@ -29,10 +29,6 @@ interface ExpenseSheetProps {
   onOpenChange: (open: boolean) => void;
   onSaved: (savedMonthKey: string) => void;
   onDeleted: () => void;
-}
-
-function getTodayLocalIsoDate(): string {
-  return getLocalIsoDateOffset(0);
 }
 
 function formatFxRateLabel(rate: string): string {
@@ -83,7 +79,7 @@ function ExpenseSheetForm({
   const initialDate =
     mode === "edit" && expense
       ? expense.occurredDate
-      : resolveDefaultExpenseDate(activeMonth, getTodayLocalIsoDate());
+      : resolveDefaultExpenseDate(activeMonth, getLocalIsoDateOffset(0));
   const initialDescription =
     mode === "edit" && expense && expense.description !== expense.merchant
       ? expense.description

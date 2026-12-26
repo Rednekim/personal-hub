@@ -4,8 +4,12 @@ import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { ExpenseBreakdownBy, ExpenseGroupBy } from "@/features/expenses/schemas";
-import type { BreakdownItem, PeriodBucket } from "@/features/expenses/service";
+import type {
+  BreakdownItem,
+  ExpenseBreakdownBy,
+  ExpenseGroupBy,
+  PeriodBucket,
+} from "@/features/expenses/types";
 import { formatMoney, formatMoneyCompact } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";

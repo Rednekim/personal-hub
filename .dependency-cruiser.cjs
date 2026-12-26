@@ -55,6 +55,19 @@ module.exports = {
         path: "^src/server/",
       },
     },
+    {
+      name: "no-ui-importing-feature-service",
+      severity: "error",
+      comment:
+        "Feature UI components must not import feature service modules or server parsers; place shared types in types.ts and pure helpers in src/lib/.",
+      from: {
+        path: "^src/features/[^/]+/components/",
+      },
+      to: {
+        path: "^src/features/[^/]+/(service\\.ts|lib/(pdf-text-extract|pdf-parser|csv-parser)\\.ts)$",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
   ],
   options: {
     doNotFollow: {

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,7 +6,7 @@ import { RemindersSkeleton } from "@/features/reminders/components/reminders-ske
 import { RemindersWorkspace } from "@/features/reminders/components/reminders-workspace";
 import { getRemindersPageData } from "@/features/reminders/queries";
 import { getDictionary } from "@/lib/i18n";
-import { auth } from "@/server/auth";
+import { getServerSession } from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +27,7 @@ async function RemindersContent({ userId }: { userId: string }) {
 }
 
 export default async function RemindersPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
   if (!session) {
     redirect("/account?next=/reminders");
   }

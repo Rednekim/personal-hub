@@ -1,19 +1,15 @@
 import { z } from "zod";
 
-export const EXPENSE_CATEGORIES = [
-  "Groceries",
-  "Housing",
-  "Transport",
-  "Dining",
-  "Utilities",
-  "Health",
-  "Subscriptions",
-  "Shopping",
-  "Travel",
-  "Other",
-] as const;
+import {
+  EXPENSE_BREAKDOWN_BY,
+  EXPENSE_CATEGORIES,
+  EXPENSE_GROUP_BY,
+  EXPENSE_SORTS,
+  EXPENSE_TABS,
+  type ExpenseCategory,
+} from "./constants";
 
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export { EXPENSE_CATEGORIES, type ExpenseCategory };
 
 export const expenseCategorySchema = z.enum(EXPENSE_CATEGORIES);
 
@@ -30,10 +26,10 @@ export const parsedExpenseRowSchema = z.object({
 
 export type ParsedExpenseRow = z.infer<typeof parsedExpenseRowSchema>;
 
-export const expenseGroupBySchema = z.enum(["week", "month"]);
-export const expenseBreakdownBySchema = z.enum(["category", "merchant"]);
-export const expenseTabSchema = z.enum(["transactions", "analytics"]);
-export const expenseSortSchema = z.enum(["date_desc", "date_asc", "amount_desc", "amount_asc"]);
+export const expenseGroupBySchema = z.enum(EXPENSE_GROUP_BY);
+export const expenseBreakdownBySchema = z.enum(EXPENSE_BREAKDOWN_BY);
+export const expenseTabSchema = z.enum(EXPENSE_TABS);
+export const expenseSortSchema = z.enum(EXPENSE_SORTS);
 
 export type ExpenseGroupBy = z.infer<typeof expenseGroupBySchema>;
 export type ExpenseBreakdownBy = z.infer<typeof expenseBreakdownBySchema>;

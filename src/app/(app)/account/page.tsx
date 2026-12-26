@@ -18,7 +18,12 @@ import { normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
 import { resolveSafeRedirect } from "@/lib/redirect";
-import { auth, isGoogleAuthConfigured, isTurnstileConfigured } from "@/server/auth";
+import {
+  auth,
+  getServerSession,
+  isGoogleAuthConfigured,
+  isTurnstileConfigured,
+} from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
 
 export const dynamic = "force-dynamic";
@@ -66,10 +71,7 @@ async function AccountContent({
 }) {
   const t = getDictionary(locale);
   const oauthError = resolveOAuthErrorMessage(errorCode, t);
-  const requestHeaders = await headers();
-  const session = await auth.api.getSession({
-    headers: requestHeaders,
-  });
+  const session = await getServerSession();
 
   if (!session) {
     return (
@@ -99,6 +101,7 @@ async function AccountContent({
     );
   }
 
+  const requestHeaders = await headers();
   const accounts = await auth.api.listUserAccounts({ headers: requestHeaders });
   const hasPassword = accounts.some((acc) => acc.providerId === "credential");
   const hasGoogle = accounts.some((acc) => acc.providerId === "google");

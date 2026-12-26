@@ -1,6 +1,7 @@
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 
-import type { ExpenseCategory, ParsedExpenseRow } from "../schemas";
+import { EXPENSE_CATEGORIES, type ExpenseCategory } from "../constants";
+import type { ParsedExpenseRow } from "../schemas";
 
 const CATEGORY_RULES: ReadonlyArray<{ category: ExpenseCategory; pattern: RegExp }> = [
   {
@@ -264,19 +265,6 @@ function findHeaderAndColumns(
   return null;
 }
 
-const VALID_CATEGORIES = new Set<string>([
-  "Groceries",
-  "Housing",
-  "Transport",
-  "Dining",
-  "Utilities",
-  "Health",
-  "Subscriptions",
-  "Shopping",
-  "Travel",
-  "Other",
-]);
-
 function normalizeCategory(
   raw: string | undefined,
   merchant: string,
@@ -284,11 +272,9 @@ function normalizeCategory(
 ): ExpenseCategory {
   if (raw) {
     const trimmed = raw.trim();
-    const match = Array.from(VALID_CATEGORIES).find(
-      (cat) => cat.toLowerCase() === trimmed.toLowerCase(),
-    );
+    const match = EXPENSE_CATEGORIES.find((cat) => cat.toLowerCase() === trimmed.toLowerCase());
     if (match) {
-      return match as ExpenseCategory;
+      return match;
     }
   }
   return categorizeExpense(merchant, description);

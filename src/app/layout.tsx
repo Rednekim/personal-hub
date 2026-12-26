@@ -84,6 +84,7 @@ const webAppJsonLd: WithContext<WebApplication> = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getServerLocale();
+  const dictionary = getDictionary(locale);
 
   return (
     <html
@@ -100,7 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-background text-foreground antialiased">
         <JsonLd data={webAppJsonLd} />
         <ThemeProvider>
-          <LocaleProvider locale={locale}>
+          <LocaleProvider locale={locale} dictionary={dictionary}>
             <CookieConsentManager locale={locale} />
             <ServiceWorkerRegister />
             {children}
