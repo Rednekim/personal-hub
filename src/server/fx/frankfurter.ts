@@ -1,4 +1,4 @@
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
 import { normalizeCurrency } from "@/lib/currency";
 import { db } from "@/server/db";
@@ -10,7 +10,11 @@ const TWELVE_HOURS_SECONDS = 43_200;
 const FETCH_TIMEOUT_MS = 8_000;
 const RANGE_LOOKBACK_DAYS = 10;
 const UPSERT_CHUNK_SIZE = 100;
+const FALLBACK_CONCURRENCY = 4;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Maximum positive integer value accepted by PostgreSQL signed 32-bit INTEGER columns. */
+export const MAX_SAFE_INT32_CENTS = 2_147_483_647;
 
 export interface FxRateResult {
   rate: string;
@@ -25,6 +29,19 @@ export interface FxCacheRow {
   rate: string;
 }
 
+export interface FxSnapshot {
+  convertedAmountCents: number | null;
+  convertedCurrency: string | null;
+  fxRate: string | null;
+  fxRateDate: string | null;
+}
+
+export interface FxSnapshotItem {
+  occurredDate: string;
+  amountCents: number;
+  currency: string;
+}
+
 export interface FxDependencies {
   fetchImpl?: typeof fetch;
   findExactRate?: (
@@ -37,6 +54,12 @@ export interface FxDependencies {
     baseCurrency: string,
     quoteCurrency: string,
   ) => Promise<FxRateResult | null>;
+  findRatesRange?: (
+    startDate: string,
+    endDate: string,
+    baseCurrencies: string[],
+    quoteCurrency: string,
+  ) => Promise<FxCacheRow[]>;
   findLatestRatesByBase?: (baseCurrency: string) => Promise<Record<string, FxRateResult>>;
   upsertRates?: (rows: FxCacheRow[]) => Promise<void>;
   todayUtc?: () => string;
@@ -55,6 +78,11 @@ interface FrankfurterRangeResponse {
   rates?: Record<string, Record<string, number>>;
 }
 
+const sortedDatesCache = new WeakMap<
+  Map<string, FxRateResult>,
+  { size: number; dates: string[] }
+>();
+
 function defaultTodayUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -70,6 +98,23 @@ function subtractDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   const dt = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
   dt.setUTCDate(dt.getUTCDate() - days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function daysBetweenIso(startIso: string, endIso: string): number {
+  const startMs = Date.parse(`${startIso}T00:00:00.000Z`);
+  const endMs = Date.parse(`${endIso}T00:00:00.000Z`);
+  return Math.round((endMs - startMs) / 86_400_000);
+}
+
+function lastWeekdayOnOrBefore(isoDate: string): string {
+  const dt = new Date(`${isoDate}T00:00:00.000Z`);
+  const day = dt.getUTCDay();
+  if (day === 0) {
+    dt.setUTCDate(dt.getUTCDate() - 2);
+  } else if (day === 6) {
+    dt.setUTCDate(dt.getUTCDate() - 1);
+  }
   return dt.toISOString().slice(0, 10);
 }
 
@@ -99,6 +144,57 @@ function withTimeout(init: RequestInit): RequestInit {
     return { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) };
   }
   return init;
+}
+
+function getSortedDatesForMap(dateMap: Map<string, FxRateResult>): string[] {
+  const cached = sortedDatesCache.get(dateMap);
+  if (cached && cached.size === dateMap.size) {
+    return cached.dates;
+  }
+  const dates = Array.from(dateMap.keys()).toSorted((a, b) => a.localeCompare(b));
+  sortedDatesCache.set(dateMap, { size: dateMap.size, dates });
+  return dates;
+}
+
+function findNearestDateBinarySearch(
+  sortedDates: readonly string[],
+  requestedDate: string,
+): string | null {
+  let lo = 0;
+  let hi = sortedDates.length - 1;
+  let bestIdx = -1;
+
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const candidate = sortedDates[mid];
+    if (candidate !== undefined && candidate <= requestedDate) {
+      bestIdx = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  return bestIdx >= 0 ? (sortedDates[bestIdx] ?? null) : null;
+}
+
+function findNearestRateInMap(
+  dateMap: Map<string, FxRateResult>,
+  requestedDate: string,
+): FxRateResult | null {
+  const exact = dateMap.get(requestedDate);
+  if (exact) {
+    return exact;
+  }
+  if (dateMap.size === 0) {
+    return null;
+  }
+  const sortedDates = getSortedDatesForMap(dateMap);
+  const nearestDate = findNearestDateBinarySearch(sortedDates, requestedDate);
+  if (!nearestDate || daysBetweenIso(nearestDate, requestedDate) > RANGE_LOOKBACK_DAYS) {
+    return null;
+  }
+  return dateMap.get(nearestDate) ?? null;
 }
 
 async function dbFindExactRate(
@@ -164,6 +260,34 @@ async function dbFindClosestRate(
     .limit(1);
 
   return latestAny[0] ?? null;
+}
+
+async function dbFindRatesRange(
+  startDate: string,
+  endDate: string,
+  baseCurrencies: string[],
+  quoteCurrency: string,
+): Promise<FxCacheRow[]> {
+  if (baseCurrencies.length === 0) {
+    return [];
+  }
+  return db
+    .select({
+      rateDate: exchangeRate.rateDate,
+      effectiveDate: exchangeRate.effectiveDate,
+      baseCurrency: exchangeRate.baseCurrency,
+      quoteCurrency: exchangeRate.quoteCurrency,
+      rate: exchangeRate.rate,
+    })
+    .from(exchangeRate)
+    .where(
+      and(
+        inArray(exchangeRate.baseCurrency, baseCurrencies),
+        eq(exchangeRate.quoteCurrency, quoteCurrency),
+        gte(exchangeRate.rateDate, startDate),
+        lte(exchangeRate.rateDate, endDate),
+      ),
+    );
 }
 
 async function dbFindLatestRatesByBase(
@@ -284,7 +408,22 @@ export async function getLatestRates(
       });
     }
 
-    await upsertRates(cacheRows);
+    let existingByQuote: Record<string, FxRateResult> = {};
+    try {
+      existingByQuote = await findLatestRatesByBase(baseCurrency);
+    } catch (cacheReadError) {
+      logger.warn("fx.latest_cache_read_failed", { baseCurrency, error: cacheReadError });
+    }
+
+    const rowsToUpsert = cacheRows.filter((row) => {
+      const cached = existingByQuote[row.quoteCurrency];
+      return !cached || cached.effectiveDate !== row.effectiveDate || cached.rate !== row.rate;
+    });
+
+    if (rowsToUpsert.length > 0) {
+      await upsertRates(rowsToUpsert);
+    }
+
     return { date: effectiveDate, rates: result };
   } catch (error) {
     logger.warn("fx.latest_fetch_failed", { baseCurrency, error });
@@ -373,27 +512,6 @@ export async function getHistoricalRate(
   }
 }
 
-function findNearestRateInMap(
-  dateMap: Map<string, FxRateResult>,
-  requestedDate: string,
-): FxRateResult | null {
-  const exact = dateMap.get(requestedDate);
-  if (exact) {
-    return exact;
-  }
-
-  const dates = Array.from(dateMap.keys()).toSorted((a, b) => a.localeCompare(b));
-  let bestBefore: FxRateResult | null = null;
-  for (const d of dates) {
-    if (d <= requestedDate) {
-      bestBefore = dateMap.get(d) ?? null;
-    } else {
-      break;
-    }
-  }
-  return bestBefore;
-}
-
 async function fetchRangeForSymbols(
   startDate: string,
   endDate: string,
@@ -439,10 +557,78 @@ async function fetchRangeForSymbols(
   return { status: response.status, rows, entries };
 }
 
+function addDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function isWeekdayIso(isoDate: string): boolean {
+  const day = new Date(`${isoDate}T00:00:00.000Z`).getUTCDay();
+  return day !== 0 && day !== 6;
+}
+
+function assessCachedRangeCoverage(
+  dateMap: Map<string, FxRateResult>,
+  paddedStartDate: string,
+  rawStartDate: string,
+  safeEndDate: string,
+  requestedDates?: readonly string[],
+): { covered: boolean; fetchStartDate: string } {
+  if (dateMap.size === 0) {
+    return { covered: false, fetchStartDate: paddedStartDate };
+  }
+
+  if (requestedDates && requestedDates.length > 0) {
+    let earliestMissing: string | null = null;
+    for (const date of requestedDates) {
+      const clamped = date > safeEndDate ? safeEndDate : date;
+      const expectedWeekday = lastWeekdayOnOrBefore(clamped);
+      if (dateMap.has(clamped) || dateMap.has(expectedWeekday)) {
+        continue;
+      }
+      if (earliestMissing === null || clamped < earliestMissing) {
+        earliestMissing = clamped;
+      }
+    }
+
+    if (earliestMissing === null) {
+      return { covered: true, fetchStartDate: paddedStartDate };
+    }
+
+    const lookbackStart = subtractDays(earliestMissing, RANGE_LOOKBACK_DAYS);
+    return {
+      covered: false,
+      fetchStartDate: lookbackStart < paddedStartDate ? paddedStartDate : lookbackStart,
+    };
+  }
+
+  const sortedDates = getSortedDatesForMap(dateMap);
+  const earliest = sortedDates[0];
+  if (!earliest || earliest > rawStartDate) {
+    return { covered: false, fetchStartDate: paddedStartDate };
+  }
+
+  let cursor = lastWeekdayOnOrBefore(rawStartDate);
+  while (cursor <= safeEndDate) {
+    if (isWeekdayIso(cursor) && !dateMap.has(cursor)) {
+      const lookbackStart = subtractDays(cursor, RANGE_LOOKBACK_DAYS);
+      return {
+        covered: false,
+        fetchStartDate: lookbackStart < paddedStartDate ? paddedStartDate : lookbackStart,
+      };
+    }
+    cursor = addDays(cursor, 1);
+  }
+
+  return { covered: true, fetchStartDate: paddedStartDate };
+}
+
 /**
- * Fetches historical FX rates for a date range in a single Frankfurter call.
+ * Fetches historical FX rates for a date range, checking Postgres exchange_rate first and
+ * calling Frankfurter only for missing currencies or uncovered date spans.
  * Pads startDate backward to cover weekends/holidays at the range boundary.
- * Returns a nested map keyed by `fromCurrency` then `YYYY-MM-DD`.
  */
 export async function getHistoricalRatesRange(
   startDateInput: string,
@@ -450,6 +636,7 @@ export async function getHistoricalRatesRange(
   fromCurrenciesInput: string[],
   toCurrencyInput: string,
   deps: FxDependencies = {},
+  requestedDatesByCurrency?: ReadonlyMap<string, readonly string[]>,
 ): Promise<Map<string, Map<string, FxRateResult>>> {
   const startDate = assertIsoDate(startDateInput);
   const endDate = assertIsoDate(endDateInput);
@@ -468,6 +655,7 @@ export async function getHistoricalRatesRange(
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
+  const findRatesRange = deps.findRatesRange ?? dbFindRatesRange;
   const upsertRates = deps.upsertRates ?? dbUpsertRates;
   const today = (deps.todayUtc ?? defaultTodayUtc)();
   const safeEndDate = endDate > today ? today : endDate;
@@ -475,55 +663,135 @@ export async function getHistoricalRatesRange(
   const paddedStartDate = subtractDays(rawStartDate, RANGE_LOOKBACK_DAYS);
 
   try {
-    const batch = await fetchRangeForSymbols(
+    const cachedRows = await findRatesRange(
       paddedStartDate,
       safeEndDate,
       fromCurrencies,
+      toCurrency,
+    );
+    for (const row of cachedRows) {
+      const ccy = normalizeCurrency(row.baseCurrency);
+      result.get(ccy)?.set(row.rateDate, {
+        rate: row.rate,
+        effectiveDate: row.effectiveDate,
+      });
+    }
+  } catch (cacheError) {
+    logger.warn("fx.range_cache_read_failed", {
+      startDate: paddedStartDate,
+      endDate: safeEndDate,
+      fromCurrencies,
+      toCurrency,
+      error: cacheError,
+    });
+  }
+
+  const missingCurrencies: string[] = [];
+  let fetchStartDate = safeEndDate;
+
+  for (const ccy of fromCurrencies) {
+    const currencyMap = result.get(ccy);
+    if (!currencyMap) {
+      continue;
+    }
+    const coverage = assessCachedRangeCoverage(
+      currencyMap,
+      paddedStartDate,
+      rawStartDate,
+      safeEndDate,
+      requestedDatesByCurrency?.get(ccy),
+    );
+    if (!coverage.covered) {
+      missingCurrencies.push(ccy);
+      if (coverage.fetchStartDate < fetchStartDate) {
+        fetchStartDate = coverage.fetchStartDate;
+      }
+    }
+  }
+
+  if (missingCurrencies.length === 0) {
+    return result;
+  }
+
+  const mergeFetchedEntries = (
+    entries: Array<[string, string, FxRateResult]>,
+    rows: FxCacheRow[],
+  ): FxCacheRow[] => {
+    const newlyFetched: FxCacheRow[] = [];
+    for (const [index, entry] of entries.entries()) {
+      const [ccy, dateKey, rateResult] = entry;
+      const currencyMap = result.get(ccy);
+      const existing = currencyMap?.get(dateKey);
+      if (
+        !existing ||
+        existing.rate !== rateResult.rate ||
+        existing.effectiveDate !== rateResult.effectiveDate
+      ) {
+        currencyMap?.set(dateKey, rateResult);
+        const row = rows[index];
+        if (row) {
+          newlyFetched.push(row);
+        }
+      }
+    }
+    return newlyFetched;
+  };
+
+  try {
+    const batch = await fetchRangeForSymbols(
+      fetchStartDate,
+      safeEndDate,
+      missingCurrencies,
       toCurrency,
       fetchImpl,
     );
 
     if (batch.status === 200) {
-      for (const [ccy, dateKey, rateResult] of batch.entries) {
-        result.get(ccy)?.set(dateKey, rateResult);
+      const newlyFetched = mergeFetchedEntries(batch.entries, batch.rows);
+      if (newlyFetched.length > 0) {
+        await upsertRates(newlyFetched);
       }
-      await upsertRates(batch.rows);
       return result;
     }
 
     // If a combined multi-symbol call returned 404 (e.g. one unsupported currency),
     // retry each currency individually so supported pairs still succeed.
-    if (batch.status === 404 && fromCurrencies.length > 1) {
-      const allRows: FxCacheRow[] = [];
-      for (const symbol of fromCurrencies) {
+    if (batch.status === 404 && missingCurrencies.length > 1) {
+      const allNewRows: FxCacheRow[] = [];
+      for (const symbol of missingCurrencies) {
         const single = await fetchRangeForSymbols(
-          paddedStartDate,
+          fetchStartDate,
           safeEndDate,
           [symbol],
           toCurrency,
           fetchImpl,
         );
         if (single.status === 200) {
-          for (const [ccy, dateKey, rateResult] of single.entries) {
-            result.get(ccy)?.set(dateKey, rateResult);
-          }
-          allRows.push(...single.rows);
+          allNewRows.push(...mergeFetchedEntries(single.entries, single.rows));
+        } else {
+          result.get(symbol)?.clear();
         }
       }
-      await upsertRates(allRows);
+      if (allNewRows.length > 0) {
+        await upsertRates(allNewRows);
+      }
       return result;
     }
 
     throw new Error(`Frankfurter range returned HTTP ${batch.status}`);
   } catch (error) {
     logger.warn("fx.range_fetch_failed", {
-      startDate: paddedStartDate,
+      startDate: fetchStartDate,
       endDate: safeEndDate,
-      fromCurrencies,
+      fromCurrencies: missingCurrencies,
       toCurrency,
       error,
     });
-    // Leave result entries empty on failure so resolveRateFromRange falls back per date.
+    // Clear incomplete maps for failed currencies so callers fall back to getHistoricalRate
+    // instead of matching a stale partial DB row.
+    for (const ccy of missingCurrencies) {
+      result.get(ccy)?.clear();
+    }
     return result;
   }
 }
@@ -551,4 +819,180 @@ export async function resolveRateFromRange(
   }
 
   return await getHistoricalRate(date, fromCurrency, toCurrency, deps);
+}
+
+function toFxSnapshot(
+  amountCents: number,
+  resolved: FxRateResult | null,
+  targetCurrency: string,
+): FxSnapshot {
+  if (resolved) {
+    const converted = convertMinorUnits(amountCents, resolved.rate);
+    if (Number.isSafeInteger(converted) && Math.abs(converted) <= MAX_SAFE_INT32_CENTS) {
+      return {
+        convertedAmountCents: converted,
+        convertedCurrency: targetCurrency,
+        fxRate: resolved.rate,
+        fxRateDate: resolved.effectiveDate,
+      };
+    }
+  }
+
+  return {
+    convertedAmountCents: null,
+    convertedCurrency: null,
+    fxRate: null,
+    fxRateDate: null,
+  };
+}
+
+/** Resolves a historical FX conversion snapshot for a single expense item. */
+export async function resolveSingleFxSnapshot(
+  item: FxSnapshotItem,
+  targetCurrencyInput: string,
+  deps: FxDependencies = {},
+): Promise<FxSnapshot> {
+  const targetCurrency = normalizeCurrency(targetCurrencyInput);
+  const itemCurrency = normalizeCurrency(item.currency);
+
+  if (itemCurrency === targetCurrency) {
+    return {
+      convertedAmountCents: item.amountCents,
+      convertedCurrency: targetCurrency,
+      fxRate: "1",
+      fxRateDate: item.occurredDate,
+    };
+  }
+
+  const resolved = await getHistoricalRate(item.occurredDate, itemCurrency, targetCurrency, deps);
+  return toFxSnapshot(item.amountCents, resolved, targetCurrency);
+}
+
+/**
+ * Resolves historical FX snapshots for a batch of items using DB-first range lookup,
+ * binary search on pre-sorted dates, and deduplicated bounded-concurrency fallbacks.
+ */
+export async function resolveFxSnapshots(
+  items: readonly FxSnapshotItem[],
+  targetCurrencyInput: string,
+  deps: FxDependencies = {},
+): Promise<FxSnapshot[]> {
+  if (items.length === 0) {
+    return [];
+  }
+
+  const targetCurrency = normalizeCurrency(targetCurrencyInput);
+  const requestedDatesByCurrency = new Map<string, Set<string>>();
+  let minDate: string | null = null;
+  let maxDate: string | null = null;
+
+  for (const item of items) {
+    const ccy = normalizeCurrency(item.currency);
+    if (ccy === targetCurrency) {
+      continue;
+    }
+    let datesForCcy = requestedDatesByCurrency.get(ccy);
+    if (!datesForCcy) {
+      datesForCcy = new Set<string>();
+      requestedDatesByCurrency.set(ccy, datesForCcy);
+    }
+    datesForCcy.add(item.occurredDate);
+    if (minDate === null || item.occurredDate < minDate) {
+      minDate = item.occurredDate;
+    }
+    if (maxDate === null || item.occurredDate > maxDate) {
+      maxDate = item.occurredDate;
+    }
+  }
+
+  const requestedDatesLists = new Map<string, string[]>();
+  for (const [ccy, dateSet] of requestedDatesByCurrency) {
+    requestedDatesLists.set(ccy, Array.from(dateSet));
+  }
+
+  const rangeMap =
+    requestedDatesLists.size > 0 && minDate !== null && maxDate !== null
+      ? await getHistoricalRatesRange(
+          minDate,
+          maxDate,
+          Array.from(requestedDatesLists.keys()),
+          targetCurrency,
+          deps,
+          requestedDatesLists,
+        )
+      : new Map<string, Map<string, FxRateResult>>();
+
+  const snapshots: Array<FxSnapshot | null> = Array.from({ length: items.length }, () => null);
+  const missedIndices: Array<{ index: number; key: string; amountCents: number }> = [];
+  const uniqueMisses = new Map<string, { occurredDate: string; currency: string }>();
+
+  for (const [i, item] of items.entries()) {
+    const itemCurrency = normalizeCurrency(item.currency);
+
+    if (itemCurrency === targetCurrency) {
+      snapshots[i] = {
+        convertedAmountCents: item.amountCents,
+        convertedCurrency: targetCurrency,
+        fxRate: "1",
+        fxRateDate: item.occurredDate,
+      };
+      continue;
+    }
+
+    const currencyMap = rangeMap.get(itemCurrency);
+    const nearest = currencyMap ? findNearestRateInMap(currencyMap, item.occurredDate) : null;
+    if (nearest) {
+      snapshots[i] = toFxSnapshot(item.amountCents, nearest, targetCurrency);
+      continue;
+    }
+
+    const missKey = `${item.occurredDate}|${itemCurrency}`;
+    missedIndices.push({ index: i, key: missKey, amountCents: item.amountCents });
+    if (!uniqueMisses.has(missKey)) {
+      uniqueMisses.set(missKey, { occurredDate: item.occurredDate, currency: itemCurrency });
+    }
+  }
+
+  if (uniqueMisses.size > 0) {
+    const missEntries = Array.from(uniqueMisses.entries());
+    const fallbackResults = new Map<string, FxRateResult | null>();
+    let cursor = 0;
+
+    const workerCount = Math.min(FALLBACK_CONCURRENCY, missEntries.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < missEntries.length) {
+          const currentIdx = cursor;
+          cursor += 1;
+          const entry = missEntries[currentIdx];
+          if (!entry) {
+            break;
+          }
+          const [key, pair] = entry;
+          const resolved = await getHistoricalRate(
+            pair.occurredDate,
+            pair.currency,
+            targetCurrency,
+            deps,
+          );
+          fallbackResults.set(key, resolved);
+        }
+      }),
+    );
+
+    for (const miss of missedIndices) {
+      const resolved = fallbackResults.get(miss.key) ?? null;
+      snapshots[miss.index] = toFxSnapshot(miss.amountCents, resolved, targetCurrency);
+    }
+  }
+
+  return snapshots.map(
+    (snapshot) =>
+      snapshot ?? {
+        convertedAmountCents: null,
+        convertedCurrency: null,
+        fxRate: null,
+        fxRateDate: null,
+      },
+  );
 }

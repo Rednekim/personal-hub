@@ -86,13 +86,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android platform 36 and build-tools 35.0.0
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Install Android platform 36 and build-tools 36.0.0
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.9.4"
           cache-provider: basic
 
       - name: Decode signing keystore
@@ -124,10 +124,10 @@ jobs:
           fi
           cp "$APK_SOURCE" "$APK_DEST"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          "${SDK_ROOT}/build-tools/35.0.0/apksigner" verify --print-certs "$APK_DEST"
+          "${SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs "$APK_DEST"
 
       - name: Upload APK workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: personal-hub-apk-${{ steps.version.outputs.version_name }}
           path: ${{ runner.temp }}/personal-hub.apk

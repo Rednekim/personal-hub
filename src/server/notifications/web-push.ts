@@ -1,6 +1,9 @@
 import { env } from "@/lib/env";
 import { logger } from "@/server/logger";
 
+const PUSH_FETCH_TIMEOUT_MS = 8_000;
+const vapidKeyCache = new Map<string, Promise<CryptoKey>>();
+
 export interface PushDeliveryOutcome {
   mode: "live" | "preview";
   status: "sent" | "logged" | "failed";
@@ -29,12 +32,16 @@ function base64UrlDecode(input: string): Uint8Array {
   return bytes;
 }
 
-async function createVapidJwt(
-  audience: string,
-  subject: string,
+function getVapidSigningKey(
   publicKeyBase64Url: string,
   privateKeyBase64Url: string,
-): Promise<string> {
+): Promise<CryptoKey> {
+  const cacheKey = `${publicKeyBase64Url}:${privateKeyBase64Url}`;
+  const cached = vapidKeyCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const pubRaw = base64UrlDecode(publicKeyBase64Url);
   // Uncompressed P-256 point: 0x04 || X(32) || Y(32)
   const x = base64UrlEncode(pubRaw.subarray(1, 33));
@@ -48,13 +55,24 @@ async function createVapidJwt(
     d: privateKeyBase64Url,
   };
 
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["sign"],
-  );
+  const keyPromise = crypto.subtle
+    .importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"])
+    .catch((error) => {
+      vapidKeyCache.delete(cacheKey);
+      throw error;
+    });
+
+  vapidKeyCache.set(cacheKey, keyPromise);
+  return keyPromise;
+}
+
+async function createVapidJwt(
+  audience: string,
+  subject: string,
+  publicKeyBase64Url: string,
+  privateKeyBase64Url: string,
+): Promise<string> {
+  const key = await getVapidSigningKey(publicKeyBase64Url, privateKeyBase64Url);
 
   const header = base64UrlEncode(
     new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })),
@@ -95,6 +113,11 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
     const subject = env.VAPID_SUBJECT ?? "mailto:hello@personalhub.local";
     const jwt = await createVapidJwt(audience, subject, publicKey, privateKey);
 
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(PUSH_FETCH_TIMEOUT_MS)
+        : undefined;
+
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -102,6 +125,7 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
         Urgency: "normal",
         Authorization: `vapid t=${jwt}, k=${publicKey}`,
       },
+      ...(signal ? { signal } : {}),
     });
 
     if (!response.ok) {

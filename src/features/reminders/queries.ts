@@ -85,22 +85,58 @@ export async function getOverdueReminderCount(userId: string): Promise<number> {
 export async function getRemindersPageData(userId: string): Promise<RemindersPageData> {
   const [rawReminders, rawAlerts, rawAttachments, rawLogs, rawSubs] = await Promise.all([
     db
-      .select()
+      .select({
+        id: reminder.id,
+        title: reminder.title,
+        notes: reminder.notes,
+        kind: reminder.kind,
+        dueAt: reminder.dueAt,
+        status: reminder.status,
+        notifyEmail: reminder.notifyEmail,
+        notifyPush: reminder.notifyPush,
+        completedAt: reminder.completedAt,
+        createdAt: reminder.createdAt,
+      })
       .from(reminder)
       .where(eq(reminder.userId, userId))
       .orderBy(asc(reminder.dueAt), desc(reminder.createdAt)),
     db
-      .select()
+      .select({
+        id: reminderAlert.id,
+        reminderId: reminderAlert.reminderId,
+        offsetValue: reminderAlert.offsetValue,
+        offsetUnit: reminderAlert.offsetUnit,
+        label: reminderAlert.label,
+        triggerAt: reminderAlert.triggerAt,
+        sentAt: reminderAlert.sentAt,
+      })
       .from(reminderAlert)
       .where(eq(reminderAlert.userId, userId))
       .orderBy(asc(reminderAlert.triggerAt)),
     db
-      .select()
+      .select({
+        id: reminderAttachment.id,
+        reminderId: reminderAttachment.reminderId,
+        filename: reminderAttachment.filename,
+        contentType: reminderAttachment.contentType,
+        sizeBytes: reminderAttachment.sizeBytes,
+        createdAt: reminderAttachment.createdAt,
+      })
       .from(reminderAttachment)
       .where(eq(reminderAttachment.userId, userId))
       .orderBy(desc(reminderAttachment.createdAt)),
     db
-      .select()
+      .select({
+        id: notificationLog.id,
+        reminderId: notificationLog.reminderId,
+        channel: notificationLog.channel,
+        mode: notificationLog.mode,
+        status: notificationLog.status,
+        recipient: notificationLog.recipient,
+        subject: notificationLog.subject,
+        bodyPreview: notificationLog.bodyPreview,
+        createdAt: notificationLog.createdAt,
+      })
       .from(notificationLog)
       .where(eq(notificationLog.userId, userId))
       .orderBy(desc(notificationLog.createdAt))
