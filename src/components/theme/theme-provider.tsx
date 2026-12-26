@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+import { readStorageItem, writeStorageItem } from "@/lib/browser-storage";
+
 import {
   isThemeMode,
   type ResolvedTheme,
@@ -31,19 +33,12 @@ let memoryTheme: ThemeMode | null = null;
 let activeMediaQuery: MediaQueryList | null = null;
 
 function readStoredTheme(): ThemeMode {
-  if (typeof window === "undefined") {
-    return memoryTheme ?? "system";
+  const stored = readStorageItem(THEME_STORAGE_KEY);
+  if (isThemeMode(stored)) {
+    memoryTheme = stored;
+    return stored;
   }
-  try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (isThemeMode(stored)) {
-      memoryTheme = stored;
-      return stored;
-    }
-    return memoryTheme ?? "system";
-  } catch {
-    return memoryTheme ?? "system";
-  }
+  return memoryTheme ?? "system";
 }
 
 function readPrefersDark(): boolean {
@@ -143,11 +138,7 @@ function updateThemePreference(mode: ThemeMode): void {
 
   const persistAndCommit = (sync: boolean) => {
     memoryTheme = mode;
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-    } catch {
-      // Storage may be unavailable in restricted contexts; memoryTheme preserves state.
-    }
+    writeStorageItem(THEME_STORAGE_KEY, mode);
     cachedSnapshot = { theme: mode, resolvedTheme };
     applyThemeToDocument(resolvedTheme);
     if (sync) {

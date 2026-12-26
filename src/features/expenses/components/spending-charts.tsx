@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { CHART_TONAL_VARS, getCategoryLabel } from "@/features/expenses/lib/display";
 import type {
   BreakdownItem,
   ExpenseBreakdownBy,
@@ -26,15 +27,6 @@ interface SpendingChartsProps {
   onUpdateParams: (updates: Record<string, string | undefined>) => void;
 }
 
-const TONAL_CHART_VARS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--chart-6)",
-] as const;
-
 /** Spending trend and category/merchant breakdown with local card header controls. */
 export function SpendingCharts({
   periodSeries,
@@ -48,7 +40,6 @@ export function SpendingCharts({
   onUpdateParams,
 }: SpendingChartsProps) {
   const { locale, t } = useLocale();
-  const categoryLabels = t.categories as Record<string, string>;
 
   const defaultSelectedKey =
     periodSeries.find((item) => item.isPeak)?.key ?? periodSeries[0]?.key ?? null;
@@ -255,13 +246,13 @@ export function SpendingCharts({
             <ul className="space-y-1.5">
               {visibleBreakdown.map((item, idx) => {
                 const barColor =
-                  TONAL_CHART_VARS[Math.min(idx, TONAL_CHART_VARS.length - 1)] ?? "var(--chart-2)";
+                  CHART_TONAL_VARS[Math.min(idx, CHART_TONAL_VARS.length - 1)] ?? "var(--chart-2)";
                 const isActive =
                   (breakdownBy === "category" && activeCategory === item.label) ||
                   (breakdownBy === "merchant" && activeMerchant === item.label);
                 const displayLabel =
                   breakdownBy === "category"
-                    ? (categoryLabels[item.label] ?? item.label)
+                    ? getCategoryLabel(item.label, t.categories)
                     : item.label;
 
                 return (
