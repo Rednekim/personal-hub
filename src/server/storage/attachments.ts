@@ -1,7 +1,16 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+
+interface R2ObjectBodyLike {
+  body: ReadableStream<Uint8Array>;
+  size?: number;
+  httpEtag?: string;
+  arrayBuffer: () => Promise<ArrayBuffer>;
+}
 
 interface R2BucketLike {
   put: (
@@ -9,8 +18,14 @@ interface R2BucketLike {
     value: ArrayBuffer | ArrayBufferView | string,
     options?: { httpMetadata?: { contentType?: string } },
   ) => Promise<unknown>;
-  get: (key: string) => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> } | null>;
+  get: (key: string) => Promise<R2ObjectBodyLike | null>;
   delete: (key: string) => Promise<void>;
+}
+
+export interface AttachmentStreamResult {
+  body: ReadableStream<Uint8Array>;
+  size?: number;
+  etag?: string;
 }
 
 function sanitizeStorageKey(key: string): string {
@@ -85,6 +100,37 @@ export async function getAttachmentObject(key: string): Promise<Uint8Array | nul
   try {
     const buffer = await readFile(localFilePath(safeKey));
     return new Uint8Array(buffer);
+  } catch {
+    return null;
+  }
+}
+
+/** Streams an attachment directly from Cloudflare R2 EU or local .data/attachments/ without buffering. */
+export async function getAttachmentStream(key: string): Promise<AttachmentStreamResult | null> {
+  const safeKey = sanitizeStorageKey(key);
+  const bucket = await resolveR2Bucket();
+  if (bucket) {
+    const object = await bucket.get(safeKey);
+    if (!object) {
+      return null;
+    }
+    return {
+      body: object.body,
+      size: object.size,
+      etag: object.httpEtag,
+    };
+  }
+
+  try {
+    const target = localFilePath(safeKey);
+    const info = await stat(target);
+    const etag = `W/"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
+    const body = Readable.toWeb(createReadStream(target)) as ReadableStream<Uint8Array>;
+    return {
+      body,
+      size: info.size,
+      etag,
+    };
   } catch {
     return null;
   }

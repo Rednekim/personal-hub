@@ -25,6 +25,7 @@ vi.mock("@/server/auth", () => ({
       setPassword: setPasswordMock,
     },
   },
+  getServerSession: getSessionMock,
 }));
 
 vi.mock("@/server/logger", () => ({

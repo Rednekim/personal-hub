@@ -2,23 +2,51 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 
-import { auth } from "@/server/auth";
+import { type ActionResult, requireActionSession } from "@/server/action-utils";
 import { db } from "@/server/db";
 import { pushSubscription, reminder, reminderAlert, reminderAttachment } from "@/server/db/schema";
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject, putAttachmentObject } from "@/server/storage/attachments";
 
 import { dispatchPendingDueAlerts, dispatchTestNotificationForReminder } from "./dispatch";
-import { type AlertOffsetInput, pushSubscriptionInputSchema, type ReminderKind } from "./schemas";
 import {
+  type AlertOffsetInput,
+  attachmentIdSchema,
+  pushSubscriptionInputSchema,
+  reminderIdSchema,
+  type ReminderKind,
+  toggleReminderStatusSchema,
+} from "./schemas";
+import {
+  type PreparedReminderPlan,
   prepareReminderPlan,
   ReminderValidationError,
   validateAttachmentMetadata,
 } from "./service";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type { ActionResult };
+
+function parseReminderFormData(formData: FormData): PreparedReminderPlan {
+  const alertsRaw = String(formData.get("alertsJson") ?? "[]");
+  let parsedAlerts: AlertOffsetInput[];
+  try {
+    parsedAlerts = JSON.parse(alertsRaw) as AlertOffsetInput[];
+  } catch {
+    throw new ReminderValidationError("Invalid alert schedule payload.");
+  }
+
+  return prepareReminderPlan({
+    title: String(formData.get("title") ?? ""),
+    notes: String(formData.get("notes") ?? ""),
+    kind: String(formData.get("kind") ?? "deadline") as ReminderKind,
+    dueDate: String(formData.get("dueDate") ?? ""),
+    dueTime: String(formData.get("dueTime") ?? "09:00"),
+    alerts: parsedAlerts,
+    notifyEmail: formData.get("notifyEmail") === "true",
+    notifyPush: formData.get("notifyPush") === "true",
+  });
+}
 
 async function saveAttachmentForReminder(params: {
   userId: string;
@@ -57,38 +85,52 @@ export async function createReminderAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Sign in to create reminders." };
+    const authResult = await requireActionSession("Sign in to create reminders.");
+    if (!authResult.ok) {
+      return authResult;
     }
+    const userId = authResult.session.user.id;
 
-    const alertsRaw = String(formData.get("alertsJson") ?? "[]");
-    const parsedAlerts = JSON.parse(alertsRaw) as AlertOffsetInput[];
-
-    const plan = prepareReminderPlan({
-      title: String(formData.get("title") ?? ""),
-      notes: String(formData.get("notes") ?? ""),
-      kind: String(formData.get("kind") ?? "deadline") as ReminderKind,
-      dueDate: String(formData.get("dueDate") ?? ""),
-      dueTime: String(formData.get("dueTime") ?? "09:00"),
-      alerts: parsedAlerts,
-      notifyEmail: formData.get("notifyEmail") === "true",
-      notifyPush: formData.get("notifyPush") === "true",
-    });
+    const plan = parseReminderFormData(formData);
+    const reminderId = crypto.randomUUID();
 
     const attachmentFile = formData.get("attachment");
+    let preparedAttachment: {
+      id: string;
+      storageKey: string;
+      filename: string;
+      contentType: string;
+      sizeBytes: number;
+      bytes: Uint8Array;
+    } | null = null;
+
     if (attachmentFile instanceof File && attachmentFile.size > 0) {
       validateAttachmentMetadata({
         filename: attachmentFile.name,
         contentType: attachmentFile.type,
         sizeBytes: attachmentFile.size,
       });
+      const bytes = new Uint8Array(await attachmentFile.arrayBuffer());
+      const validated = validateAttachmentMetadata({
+        filename: attachmentFile.name,
+        contentType: attachmentFile.type,
+        sizeBytes: bytes.byteLength,
+      });
+      const attachmentId = crypto.randomUUID();
+      const safeFilename = validated.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+      preparedAttachment = {
+        id: attachmentId,
+        storageKey: `${userId}/${reminderId}/${attachmentId}-${safeFilename}`,
+        filename: validated.filename,
+        contentType: validated.contentType,
+        sizeBytes: validated.sizeBytes,
+        bytes,
+      };
     }
 
-    const reminderId = crypto.randomUUID();
     await db.insert(reminder).values({
       id: reminderId,
-      userId: session.user.id,
+      userId,
       title: plan.title,
       notes: plan.notes,
       kind: plan.kind,
@@ -98,26 +140,36 @@ export async function createReminderAction(
       notifyPush: plan.notifyPush,
     });
 
-    await db.insert(reminderAlert).values(
-      plan.alerts.map((alert) => ({
-        id: crypto.randomUUID(),
-        reminderId,
-        userId: session.user.id,
-        offsetValue: alert.offsetValue,
-        offsetUnit: alert.offsetUnit,
-        label: alert.label,
-        triggerAt: alert.triggerAt,
-      })),
-    );
+    await Promise.all([
+      db.insert(reminderAlert).values(
+        plan.alerts.map((alert) => ({
+          id: crypto.randomUUID(),
+          reminderId,
+          userId,
+          offsetValue: alert.offsetValue,
+          offsetUnit: alert.offsetUnit,
+          label: alert.label,
+          triggerAt: alert.triggerAt,
+        })),
+      ),
+      preparedAttachment
+        ? putAttachmentObject(
+            preparedAttachment.storageKey,
+            preparedAttachment.bytes,
+            preparedAttachment.contentType,
+          )
+        : Promise.resolve(),
+    ]);
 
-    if (attachmentFile instanceof File && attachmentFile.size > 0) {
-      const bytes = new Uint8Array(await attachmentFile.arrayBuffer());
-      await saveAttachmentForReminder({
-        userId: session.user.id,
+    if (preparedAttachment) {
+      await db.insert(reminderAttachment).values({
+        id: preparedAttachment.id,
         reminderId,
-        filename: attachmentFile.name,
-        contentType: attachmentFile.type,
-        bytes,
+        userId,
+        storageKey: preparedAttachment.storageKey,
+        filename: preparedAttachment.filename,
+        contentType: preparedAttachment.contentType,
+        sizeBytes: preparedAttachment.sizeBytes,
       });
     }
 
@@ -137,41 +189,21 @@ export async function updateReminderAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
+    const userId = authResult.session.user.id;
 
-    const reminderId = String(formData.get("id") ?? "").trim();
-    if (!reminderId) {
+    const parsedId = reminderIdSchema.safeParse({ id: String(formData.get("id") ?? "") });
+    if (!parsedId.success) {
       return { ok: false, error: "Reminder not found." };
     }
+    const reminderId = parsedId.data.id;
 
-    const existing = await db
-      .select({ id: reminder.id })
-      .from(reminder)
-      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, session.user.id)))
-      .limit(1);
+    const plan = parseReminderFormData(formData);
 
-    if (!existing[0]) {
-      return { ok: false, error: "Reminder not found." };
-    }
-
-    const alertsRaw = String(formData.get("alertsJson") ?? "[]");
-    const parsedAlerts = JSON.parse(alertsRaw) as AlertOffsetInput[];
-
-    const plan = prepareReminderPlan({
-      title: String(formData.get("title") ?? ""),
-      notes: String(formData.get("notes") ?? ""),
-      kind: String(formData.get("kind") ?? "deadline") as ReminderKind,
-      dueDate: String(formData.get("dueDate") ?? ""),
-      dueTime: String(formData.get("dueTime") ?? "09:00"),
-      alerts: parsedAlerts,
-      notifyEmail: formData.get("notifyEmail") === "true",
-      notifyPush: formData.get("notifyPush") === "true",
-    });
-
-    await db
+    const updated = await db
       .update(reminder)
       .set({
         title: plan.title,
@@ -182,19 +214,22 @@ export async function updateReminderAction(
         notifyPush: plan.notifyPush,
         updatedAt: new Date(),
       })
-      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, session.user.id)));
+      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, userId)))
+      .returning({ id: reminder.id });
+
+    if (!updated[0]) {
+      return { ok: false, error: "Reminder not found." };
+    }
 
     await db
       .delete(reminderAlert)
-      .where(
-        and(eq(reminderAlert.reminderId, reminderId), eq(reminderAlert.userId, session.user.id)),
-      );
+      .where(and(eq(reminderAlert.reminderId, reminderId), eq(reminderAlert.userId, userId)));
 
     await db.insert(reminderAlert).values(
       plan.alerts.map((alert) => ({
         id: crypto.randomUUID(),
         reminderId,
-        userId: session.user.id,
+        userId,
         offsetValue: alert.offsetValue,
         offsetUnit: alert.offsetUnit,
         label: alert.label,
@@ -219,22 +254,27 @@ export async function toggleReminderStatusAction(input: {
   status: "active" | "completed";
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
+    }
+
+    const parsed = toggleReminderStatusSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid reminder status update." };
     }
 
     await db
       .update(reminder)
       .set({
-        status: input.status,
-        completedAt: input.status === "completed" ? new Date() : null,
+        status: parsed.data.status,
+        completedAt: parsed.data.status === "completed" ? new Date() : null,
         updatedAt: new Date(),
       })
-      .where(and(eq(reminder.id, input.id), eq(reminder.userId, session.user.id)));
+      .where(and(eq(reminder.id, parsed.data.id), eq(reminder.userId, authResult.session.user.id)));
 
     revalidatePath("/reminders");
-    return { ok: true, data: { id: input.id } };
+    return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.toggle_failed", { error });
     return { ok: false, error: "Could not update reminder status." };
@@ -246,18 +286,24 @@ export async function deleteReminderAction(input: {
   id: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
+
+    const parsed = reminderIdSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid reminder ID." };
+    }
+    const userId = authResult.session.user.id;
 
     const attachments = await db
       .select({ storageKey: reminderAttachment.storageKey })
       .from(reminderAttachment)
       .where(
         and(
-          eq(reminderAttachment.reminderId, input.id),
-          eq(reminderAttachment.userId, session.user.id),
+          eq(reminderAttachment.reminderId, parsed.data.id),
+          eq(reminderAttachment.userId, userId),
         ),
       );
 
@@ -265,10 +311,10 @@ export async function deleteReminderAction(input: {
 
     await db
       .delete(reminder)
-      .where(and(eq(reminder.id, input.id), eq(reminder.userId, session.user.id)));
+      .where(and(eq(reminder.id, parsed.data.id), eq(reminder.userId, userId)));
 
     revalidatePath("/reminders");
-    return { ok: true, data: { id: input.id } };
+    return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.delete_failed", { error });
     return { ok: false, error: "Could not delete reminder." };
@@ -280,21 +326,24 @@ export async function uploadAttachmentAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string; filename: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
-    const reminderId = String(formData.get("reminderId") ?? "");
+    const parsedId = reminderIdSchema.safeParse({ id: String(formData.get("reminderId") ?? "") });
     const file = formData.get("file");
-    if (!reminderId || !(file instanceof File)) {
+    if (!parsedId.success || !(file instanceof File)) {
       return { ok: false, error: "Select an image or PDF file to attach." };
     }
+
+    const userId = authResult.session.user.id;
+    const reminderId = parsedId.data.id;
 
     const existing = await db
       .select({ id: reminder.id })
       .from(reminder)
-      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, session.user.id)))
+      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, userId)))
       .limit(1);
 
     if (!existing[0]) {
@@ -303,7 +352,7 @@ export async function uploadAttachmentAction(
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const saved = await saveAttachmentForReminder({
-      userId: session.user.id,
+      userId,
       reminderId,
       filename: file.name,
       contentType: file.type,
@@ -321,41 +370,40 @@ export async function uploadAttachmentAction(
   }
 }
 
-/** Deletes a single attachment from storage and the database. */
+/** Deletes a single attachment from the database and purges its storage object. */
 export async function deleteAttachmentAction(input: {
   id: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
-    const existing = await db
-      .select({
-        id: reminderAttachment.id,
-        storageKey: reminderAttachment.storageKey,
-      })
-      .from(reminderAttachment)
-      .where(
-        and(eq(reminderAttachment.id, input.id), eq(reminderAttachment.userId, session.user.id)),
-      )
-      .limit(1);
+    const parsed = attachmentIdSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid attachment ID." };
+    }
 
-    const record = existing[0];
+    const deleted = await db
+      .delete(reminderAttachment)
+      .where(
+        and(
+          eq(reminderAttachment.id, parsed.data.id),
+          eq(reminderAttachment.userId, authResult.session.user.id),
+        ),
+      )
+      .returning({ storageKey: reminderAttachment.storageKey });
+
+    const record = deleted[0];
     if (!record) {
       return { ok: false, error: "Attachment not found." };
     }
 
     await deleteAttachmentObject(record.storageKey);
-    await db
-      .delete(reminderAttachment)
-      .where(
-        and(eq(reminderAttachment.id, input.id), eq(reminderAttachment.userId, session.user.id)),
-      );
 
     revalidatePath("/reminders");
-    return { ok: true, data: { id: input.id } };
+    return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.attachment_delete_failed", { error });
     return { ok: false, error: "Could not delete attachment." };
@@ -370,9 +418,9 @@ export async function savePushSubscriptionAction(input: {
   userAgent?: string;
 }): Promise<ActionResult<{ saved: true; alreadyRegistered: boolean }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const parsed = pushSubscriptionInputSchema.safeParse(input);
@@ -384,7 +432,7 @@ export async function savePushSubscriptionAction(input: {
       .insert(pushSubscription)
       .values({
         id: crypto.randomUUID(),
-        userId: session.user.id,
+        userId: authResult.session.user.id,
         endpoint: parsed.data.endpoint,
         p256dh: parsed.data.p256dh,
         auth: parsed.data.auth,
@@ -408,12 +456,12 @@ export async function dispatchDueRemindersAction(): Promise<
   ActionResult<{ processed: number; emailCount: number; pushCount: number }>
 > {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
-    const summary = await dispatchPendingDueAlerts({ userId: session.user.id });
+    const summary = await dispatchPendingDueAlerts({ userId: authResult.session.user.id });
     revalidatePath("/reminders");
     return { ok: true, data: summary };
   } catch (error) {
@@ -427,15 +475,20 @@ export async function sendTestNotificationAction(input: {
   reminderId: string;
 }): Promise<ActionResult<{ emailCount: number; pushCount: number }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
+    }
+
+    const parsed = reminderIdSchema.safeParse({ id: input.reminderId });
+    if (!parsed.success) {
+      return { ok: false, error: "Invalid reminder ID." };
     }
 
     const outcome = await dispatchTestNotificationForReminder({
-      userId: session.user.id,
-      userEmail: session.user.email,
-      reminderId: input.reminderId,
+      userId: authResult.session.user.id,
+      userEmail: authResult.session.user.email,
+      reminderId: parsed.data.id,
     });
     revalidatePath("/reminders");
     return { ok: true, data: outcome };

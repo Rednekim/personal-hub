@@ -25,6 +25,18 @@ export interface DeliveryOutcome {
   status: "sent" | "logged" | "failed";
 }
 
+let cachedResendApiKey: string | null = null;
+let cachedResendClient: Resend | null = null;
+
+function getResendClient(apiKey: string): Resend {
+  if (cachedResendClient && cachedResendApiKey === apiKey) {
+    return cachedResendClient;
+  }
+  cachedResendApiKey = apiKey;
+  cachedResendClient = new Resend(apiKey);
+  return cachedResendClient;
+}
+
 /**
  * Sends a transactional reminder email via the official Resend SDK when RESEND_API_KEY is set.
  * Falls back to structured console logging + in-app preview mode when unset.
@@ -40,7 +52,7 @@ export async function sendReminderEmail(input: EmailDeliveryInput): Promise<Deli
   }
 
   const from = env.EMAIL_FROM ?? DEFAULT_EMAIL_FROM;
-  const resend = new Resend(apiKey);
+  const resend = getResendClient(apiKey);
 
   try {
     const payload = {

@@ -2,19 +2,21 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
-import type { z } from "zod";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
-import { auth } from "@/server/auth";
+import {
+  type ActionResult,
+  extractZodFieldErrors,
+  requireActionSession,
+} from "@/server/action-utils";
 import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 import {
-  convertMinorUnits,
-  getHistoricalRate,
-  getHistoricalRatesRange,
-  resolveRateFromRange,
+  type FxSnapshot,
+  MAX_SAFE_INT32_CENTS,
+  resolveFxSnapshots,
+  resolveSingleFxSnapshot,
 } from "@/server/fx/frankfurter";
 import { logger } from "@/server/logger";
 
@@ -27,9 +29,7 @@ import {
 } from "./schemas";
 import { prepareStatementImport } from "./service";
 
-export type ActionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+export type { ActionResult };
 
 export interface ImportOutcome {
   filename: string;
@@ -41,7 +41,7 @@ export interface ImportOutcome {
 }
 
 const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
-const MAX_AMOUNT_CENTS = 2_147_483_647;
+const INSERT_CHUNK_SIZE = 300;
 
 /** Parses a single manual amount string strictly, rejecting ambiguous multi-separator inputs. */
 function parseStrictAmountCents(raw: string): number | null {
@@ -55,18 +55,7 @@ function parseStrictAmountCents(raw: string): number | null {
     return null;
   }
   const cents = Math.round(value * 100);
-  return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_AMOUNT_CENTS ? cents : null;
-}
-
-function extractZodFieldErrors(error: z.ZodError): Record<string, string> {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path[0];
-    if (typeof key === "string" && !fieldErrors[key]) {
-      fieldErrors[key] = issue.message;
-    }
-  }
-  return fieldErrors;
+  return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_SAFE_INT32_CENTS ? cents : null;
 }
 
 async function getUserDefaultCurrency(userId: string): Promise<string> {
@@ -76,49 +65,6 @@ async function getUserDefaultCurrency(userId: string): Promise<string> {
     .where(eq(user.id, userId))
     .limit(1);
   return normalizeCurrency(rows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
-}
-
-interface FxSnapshot {
-  convertedAmountCents: number | null;
-  convertedCurrency: string | null;
-  fxRate: string | null;
-  fxRateDate: string | null;
-}
-
-async function resolveExpenseFxSnapshot(
-  occurredDate: string,
-  amountCents: number,
-  expenseCurrency: string,
-  userDefaultCurrency: string,
-): Promise<FxSnapshot> {
-  if (expenseCurrency === userDefaultCurrency) {
-    return {
-      convertedAmountCents: amountCents,
-      convertedCurrency: userDefaultCurrency,
-      fxRate: "1",
-      fxRateDate: occurredDate,
-    };
-  }
-
-  const resolved = await getHistoricalRate(occurredDate, expenseCurrency, userDefaultCurrency);
-  if (resolved) {
-    const converted = convertMinorUnits(amountCents, resolved.rate);
-    if (Number.isSafeInteger(converted) && converted <= MAX_AMOUNT_CENTS) {
-      return {
-        convertedAmountCents: converted,
-        convertedCurrency: userDefaultCurrency,
-        fxRate: resolved.rate,
-        fxRateDate: resolved.effectiveDate,
-      };
-    }
-  }
-
-  return {
-    convertedAmountCents: null,
-    convertedCurrency: null,
-    fxRate: null,
-    fxRateDate: null,
-  };
 }
 
 async function persistStatementImport(
@@ -148,56 +94,12 @@ async function persistStatementImport(
     };
   }
 
-  const foreignRows = rows.filter((row) => normalizeCurrency(row.currency) !== userDefaultCurrency);
-  const foreignCurrencies = Array.from(
-    new Set(foreignRows.map((row) => normalizeCurrency(row.currency))),
-  );
-
-  const rangeMap =
-    foreignRows.length > 0
-      ? await (() => {
-          const sortedDates = foreignRows
-            .map((row) => row.occurredDate)
-            .toSorted((a, b) => a.localeCompare(b));
-          const minDate = sortedDates[0] ?? new Date().toISOString().slice(0, 10);
-          const maxDate = sortedDates[sortedDates.length - 1] ?? minDate;
-          return getHistoricalRatesRange(minDate, maxDate, foreignCurrencies, userDefaultCurrency);
-        })()
-      : new Map();
-
-  const importValues = [];
+  const snapshots = await resolveFxSnapshots(rows, userDefaultCurrency);
   const importId = crypto.randomUUID();
-  for (const row of rows) {
-    const rowCurrency = normalizeCurrency(row.currency);
-    let convertedAmountCents: number | null = null;
-    let convertedCurrency: string | null = null;
-    let fxRate: string | null = null;
-    let fxRateDate: string | null = null;
 
-    if (rowCurrency === userDefaultCurrency) {
-      convertedAmountCents = row.amountCents;
-      convertedCurrency = userDefaultCurrency;
-      fxRate = "1";
-      fxRateDate = row.occurredDate;
-    } else {
-      const resolved = await resolveRateFromRange(
-        rangeMap,
-        row.occurredDate,
-        rowCurrency,
-        userDefaultCurrency,
-      );
-      if (resolved) {
-        const converted = convertMinorUnits(row.amountCents, resolved.rate);
-        if (Number.isSafeInteger(converted) && converted <= MAX_AMOUNT_CENTS) {
-          convertedAmountCents = converted;
-          convertedCurrency = userDefaultCurrency;
-          fxRate = resolved.rate;
-          fxRateDate = resolved.effectiveDate;
-        }
-      }
-    }
-
-    importValues.push({
+  const importValues = rows.map((row, index) => {
+    const snapshot = snapshots[index];
+    return {
       id: crypto.randomUUID(),
       userId,
       importId,
@@ -207,15 +109,15 @@ async function persistStatementImport(
       description: row.description,
       category: row.category,
       amountCents: row.amountCents,
-      currency: rowCurrency,
-      convertedAmountCents,
-      convertedCurrency,
-      fxRate,
-      fxRateDate,
+      currency: normalizeCurrency(row.currency),
+      convertedAmountCents: snapshot?.convertedAmountCents ?? null,
+      convertedCurrency: snapshot?.convertedCurrency ?? null,
+      fxRate: snapshot?.fxRate ?? null,
+      fxRateDate: snapshot?.fxRateDate ?? null,
       dedupeHash: row.dedupeHash,
       sourceLine: row.sourceLine ?? null,
-    });
-  }
+    };
+  });
 
   await db.insert(expenseImport).values({
     id: importId,
@@ -227,15 +129,19 @@ async function persistStatementImport(
     duplicateRows: 0,
   });
 
-  const inserted = await db
-    .insert(expense)
-    .values(importValues)
-    .onConflictDoNothing({
-      target: [expense.userId, expense.dedupeHash],
-    })
-    .returning({ id: expense.id });
+  let insertedRows = 0;
+  for (let i = 0; i < importValues.length; i += INSERT_CHUNK_SIZE) {
+    const chunk = importValues.slice(i, i + INSERT_CHUNK_SIZE);
+    const inserted = await db
+      .insert(expense)
+      .values(chunk)
+      .onConflictDoNothing({
+        target: [expense.userId, expense.dedupeHash],
+      })
+      .returning({ id: expense.id });
+    insertedRows += inserted.length;
+  }
 
-  const insertedRows = inserted.length;
   const duplicateRows = rows.length - insertedRows;
   const latestMonth =
     rows.map((row) => row.monthKey).toSorted((a, b) => b.localeCompare(a))[0] ?? null;
@@ -276,9 +182,9 @@ export async function importStatementAction(
   formData: FormData,
 ): Promise<ActionResult<ImportOutcome>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Sign in to import statements." };
+    const authResult = await requireActionSession("Sign in to import statements.");
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const file = formData.get("file");
@@ -296,7 +202,7 @@ export async function importStatementAction(
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return await persistStatementImport(session.user.id, file.name, bytes);
+    return await persistStatementImport(authResult.session.user.id, file.name, bytes);
   } catch (error) {
     logger.error("expenses.import_failed", { error });
     return { ok: false, error: "Could not process the uploaded statement." };
@@ -308,9 +214,9 @@ export async function createManualExpenseAction(
   input: CreateManualExpenseInput,
 ): Promise<ActionResult<{ id: string; monthKey: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const parsed = createManualExpenseSchema.safeParse(input);
@@ -330,24 +236,23 @@ export async function createManualExpenseAction(
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
-    const userDefaultCurrency = await getUserDefaultCurrency(session.user.id);
+    const userId = authResult.session.user.id;
+    const userDefaultCurrency = await getUserDefaultCurrency(userId);
     const expenseCurrency = normalizeCurrency(parsed.data.currency);
     const occurredDate = parsed.data.occurredDate;
     const monthKey = occurredDate.slice(0, 7);
     const merchant = parsed.data.merchant.trim();
     const description = parsed.data.description?.trim() || merchant;
 
-    const fx = await resolveExpenseFxSnapshot(
-      occurredDate,
-      parsedCents,
-      expenseCurrency,
+    const fx = await resolveSingleFxSnapshot(
+      { occurredDate, amountCents: parsedCents, currency: expenseCurrency },
       userDefaultCurrency,
     );
 
     const id = crypto.randomUUID();
     await db.insert(expense).values({
       id,
-      userId: session.user.id,
+      userId,
       importId: null,
       occurredDate,
       monthKey,
@@ -365,7 +270,7 @@ export async function createManualExpenseAction(
     });
 
     logger.info("expenses.manual_created", {
-      userId: session.user.id,
+      userId,
       expenseId: id,
       currency: expenseCurrency,
       defaultCurrency: userDefaultCurrency,
@@ -384,9 +289,9 @@ export async function updateExpenseAction(
   input: UpdateExpenseInput,
 ): Promise<ActionResult<{ id: string; monthKey: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const parsed = updateExpenseSchema.safeParse(input);
@@ -406,6 +311,7 @@ export async function updateExpenseAction(
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
+    const userId = authResult.session.user.id;
     const existingRows = await db
       .select({
         id: expense.id,
@@ -418,7 +324,7 @@ export async function updateExpenseAction(
         fxRateDate: expense.fxRateDate,
       })
       .from(expense)
-      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, session.user.id)))
+      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, userId)))
       .limit(1);
 
     const existing = existingRows[0];
@@ -426,7 +332,7 @@ export async function updateExpenseAction(
       return { ok: false, error: "Expense not found." };
     }
 
-    const userDefaultCurrency = await getUserDefaultCurrency(session.user.id);
+    const userDefaultCurrency = await getUserDefaultCurrency(userId);
     const expenseCurrency = normalizeCurrency(parsed.data.currency);
     const occurredDate = parsed.data.occurredDate;
     const monthKey = occurredDate.slice(0, 7);
@@ -441,10 +347,8 @@ export async function updateExpenseAction(
       existing.convertedAmountCents === null;
 
     const fx: FxSnapshot = needsFxRefresh
-      ? await resolveExpenseFxSnapshot(
-          occurredDate,
-          parsedCents,
-          expenseCurrency,
+      ? await resolveSingleFxSnapshot(
+          { occurredDate, amountCents: parsedCents, currency: expenseCurrency },
           userDefaultCurrency,
         )
       : {
@@ -469,10 +373,10 @@ export async function updateExpenseAction(
         fxRate: fx.fxRate,
         fxRateDate: fx.fxRateDate,
       })
-      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, session.user.id)));
+      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, userId)));
 
     logger.info("expenses.updated", {
-      userId: session.user.id,
+      userId,
       expenseId: parsed.data.id,
       currency: expenseCurrency,
       fxRefreshed: needsFxRefresh,
@@ -491,9 +395,9 @@ export async function deleteExpenseAction(input: {
   id: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const parsed = deleteExpenseSchema.safeParse(input);
@@ -503,7 +407,7 @@ export async function deleteExpenseAction(input: {
 
     await db
       .delete(expense)
-      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, session.user.id)));
+      .where(and(eq(expense.id, parsed.data.id), eq(expense.userId, authResult.session.user.id)));
 
     revalidatePath("/expenses");
     return { ok: true, data: { id: parsed.data.id } };
