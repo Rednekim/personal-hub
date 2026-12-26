@@ -1,10 +1,13 @@
 "use client";
 
-import "vanilla-cookieconsent/dist/cookieconsent.css";
 import { useEffect } from "react";
-import * as CookieConsent from "vanilla-cookieconsent";
 
-import { cookieConsentConfig } from "@/features/privacy/config";
+import { hasConsentCookie } from "@/features/privacy/lib/consent-storage";
+import {
+  isCookieConsentLoaded,
+  loadAndInitCookieConsent,
+  setLoadedCookieConsentLanguage,
+} from "@/features/privacy/lib/load-cookie-consent";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
 interface CookieConsentManagerProps {
@@ -24,15 +27,17 @@ export function CookieConsentManager({
     if (!enabled) {
       return;
     }
-    void CookieConsent.run({
-      ...cookieConsentConfig,
-      language: {
-        ...cookieConsentConfig.language,
-        default: locale,
-      },
-    }).then(() => {
-      void CookieConsent.setLanguage(locale, true);
-    });
+
+    if (isCookieConsentLoaded()) {
+      void setLoadedCookieConsentLanguage(locale).catch(() => undefined);
+      return;
+    }
+
+    if (hasConsentCookie()) {
+      return;
+    }
+
+    void loadAndInitCookieConsent(locale).catch(() => undefined);
   }, [enabled, locale]);
 
   return null;

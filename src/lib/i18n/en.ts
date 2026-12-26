@@ -428,7 +428,7 @@ export const enDictionary = {
     openInNewTab: "Open in new tab",
     download: "Download",
     removeAttachment: "Remove",
-    pdfUnavailable: "Inline PDF preview is unavailable in this browser.",
+    pdfPreviewHint: "Having trouble viewing this PDF?",
     openPrefix: "Open",
     deliveryTitle: "Email & push delivery",
     emailLive: "Active",

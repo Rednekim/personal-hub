@@ -431,7 +431,7 @@ export const itDictionary: Dictionary = {
     openInNewTab: "Apri in nuova scheda",
     download: "Scarica",
     removeAttachment: "Rimuovi",
-    pdfUnavailable: "Anteprima PDF non disponibile in questo browser.",
+    pdfPreviewHint: "Problemi a visualizzare questo PDF?",
     openPrefix: "Apri",
     deliveryTitle: "Invio email e push",
     emailLive: "Attiva",

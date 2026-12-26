@@ -147,24 +147,75 @@
   --cc-bg: var(--card);
   --cc-primary-color: var(--foreground);
   --cc-secondary-color: var(--muted-foreground);
+  --cc-link-color: var(--foreground);
+  --cc-modal-border-radius: var(--radius);
+  --cc-btn-border-radius: var(--radius);
   --cc-btn-primary-bg: var(--primary);
   --cc-btn-primary-color: var(--primary-foreground);
   --cc-btn-primary-border-color: var(--primary);
   --cc-btn-primary-hover-bg: var(--primary);
   --cc-btn-primary-hover-color: var(--primary-foreground);
+  --cc-btn-primary-hover-border-color: var(--primary);
   --cc-btn-secondary-bg: var(--secondary);
   --cc-btn-secondary-color: var(--secondary-foreground);
   --cc-btn-secondary-border-color: var(--border);
   --cc-btn-secondary-hover-bg: var(--muted);
   --cc-btn-secondary-hover-color: var(--foreground);
+  --cc-btn-secondary-hover-border-color: var(--input);
   --cc-separator-border-color: var(--border);
+  --cc-toggle-on-bg: var(--primary);
+  --cc-toggle-off-bg: var(--input);
+  --cc-toggle-on-knob-bg: var(--primary-foreground);
+  --cc-toggle-off-knob-bg: var(--card);
+  --cc-toggle-enabled-icon-color: var(--primary-foreground);
+  --cc-toggle-disabled-icon-color: var(--muted-foreground);
+  --cc-toggle-readonly-bg: var(--muted);
+  --cc-toggle-readonly-knob-bg: var(--muted-foreground);
+  --cc-toggle-readonly-knob-icon-color: var(--card);
   --cc-cookie-category-block-bg: var(--background);
   --cc-cookie-category-block-border: var(--border);
   --cc-cookie-category-block-hover-bg: var(--muted);
   --cc-cookie-category-block-hover-border: var(--input);
+  --cc-cookie-category-expanded-block-bg: var(--background);
+  --cc-cookie-category-expanded-block-hover-bg: var(--muted);
   --cc-footer-bg: var(--background);
   --cc-footer-color: var(--muted-foreground);
   --cc-footer-border-color: var(--border);
+}
+
+#cc-main .cm .cm__btn,
+#cc-main .pm .pm__btn,
+#cc-main .pm .pm__close-btn {
+  border-radius: 9999px;
+}
+
+#cc-main .pm.pm--box {
+  height: auto;
+  max-height: 85vh;
+}
+
+#cc-main .pm .pm__body {
+  flex: 0 1 auto;
+}
+
+@media screen and (max-width: 640px) {
+  #cc-main .pm.pm--box {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+}
+
+html.show--preferences #cc-main .cm-wrapper {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+html.show--preferences #cc-main .cm-wrapper.cc--anim .cm {
+  visibility: hidden !important;
 }
 
 @keyframes nav-icon-spring {
