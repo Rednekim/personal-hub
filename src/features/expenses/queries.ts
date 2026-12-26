@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
@@ -8,6 +8,7 @@ import { expense, expenseImport, user } from "@/server/db/schema";
 import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ExpenseTab } from "./schemas";
 import {
   buildBreakdown,
+  buildMonthlyPeriodSeriesFromAggregates,
   buildPeriodSeries,
   type CategoryCount,
   computeCategoryCounts,
@@ -16,7 +17,9 @@ import {
   type ExpenseImportRecord,
   type ExpenseRecord,
   filterExpensesList,
+  getPreviousMonthKey,
   type MonthDelta,
+  type MonthlyExpenseAggregateRow,
   resolveActiveMonth,
   sortExpensesList,
 } from "./service";
@@ -43,6 +46,10 @@ export interface ExpensesPageData {
   recentImports: ExpenseImportRecord[];
 }
 
+function escapeIlikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 /** Queries and aggregates a user's expenses for the Expenses overview page. */
 export async function getExpensesPageData(
   userId: string,
@@ -58,12 +65,109 @@ export async function getExpensesPageData(
   },
   locale: AppLocale = DEFAULT_LOCALE,
 ): Promise<ExpensesPageData> {
-  const [userRows, rawExpenses, rawImports] = await Promise.all([
+  const [userRows, distinctMonthRows, rawImports] = await Promise.all([
     db
       .select({ defaultCurrency: user.defaultCurrency })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1),
+    db
+      .selectDistinct({ monthKey: expense.monthKey })
+      .from(expense)
+      .where(eq(expense.userId, userId))
+      .orderBy(desc(expense.monthKey)),
+    db
+      .select({
+        id: expenseImport.id,
+        filename: expenseImport.filename,
+        fileType: expenseImport.fileType,
+        totalRows: expenseImport.totalRows,
+        insertedRows: expenseImport.insertedRows,
+        duplicateRows: expenseImport.duplicateRows,
+        createdAt: expenseImport.createdAt,
+      })
+      .from(expenseImport)
+      .where(eq(expenseImport.userId, userId))
+      .orderBy(desc(expenseImport.createdAt))
+      .limit(6),
+  ]);
+
+  const defaultCurrency = normalizeCurrency(userRows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
+  const monthsWithData = Array.from(new Set(distinctMonthRows.map((row) => row.monthKey))).toSorted(
+    (a, b) => b.localeCompare(a),
+  );
+
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const { activeMonth, isLatestActiveFallback } = resolveActiveMonth(
+    monthsWithData,
+    filters.month,
+    currentMonth,
+  );
+
+  const availableMonths = Array.from(new Set([...monthsWithData, activeMonth])).toSorted((a, b) =>
+    b.localeCompare(a),
+  );
+
+  const recentImports: ExpenseImportRecord[] = rawImports.map((imp) => ({
+    ...imp,
+    createdAt: imp.createdAt.toISOString(),
+  }));
+
+  if (monthsWithData.length === 0) {
+    const emptySummary = computeCurrencySummary([], defaultCurrency);
+    return {
+      defaultCurrency,
+      activeMonth,
+      isLatestActiveFallback,
+      availableMonths,
+      activeTab: filters.tab,
+      sort: filters.sort,
+      groupBy: filters.groupBy,
+      breakdownBy: filters.breakdownBy,
+      categoriesPresent: [],
+      allExpensesCount: 0,
+      filteredExpenses: [],
+      monthSummary: emptySummary,
+      summary: emptySummary,
+      monthDelta: null,
+      periodSeries: buildPeriodSeries({
+        allExpenses: [],
+        activeMonth,
+        groupBy: filters.groupBy,
+        primaryCurrency: emptySummary.primaryCurrency,
+        locale,
+      }),
+      breakdown: [],
+      filteredBreakdown: [],
+      categoryBreakdown: [],
+      recentImports,
+    };
+  }
+
+  const previousMonth = getPreviousMonthKey(activeMonth);
+  const targetMonths = previousMonth ? [activeMonth, previousMonth] : [activeMonth];
+
+  const monthlyWhereClauses = [eq(expense.userId, userId)];
+  if (filters.category) {
+    monthlyWhereClauses.push(eq(expense.category, filters.category));
+  }
+  if (filters.merchant) {
+    monthlyWhereClauses.push(eq(expense.merchant, filters.merchant));
+  }
+  const trimmedQ = filters.q?.trim();
+  if (trimmedQ) {
+    const pattern = `%${escapeIlikePattern(trimmedQ)}%`;
+    const searchPredicate = or(
+      ilike(expense.merchant, pattern),
+      ilike(expense.description, pattern),
+      ilike(expense.category, pattern),
+    );
+    if (searchPredicate) {
+      monthlyWhereClauses.push(searchPredicate);
+    }
+  }
+
+  const [rawScopedExpenses, totalCountRows, monthlyAggregates] = await Promise.all([
     db
       .select({
         id: expense.id,
@@ -81,56 +185,47 @@ export async function getExpensesPageData(
         createdAt: expense.createdAt,
       })
       .from(expense)
-      .where(eq(expense.userId, userId))
+      .where(and(eq(expense.userId, userId), inArray(expense.monthKey, targetMonths)))
       .orderBy(desc(expense.occurredDate), desc(expense.createdAt)),
-    db
-      .select({
-        id: expenseImport.id,
-        filename: expenseImport.filename,
-        fileType: expenseImport.fileType,
-        totalRows: expenseImport.totalRows,
-        insertedRows: expenseImport.insertedRows,
-        duplicateRows: expenseImport.duplicateRows,
-        createdAt: expenseImport.createdAt,
-      })
-      .from(expenseImport)
-      .where(eq(expenseImport.userId, userId))
-      .orderBy(desc(expenseImport.createdAt))
-      .limit(8),
+    db.select({ value: count() }).from(expense).where(eq(expense.userId, userId)),
+    filters.groupBy === "month"
+      ? db
+          .select({
+            monthKey: expense.monthKey,
+            currency: expense.currency,
+            convertedCurrency: expense.convertedCurrency,
+            amountCentsSum: sql<number>`coalesce(sum(${expense.amountCents}), 0)::double precision`,
+            convertedAmountCentsSum: sql<number>`coalesce(sum(${expense.convertedAmountCents}), 0)::double precision`,
+            convertedCount: sql<number>`count(${expense.convertedAmountCents})::integer`,
+            rowCount: count(),
+          })
+          .from(expense)
+          .where(and(...monthlyWhereClauses))
+          .groupBy(
+            expense.monthKey,
+            expense.currency,
+            expense.convertedCurrency,
+            sql`${expense.convertedAmountCents} is not null`,
+          )
+          .orderBy(desc(expense.monthKey))
+      : Promise.resolve<MonthlyExpenseAggregateRow[]>([]),
   ]);
 
-  const allExpenses: ExpenseRecord[] = rawExpenses.map((row) => ({
+  const scopedExpenses: ExpenseRecord[] = rawScopedExpenses.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
   }));
 
-  const monthsWithData = Array.from(new Set(allExpenses.map((row) => row.monthKey))).toSorted(
-    (a, b) => b.localeCompare(a),
-  );
-
-  const currentMonth = new Date().toISOString().slice(0, 7);
-  const { activeMonth, isLatestActiveFallback } = resolveActiveMonth(
-    monthsWithData,
-    filters.month,
-    currentMonth,
-  );
-
-  const availableMonths = Array.from(new Set([...monthsWithData, activeMonth])).toSorted((a, b) =>
-    b.localeCompare(a),
-  );
-
-  const monthScopeUnfiltered = filterExpensesList(allExpenses, {
+  const monthScopeUnfiltered = filterExpensesList(scopedExpenses, {
     monthKey: activeMonth,
   });
 
-  const monthFilteredRaw = filterExpensesList(allExpenses, {
+  const monthFilteredRaw = filterExpensesList(scopedExpenses, {
     monthKey: activeMonth,
     category: filters.category,
     merchant: filters.merchant,
     q: filters.q,
   });
-
-  const defaultCurrency = normalizeCurrency(userRows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
 
   const monthSummary = computeCurrencySummary(monthScopeUnfiltered, defaultCurrency);
   const summary = computeCurrencySummary(monthFilteredRaw, defaultCurrency);
@@ -141,26 +236,27 @@ export async function getExpensesPageData(
   );
 
   const monthDelta = computeMonthOverMonthDelta(
-    allExpenses,
+    scopedExpenses,
     activeMonth,
     monthSummary.primaryTotalCents,
     monthSummary.primaryCurrency,
   );
 
-  const periodSeries = buildPeriodSeries({
-    allExpenses:
-      filters.category || filters.merchant || filters.q
-        ? filterExpensesList(allExpenses, {
-            category: filters.category,
-            merchant: filters.merchant,
-            q: filters.q,
-          })
-        : allExpenses,
-    activeMonth,
-    groupBy: filters.groupBy,
-    primaryCurrency: summary.primaryCurrency,
-    locale,
-  });
+  const periodSeries =
+    filters.groupBy === "month"
+      ? buildMonthlyPeriodSeriesFromAggregates({
+          aggregates: monthlyAggregates,
+          activeMonth,
+          primaryCurrency: summary.primaryCurrency,
+          locale,
+        })
+      : buildPeriodSeries({
+          allExpenses: monthFilteredRaw,
+          activeMonth,
+          groupBy: "week",
+          primaryCurrency: summary.primaryCurrency,
+          locale,
+        });
 
   const breakdown = buildBreakdown(
     monthScopeUnfiltered,
@@ -191,7 +287,7 @@ export async function getExpensesPageData(
     groupBy: filters.groupBy,
     breakdownBy: filters.breakdownBy,
     categoriesPresent,
-    allExpensesCount: allExpenses.length,
+    allExpensesCount: Number(totalCountRows[0]?.value ?? scopedExpenses.length),
     filteredExpenses,
     monthSummary,
     summary,
@@ -200,9 +296,6 @@ export async function getExpensesPageData(
     breakdown,
     filteredBreakdown,
     categoryBreakdown,
-    recentImports: rawImports.map((imp) => ({
-      ...imp,
-      createdAt: imp.createdAt.toISOString(),
-    })),
+    recentImports,
   };
 }

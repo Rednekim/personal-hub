@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const {
+  mockGetSession,
+  mockHeaders,
+  mockRevalidatePath,
+  mockSelectRows,
+  mockExecute,
+  mockUpdateSet,
+  mockResolveFxSnapshots,
+  mockLogger,
+} = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+  mockHeaders: vi.fn(),
+  mockRevalidatePath: vi.fn(),
+  mockSelectRows: [] as unknown[][],
+  mockExecute: vi.fn(),
+  mockUpdateSet: vi.fn(),
+  mockResolveFxSnapshots: vi.fn(),
+  mockLogger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
+
+vi.mock("@/server/auth", () => ({
+  auth: {
+    api: {
+      getSession: mockGetSession,
+      deleteUser: vi.fn(),
+    },
+  },
+  getServerSession: mockGetSession,
+}));
+
+vi.mock("@/server/db", () => ({
+  db: {
+    select: () => ({
+      from: () => ({
+        where: () => Promise.resolve(mockSelectRows.shift() ?? []),
+      }),
+    }),
+    execute: mockExecute,
+    update: () => ({
+      set: (values: unknown) => ({
+        where: () => {
+          mockUpdateSet(values);
+          return Promise.resolve();
+        },
+      }),
+    }),
+  },
+}));
+
+vi.mock("@/server/fx/frankfurter", () => ({
+  resolveFxSnapshots: mockResolveFxSnapshots,
+}));
+
+vi.mock("@/server/logger", () => ({ logger: mockLogger }));
+vi.mock("@/server/storage/attachments", () => ({ deleteAttachmentObject: vi.fn() }));
+
+import { updateDefaultCurrencyAction } from "./actions";
+
+describe("updateDefaultCurrencyAction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSelectRows.length = 0;
+  });
+
+  it("chunks 450 expense updates into 3 bulk SQL statements and refreshes session cookie cache", async () => {
+    const reqHeaders = new Headers({ cookie: "session=tok" });
+    mockHeaders.mockResolvedValue(reqHeaders);
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+
+    const rows = Array.from({ length: 450 }, (_, idx) => ({
+      id: `exp-${idx}`,
+      occurredDate: "2026-12-10",
+      amountCents: 1_000,
+      currency: "CHF",
+    }));
+    mockSelectRows.push(rows);
+    mockResolveFxSnapshots.mockResolvedValue(
+      rows.map(() => ({
+        convertedAmountCents: 1_050,
+        convertedCurrency: "EUR",
+        fxRate: "1.05",
+        fxRateDate: "2026-12-10",
+      })),
+    );
+    mockExecute.mockResolvedValue(undefined);
+
+    const result = await updateDefaultCurrencyAction({ currency: "EUR" });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { defaultCurrency: "EUR", updatedExpenses: 450 },
+    });
+    // ceil(450 / 200) = 3 bulk UPDATE statements instead of 450 individual UPDATEs.
+    expect(mockExecute).toHaveBeenCalledTimes(3);
+    expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ defaultCurrency: "EUR" }));
+    // 1st call: disableCookieCache auth check; 2nd call: post-update cookie cache refresh.
+    expect(mockGetSession).toHaveBeenCalledTimes(2);
+    expect(mockGetSession).toHaveBeenNthCalledWith(2, {
+      headers: reqHeaders,
+      query: { disableCookieCache: true },
+    });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/account");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+});

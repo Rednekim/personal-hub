@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 
 import { normalizeCurrency } from "@/lib/currency";
+import { type ActionResult, requireActionSession } from "@/server/action-utils";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import {
@@ -16,11 +16,7 @@ import {
   session,
   user,
 } from "@/server/db/schema";
-import {
-  convertMinorUnits,
-  getHistoricalRatesRange,
-  resolveRateFromRange,
-} from "@/server/fx/frankfurter";
+import { resolveFxSnapshots } from "@/server/fx/frankfurter";
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject } from "@/server/storage/attachments";
 
@@ -32,16 +28,20 @@ import {
 } from "./schemas";
 import { AccountError, buildUserDataExport, deleteUserAccount } from "./service";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type { ActionResult };
+
+const BULK_UPDATE_CHUNK_SIZE = 200;
 
 /** Exports the signed-in user's profile, expenses, reminders, and notification metadata as JSON. */
 export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
   try {
-    const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({
-      headers: requestHeaders,
-      query: { disableCookieCache: true },
+    const authResult = await requireActionSession({
+      disableCookieCache: true,
+      unauthenticatedError: "Authentication is required to export user data.",
     });
+    if (!authResult.ok) {
+      return authResult;
+    }
 
     const data = await buildUserDataExport(
       {
@@ -128,7 +128,7 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
             .where(eq(notificationLog.userId, userId)),
         logAudit: (event, context) => logger.info(event, context),
       },
-      currentSession?.user.id,
+      authResult.session.user.id,
     );
 
     return { ok: true, data };
@@ -146,13 +146,9 @@ export async function updateDefaultCurrencyAction(
   input: UpdateDefaultCurrencyInput,
 ): Promise<ActionResult<{ defaultCurrency: string; updatedExpenses: number }>> {
   try {
-    const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({
-      headers: requestHeaders,
-      query: { disableCookieCache: true },
-    });
-    if (!currentSession) {
-      return { ok: false, error: "Authentication required." };
+    const authResult = await requireActionSession({ disableCookieCache: true });
+    if (!authResult.ok) {
+      return authResult;
     }
 
     const parsed = updateDefaultCurrencySchema.safeParse(input);
@@ -161,7 +157,7 @@ export async function updateDefaultCurrencyAction(
     }
 
     const targetCurrency = normalizeCurrency(parsed.data.currency);
-    const userId = currentSession.user.id;
+    const userId = authResult.session.user.id;
 
     const rows = await db
       .select({
@@ -173,92 +169,42 @@ export async function updateDefaultCurrencyAction(
       .from(expense)
       .where(eq(expense.userId, userId));
 
-    const foreignRows = rows.filter((row) => normalizeCurrency(row.currency) !== targetCurrency);
-    const foreignCurrencies = Array.from(
-      new Set(foreignRows.map((row) => normalizeCurrency(row.currency))),
-    );
-
-    const rangeMap =
-      foreignRows.length > 0
-        ? await (() => {
-            const dates = foreignRows
-              .map((row) => row.occurredDate)
-              .toSorted((a, b) => a.localeCompare(b));
-            const minDate = dates[0] ?? new Date().toISOString().slice(0, 10);
-            const maxDate = dates[dates.length - 1] ?? minDate;
-            return getHistoricalRatesRange(minDate, maxDate, foreignCurrencies, targetCurrency);
-          })()
-        : new Map();
-
     // Resolve all snapshots before mutating the database so a partial fetch failure never
     // leaves user.defaultCurrency out of sync with stored expense snapshots.
-    const pendingUpdates: Array<{
-      id: string;
-      convertedAmountCents: number | null;
-      convertedCurrency: string | null;
-      fxRate: string | null;
-      fxRateDate: string | null;
-    }> = [];
+    const snapshots = await resolveFxSnapshots(rows, targetCurrency);
 
-    for (const row of rows) {
-      const rowCurrency = normalizeCurrency(row.currency);
-      if (rowCurrency === targetCurrency) {
-        pendingUpdates.push({
-          id: row.id,
-          convertedAmountCents: row.amountCents,
-          convertedCurrency: targetCurrency,
-          fxRate: "1",
-          fxRateDate: row.occurredDate,
-        });
-        continue;
-      }
-
-      const resolved = await resolveRateFromRange(
-        rangeMap,
-        row.occurredDate,
-        rowCurrency,
-        targetCurrency,
-      );
-
-      if (resolved) {
-        const converted = convertMinorUnits(row.amountCents, resolved.rate);
-        if (Number.isSafeInteger(converted) && converted <= 2_147_483_647) {
-          pendingUpdates.push({
-            id: row.id,
-            convertedAmountCents: converted,
-            convertedCurrency: targetCurrency,
-            fxRate: resolved.rate,
-            fxRateDate: resolved.effectiveDate,
-          });
-          continue;
-        }
-      }
-
-      pendingUpdates.push({
+    const pendingUpdates = rows.map((row, index) => {
+      const snapshot = snapshots[index];
+      return {
         id: row.id,
-        convertedAmountCents: null,
-        convertedCurrency: null,
-        fxRate: null,
-        fxRateDate: null,
-      });
-    }
+        convertedAmountCents: snapshot?.convertedAmountCents ?? null,
+        convertedCurrency: snapshot?.convertedCurrency ?? null,
+        fxRate: snapshot?.fxRate ?? null,
+        fxRateDate: snapshot?.fxRateDate ?? null,
+      };
+    });
 
-    const UPDATE_CONCURRENCY = 10;
-    for (let i = 0; i < pendingUpdates.length; i += UPDATE_CONCURRENCY) {
-      const chunk = pendingUpdates.slice(i, i + UPDATE_CONCURRENCY);
-      await Promise.all(
-        chunk.map((item) =>
-          db
-            .update(expense)
-            .set({
-              convertedAmountCents: item.convertedAmountCents,
-              convertedCurrency: item.convertedCurrency,
-              fxRate: item.fxRate,
-              fxRateDate: item.fxRateDate,
-            })
-            .where(and(eq(expense.id, item.id), eq(expense.userId, userId))),
+    for (let i = 0; i < pendingUpdates.length; i += BULK_UPDATE_CHUNK_SIZE) {
+      const chunk = pendingUpdates.slice(i, i + BULK_UPDATE_CHUNK_SIZE);
+      const valuesSql = sql.join(
+        chunk.map(
+          (item) =>
+            sql`(${item.id}::text, ${item.convertedAmountCents}::integer, ${item.convertedCurrency}::text, ${item.fxRate}::text, ${item.fxRateDate}::text)`,
         ),
+        sql`, `,
       );
+
+      await db.execute(sql`
+        UPDATE expense AS e
+        SET
+          converted_amount_cents = v.converted_amount_cents,
+          converted_currency = v.converted_currency,
+          fx_rate = v.fx_rate,
+          fx_rate_date = v.fx_rate_date
+        FROM (VALUES ${valuesSql})
+          AS v(id, converted_amount_cents, converted_currency, fx_rate, fx_rate_date)
+        WHERE e.id = v.id AND e.user_id = ${userId}
+      `);
     }
 
     // Update user.defaultCurrency last so it reflects completed recalculation.
@@ -270,7 +216,7 @@ export async function updateDefaultCurrencyAction(
     // Refresh Better Auth's signed session cookie cache so subsequent requests see the new currency.
     try {
       await auth.api.getSession({
-        headers: requestHeaders,
+        headers: authResult.headers,
         query: { disableCookieCache: true },
       });
     } catch (refreshError) {
@@ -299,11 +245,13 @@ export async function deleteAccount(
   input: DeleteAccountInput,
 ): Promise<ActionResult<{ deleted: true }>> {
   try {
-    const requestHeaders = await headers();
-    const currentSession = await auth.api.getSession({
-      headers: requestHeaders,
-      query: { disableCookieCache: true },
+    const authResult = await requireActionSession({
+      disableCookieCache: true,
+      unauthenticatedError: "Authentication is required to delete an account.",
     });
+    if (!authResult.ok) {
+      return authResult;
+    }
 
     const data = await deleteUserAccount(
       {
@@ -315,14 +263,14 @@ export async function deleteAccount(
 
           await auth.api.deleteUser({
             body: {},
-            headers: requestHeaders,
+            headers: authResult.headers,
           });
 
           await Promise.all(attachments.map((att) => deleteAttachmentObject(att.storageKey)));
         },
         logAudit: (event, context) => logger.info(event, context),
       },
-      currentSession?.user.id,
+      authResult.session.user.id,
       input,
     );
 

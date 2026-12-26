@@ -10,7 +10,10 @@ import {
   getHistoricalRate,
   getHistoricalRatesRange,
   getLatestRates,
+  MAX_SAFE_INT32_CENTS,
+  resolveFxSnapshots,
   resolveRateFromRange,
+  resolveSingleFxSnapshot,
 } from "./frankfurter";
 
 describe("frankfurter FX service", () => {
@@ -118,6 +121,7 @@ describe("frankfurter FX service", () => {
     const result = await getHistoricalRate("2026-12-25", "CHF", "EUR", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
       findExactRate: async () => null,
+      findLatestRatesByBase: async () => ({}),
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
     });
@@ -148,6 +152,7 @@ describe("frankfurter FX service", () => {
 
     const range = await getHistoricalRatesRange("2026-12-01", "2026-12-02", ["CHF"], "EUR", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
+      findRatesRange: async () => [],
       upsertRates: async (rows) => {
         stored.push(...rows);
       },
@@ -178,6 +183,34 @@ describe("frankfurter FX service", () => {
     expect(result.rates.CHF).toEqual({ rate: "0.94", effectiveDate: "2026-12-18" });
   });
 
+  it("skips redundant Postgres upserts in getLatestRates when today's rates are already cached", async () => {
+    const upsertRates = vi.fn();
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            amount: 1,
+            base: "EUR",
+            date: "2026-12-18",
+            rates: { CHF: 0.94 },
+          }),
+          { status: 200 },
+        ),
+    );
+
+    const result = await getLatestRates("EUR", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      findLatestRatesByBase: async () => ({
+        CHF: { rate: "0.94", effectiveDate: "2026-12-18" },
+      }),
+      upsertRates,
+      todayUtc: () => "2026-12-20",
+    });
+
+    expect(result.rates.CHF).toEqual({ rate: "0.94", effectiveDate: "2026-12-18" });
+    expect(upsertRates).not.toHaveBeenCalled();
+  });
+
   it("pads startDate back for weekend boundaries and never falls forward to future rates", async () => {
     const fetchImpl = vi.fn(
       async (_input: string | URL | Request) =>
@@ -198,6 +231,7 @@ describe("frankfurter FX service", () => {
 
     const range = await getHistoricalRatesRange("2026-10-03", "2026-10-05", ["CHF"], "EUR", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
+      findRatesRange: async () => [],
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
     });
@@ -252,6 +286,7 @@ describe("frankfurter FX service", () => {
 
     const range = await getHistoricalRatesRange("2026-12-01", "2026-12-02", ["CHF", "ZZZ"], "EUR", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
+      findRatesRange: async () => [],
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
     });
@@ -289,6 +324,7 @@ describe("frankfurter FX service", () => {
     const fetchImpl = vi.fn();
     const empty = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["EUR"], "EUR", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
+      findRatesRange: async () => [],
     });
     expect(empty.size).toBe(0);
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -296,6 +332,7 @@ describe("frankfurter FX service", () => {
     const failingFetch = vi.fn(async () => new Response("Server Error", { status: 500 }));
     const failed = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["CHF"], "EUR", {
       fetchImpl: failingFetch as unknown as typeof fetch,
+      findRatesRange: async () => [],
       todayUtc: () => "2026-12-20",
     });
     expect(failed.get("CHF")?.size).toBe(0);
@@ -342,6 +379,7 @@ describe("frankfurter FX service", () => {
 
     const latest = await getLatestRates("eur", {
       fetchImpl: latestFetch as unknown as typeof fetch,
+      findLatestRatesByBase: async () => ({}),
       upsertRates: async (rows) => {
         stored.push(...rows);
       },
@@ -377,6 +415,296 @@ describe("frankfurter FX service", () => {
     expect(await resolveRateFromRange(new Map(), "2026-12-10", "EUR", "eur")).toEqual({
       rate: "1",
       effectiveDate: "2026-12-10",
+    });
+  });
+
+  describe("resolveFxSnapshots and resolveSingleFxSnapshot", () => {
+    it("serves full ranges directly from Postgres cache without calling Frankfurter", async () => {
+      const fetchImpl = vi.fn();
+      const upsertRates = vi.fn();
+      const cachedRows: FxCacheRow[] = [
+        {
+          rateDate: "2026-12-04",
+          effectiveDate: "2026-12-04",
+          baseCurrency: "CHF",
+          quoteCurrency: "EUR",
+          rate: "1.05",
+        },
+        {
+          rateDate: "2026-12-07",
+          effectiveDate: "2026-12-07",
+          baseCurrency: "CHF",
+          quoteCurrency: "EUR",
+          rate: "1.06",
+        },
+        {
+          rateDate: "2026-12-08",
+          effectiveDate: "2026-12-08",
+          baseCurrency: "CHF",
+          quoteCurrency: "EUR",
+          rate: "1.065",
+        },
+        {
+          rateDate: "2026-12-09",
+          effectiveDate: "2026-12-09",
+          baseCurrency: "CHF",
+          quoteCurrency: "EUR",
+          rate: "1.07",
+        },
+      ];
+
+      const snapshots = await resolveFxSnapshots(
+        [
+          { occurredDate: "2026-12-06", amountCents: 10_000, currency: "CHF" }, // Sunday -> binary search finds Fri 2026-12-04
+          { occurredDate: "2026-12-08", amountCents: 20_000, currency: "CHF" }, // Tuesday -> exact hit 2026-12-08
+          { occurredDate: "2026-12-09", amountCents: 5_000, currency: "EUR" }, // Native currency
+        ],
+        "EUR",
+        {
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          findRatesRange: async () => cachedRows,
+          upsertRates,
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(upsertRates).not.toHaveBeenCalled();
+      expect(snapshots).toEqual([
+        {
+          convertedAmountCents: 10_500,
+          convertedCurrency: "EUR",
+          fxRate: "1.05",
+          fxRateDate: "2026-12-04",
+        },
+        {
+          convertedAmountCents: 21_300,
+          convertedCurrency: "EUR",
+          fxRate: "1.065",
+          fxRateDate: "2026-12-08",
+        },
+        {
+          convertedAmountCents: 5_000,
+          convertedCurrency: "EUR",
+          fxRate: "1",
+          fxRateDate: "2026-12-09",
+        },
+      ]);
+    });
+
+    it("fetches from Frankfurter when mid-week trading days are missing from a sparse DB cache", async () => {
+      const fetchImpl = vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              amount: 1,
+              base: "EUR",
+              start_date: "2026-11-28",
+              end_date: "2026-12-11",
+              rates: {
+                "2026-12-07": { CHF: 0.95 },
+                "2026-12-08": { CHF: 0.92 },
+                "2026-12-11": { CHF: 0.94 },
+              },
+            }),
+            { status: 200 },
+          ),
+      );
+
+      // Only Monday Dec 7 and Friday Dec 11 exist in DB; Tuesday Dec 8 is missing.
+      const snapshots = await resolveFxSnapshots(
+        [
+          { occurredDate: "2026-12-07", amountCents: 10_000, currency: "CHF" },
+          { occurredDate: "2026-12-08", amountCents: 10_000, currency: "CHF" },
+          { occurredDate: "2026-12-11", amountCents: 10_000, currency: "CHF" },
+        ],
+        "EUR",
+        {
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          findRatesRange: async () => [
+            {
+              rateDate: "2026-12-07",
+              effectiveDate: "2026-12-07",
+              baseCurrency: "CHF",
+              quoteCurrency: "EUR",
+              rate: "1.052632",
+            },
+            {
+              rateDate: "2026-12-11",
+              effectiveDate: "2026-12-11",
+              baseCurrency: "CHF",
+              quoteCurrency: "EUR",
+              rate: "1.06383",
+            },
+          ],
+          upsertRates: async () => {},
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(snapshots[1]?.fxRateDate).toBe("2026-12-08");
+      expect(snapshots[1]?.fxRate).toBe("1.086957");
+    });
+
+    it("falls back to getHistoricalRate instead of applying stale partial DB rows on range fetch failure", async () => {
+      const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("..")) {
+          return new Response("Service Unavailable", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            amount: 1,
+            base: "CHF",
+            date: "2026-12-18",
+            rates: { EUR: 1.09 },
+          }),
+          { status: 200 },
+        );
+      });
+
+      const snapshots = await resolveFxSnapshots(
+        [{ occurredDate: "2026-12-18", amountCents: 10_000, currency: "CHF" }],
+        "EUR",
+        {
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          findRatesRange: async () => [
+            {
+              rateDate: "2026-01-05",
+              effectiveDate: "2026-01-05",
+              baseCurrency: "CHF",
+              quoteCurrency: "EUR",
+              rate: "0.95",
+            },
+          ],
+          findExactRate: async () => null,
+          upsertRates: async () => {},
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(snapshots[0]).toEqual({
+        convertedAmountCents: 10_900,
+        convertedCurrency: "EUR",
+        fxRate: "1.09",
+        fxRateDate: "2026-12-18",
+      });
+    });
+
+    it("only calls Frankfurter for currencies missing from DB cache", async () => {
+      const stored: FxCacheRow[] = [];
+      const fetchImpl = vi.fn(
+        async (_input: string | URL | Request) =>
+          new Response(
+            JSON.stringify({
+              amount: 1,
+              base: "EUR",
+              start_date: "2026-11-24",
+              end_date: "2026-12-04",
+              rates: {
+                "2026-12-04": { USD: 1.08 },
+              },
+            }),
+            { status: 200 },
+          ),
+      );
+
+      const snapshots = await resolveFxSnapshots(
+        [
+          { occurredDate: "2026-12-04", amountCents: 10_000, currency: "CHF" },
+          { occurredDate: "2026-12-04", amountCents: 10_000, currency: "USD" },
+        ],
+        "EUR",
+        {
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          findRatesRange: async () => [
+            {
+              rateDate: "2026-12-04",
+              effectiveDate: "2026-12-04",
+              baseCurrency: "CHF",
+              quoteCurrency: "EUR",
+              rate: "1.05",
+            },
+          ],
+          upsertRates: async (rows) => {
+            stored.push(...rows);
+          },
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("symbols=USD");
+      expect(String(fetchImpl.mock.calls[0]?.[0])).not.toContain("CHF");
+      expect(stored).toHaveLength(1);
+      expect(stored[0]?.baseCurrency).toBe("USD");
+      expect(snapshots[0]?.fxRate).toBe("1.05");
+      expect(snapshots[1]?.convertedCurrency).toBe("EUR");
+    });
+
+    it("deduplicates fallback fetches when multiple items share the same missing date and currency", async () => {
+      const findExactRate = vi.fn(async () => null);
+      const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("..")) {
+          // Simulate range fetch failure so every row falls back.
+          return new Response("Service Unavailable", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            amount: 1,
+            base: "CHF",
+            date: "2026-12-04",
+            rates: { EUR: 1.05 },
+          }),
+          { status: 200 },
+        );
+      });
+
+      const snapshots = await resolveFxSnapshots(
+        [
+          { occurredDate: "2026-12-05", amountCents: 1_000, currency: "CHF" },
+          { occurredDate: "2026-12-05", amountCents: 2_000, currency: "CHF" },
+          { occurredDate: "2026-12-05", amountCents: 3_000, currency: "CHF" },
+        ],
+        "EUR",
+        {
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          findRatesRange: async () => [],
+          findExactRate,
+          upsertRates: async () => {},
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      // 1 failed range call + 1 deduplicated single-date fallback call (not 3!).
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(findExactRate).toHaveBeenCalledTimes(1);
+      expect(snapshots.map((s) => s.convertedAmountCents)).toEqual([1_050, 2_100, 3_150]);
+    });
+
+    it("returns null snapshot fields when converted amount exceeds int32 bounds", async () => {
+      const snapshot = await resolveSingleFxSnapshot(
+        {
+          occurredDate: "2026-12-04",
+          amountCents: MAX_SAFE_INT32_CENTS,
+          currency: "CHF",
+        },
+        "EUR",
+        {
+          findExactRate: async () => ({ rate: "2", effectiveDate: "2026-12-04" }),
+          todayUtc: () => "2026-12-20",
+        },
+      );
+
+      expect(snapshot).toEqual({
+        convertedAmountCents: null,
+        convertedCurrency: null,
+        fxRate: null,
+        fxRateDate: null,
+      });
     });
   });
 });

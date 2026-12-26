@@ -360,6 +360,82 @@ export function buildPeriodSeries(params: {
   return markPeakBucket(buckets);
 }
 
+export interface MonthlyExpenseAggregateRow {
+  monthKey: string;
+  currency: string;
+  convertedCurrency: string | null;
+  amountCentsSum: number | string;
+  convertedAmountCentsSum: number | string;
+  convertedCount: number | string;
+  rowCount: number | string;
+}
+
+/** Builds the 6-month trend series from pre-aggregated SQL rows without loading raw expenses. */
+export function buildMonthlyPeriodSeriesFromAggregates(params: {
+  aggregates: readonly MonthlyExpenseAggregateRow[];
+  activeMonth: string;
+  primaryCurrency: string;
+  locale?: AppLocale;
+}): PeriodBucket[] {
+  const { aggregates, activeMonth, primaryCurrency, locale = DEFAULT_LOCALE } = params;
+  const target = normalizeCurrency(primaryCurrency);
+  const totalsByMonth = new Map<string, { totalCents: number; count: number }>();
+
+  for (const row of aggregates) {
+    let effectiveCents: number | null = null;
+    let effectiveCount = 0;
+
+    if (row.convertedCurrency && normalizeCurrency(row.convertedCurrency) === target) {
+      const convertedCount = Number(row.convertedCount);
+      if (convertedCount > 0) {
+        effectiveCents = Math.round(Number(row.convertedAmountCentsSum));
+        effectiveCount = convertedCount;
+      }
+    }
+
+    if (effectiveCents === null && normalizeCurrency(row.currency) === target) {
+      const rowCount = Number(row.rowCount);
+      if (rowCount > 0) {
+        effectiveCents = Math.round(Number(row.amountCentsSum));
+        effectiveCount = rowCount;
+      }
+    }
+
+    if (effectiveCents === null || effectiveCount <= 0) {
+      continue;
+    }
+
+    const existing = totalsByMonth.get(row.monthKey) ?? { totalCents: 0, count: 0 };
+    existing.totalCents += effectiveCents;
+    existing.count += effectiveCount;
+    totalsByMonth.set(row.monthKey, existing);
+  }
+
+  if (!totalsByMonth.has(activeMonth)) {
+    totalsByMonth.set(activeMonth, { totalCents: 0, count: 0 });
+  }
+
+  const sortedKeys = Array.from(totalsByMonth.keys()).toSorted((a, b) => a.localeCompare(b));
+  const visibleKeys = sortedKeys.slice(-6);
+
+  const buckets = visibleKeys.map((monthKey) => {
+    const entry = totalsByMonth.get(monthKey) ?? { totalCents: 0, count: 0 };
+    const fullLabel = formatMonthLabel(monthKey, locale);
+    const shortLabel = fullLabel.split(" ")[0] ?? monthKey;
+    return {
+      key: monthKey,
+      label: fullLabel,
+      shortLabel,
+      totalCents: entry.totalCents,
+      count: entry.count,
+      currency: target,
+      isPeak: false,
+    };
+  });
+
+  return markPeakBucket(buckets);
+}
+
 function markPeakBucket(buckets: PeriodBucket[]): PeriodBucket[] {
   const maxCents = buckets.reduce((max, item) => Math.max(max, item.totalCents), 0);
   if (maxCents <= 0) {

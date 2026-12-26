@@ -3,6 +3,9 @@ import { z } from "zod";
 export const REMINDER_KINDS = ["deadline", "one_off"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
+export const REMINDER_STATUSES = ["active", "completed"] as const;
+export type ReminderStatus = (typeof REMINDER_STATUSES)[number];
+
 export const ALERT_OFFSET_UNITS = ["months", "weeks", "days", "hours"] as const;
 export type AlertOffsetUnit = (typeof ALERT_OFFSET_UNITS)[number];
 
@@ -47,6 +50,19 @@ export const createReminderInputSchema = z
   });
 
 export type CreateReminderInput = z.infer<typeof createReminderInputSchema>;
+
+export const reminderIdSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+});
+
+export const toggleReminderStatusSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  status: z.enum(REMINDER_STATUSES),
+});
+
+export const attachmentIdSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+});
 
 export const pushSubscriptionInputSchema = z.object({
   endpoint: z.string().url(),
