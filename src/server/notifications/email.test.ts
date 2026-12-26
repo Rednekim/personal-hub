@@ -131,4 +131,33 @@ describe("sendReminderEmail", () => {
       undefined,
     );
   });
+
+  it("reuses the cached Resend client for the same API key and rebuilds on key rotation", async () => {
+    mockEnv.RESEND_API_KEY = "re_cached_key";
+    mockSend.mockResolvedValue({ data: { id: "em_cache" }, error: null });
+
+    await sendReminderEmail({
+      to: "user@example.com",
+      subject: "First",
+      text: "One",
+    });
+    await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Second",
+      text: "Two",
+    });
+
+    expect(mockResendCtor).toHaveBeenCalledTimes(1);
+    expect(mockResendCtor).toHaveBeenCalledWith("re_cached_key");
+
+    mockEnv.RESEND_API_KEY = "re_rotated_key";
+    await sendReminderEmail({
+      to: "user@example.com",
+      subject: "Third",
+      text: "Three",
+    });
+
+    expect(mockResendCtor).toHaveBeenCalledTimes(2);
+    expect(mockResendCtor).toHaveBeenLastCalledWith("re_rotated_key");
+  });
 });

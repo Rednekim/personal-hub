@@ -2,14 +2,14 @@
 
 import { isPasswordCompromised } from "better-auth/plugins";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 
+import { type ActionResult, requireActionSession } from "@/server/action-utils";
 import { auth } from "@/server/auth";
 import { logger } from "@/server/logger";
 
 import { type SetPasswordInput, setPasswordSchema } from "./schemas";
 
-export type AuthActionResult = { ok: true } | { ok: false; error: string; code?: string };
+export type AuthActionResult = ActionResult<void>;
 
 /** Sets an initial local password for a signed-in OAuth-only user so they can also sign in with email and password. */
 export async function setPasswordAction(input: SetPasswordInput): Promise<AuthActionResult> {
@@ -22,10 +22,9 @@ export async function setPasswordAction(input: SetPasswordInput): Promise<AuthAc
     };
   }
 
-  const requestHeaders = await headers();
-  const currentSession = await auth.api.getSession({ headers: requestHeaders });
-  if (!currentSession) {
-    return { ok: false, error: "Authentication required.", code: "UNAUTHORIZED" };
+  const authResult = await requireActionSession();
+  if (!authResult.ok) {
+    return { ok: false, error: authResult.error, code: "UNAUTHORIZED" };
   }
 
   try {
@@ -40,7 +39,7 @@ export async function setPasswordAction(input: SetPasswordInput): Promise<AuthAc
 
     await auth.api.setPassword({
       body: { newPassword: parsed.data.newPassword },
-      headers: requestHeaders,
+      headers: authResult.headers,
     });
 
     revalidatePath("/account");
@@ -54,7 +53,7 @@ export async function setPasswordAction(input: SetPasswordInput): Promise<AuthAc
         code: maybeApiError.body.code,
       };
     }
-    logger.error("auth.set_password_failed", { userId: currentSession.user.id, error });
+    logger.error("auth.set_password_failed", { userId: authResult.session.user.id, error });
     return { ok: false, error: "Could not set password." };
   }
 }
