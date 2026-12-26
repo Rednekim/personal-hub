@@ -1,0 +1,59 @@
+plugins {
+    id "com.android.application"
+}
+
+def rawVersionCode = System.getenv("VERSION_CODE")
+def resolvedVersionCode = (rawVersionCode && rawVersionCode.isInteger())
+    ? Math.max(1, rawVersionCode.toInteger())
+    : 1
+
+def rawVersionName = System.getenv("VERSION_NAME")
+def resolvedVersionName = rawVersionName ? rawVersionName : "1.0.0"
+
+def keystorePath = System.getenv("KEYSTORE_PATH")
+def keystoreFile = keystorePath ? file(keystorePath) : null
+def hasSigningKeystore = keystoreFile != null && keystoreFile.exists()
+
+android {
+    namespace "win.phub.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "win.phub.app"
+        minSdk 24
+        targetSdk 35
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
+        resValue "string", "providerAuthority", "${applicationId}.fileprovider"
+    }
+
+    signingConfigs {
+        if (hasSigningKeystore) {
+            release {
+                storeFile keystoreFile
+                storeType "PKCS12"
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasSigningKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.4"
+}
