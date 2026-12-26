@@ -275,7 +275,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               </Button>
 
               {data.isLatestActiveFallback ? (
-                <span className="hidden rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground sm:inline-flex">
+                <span className="hidden text-[13px] text-muted-foreground sm:inline">
                   {t.expenses.latestActiveBadge}
                 </span>
               ) : null}

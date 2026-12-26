@@ -2,7 +2,7 @@ import type { DeepWidenStrings } from "./types";
 
 export const enDictionary = {
   meta: {
-    titleDefault: "PersonalHub — Personal Expenses & Reminders",
+    titleDefault: "PersonalHub | Personal expenses and reminders",
     description:
       "Private personal expenses tracker and deadline reminders hub with CSV/PDF statement import and attachment previews.",
   },
@@ -12,6 +12,7 @@ export const enDictionary = {
     account: "Account",
     privacy: "Privacy",
     openHub: "Open hub",
+    skipToContent: "Skip to main content",
     signOut: "Sign out",
     signingOut: "Signing out...",
     signOutError: "Could not sign out. Try again.",
@@ -21,8 +22,8 @@ export const enDictionary = {
     switchToDark: "Switch to dark mode",
     switchToLight: "Switch to light mode",
     localeUpdateError: "Could not update language. Try again.",
-    privacyPolicy: "Privacy Policy",
-    accountAndExport: "Account & Export",
+    privacyPolicy: "Privacy policy",
+    accountAndExport: "Account & export",
   },
   home: {
     heroTitle: "Every expense and deadline in one calm ledger.",
@@ -62,9 +63,20 @@ export const enDictionary = {
     section4Link: "Account page",
   },
   auth: {
+    signedOutPageTitle: "Sign in",
+    signedOutSubtitle: "Access your private expenses, deadlines, and exports.",
+    redirectSubtitleExpenses: "Sign in to open your expenses workspace.",
+    redirectSubtitleReminders: "Sign in to open your reminders workspace.",
     signInTitle: "Sign in to PersonalHub",
-    signInDescription:
-      "Sign in or create a local account to manage expenses, deadlines, and exports.",
+    signInDescription: "Use Google or your email and password to continue.",
+    signInDescriptionLocal: "Use your email and password to continue.",
+    signUpTitle: "Create your PersonalHub account",
+    signUpDescription: "Create a local account to track expenses, deadlines, and exports.",
+    forgotPassword: "Forgot password?",
+    recoveryHelpWithGoogle:
+      "Automatic password reset emails are not enabled on this workspace. Sign in with Google using the same email address, or contact the workspace administrator to reset your password.",
+    recoveryHelpLocal:
+      "Automatic password reset emails are not enabled on this workspace. Contact the workspace administrator to reset your password.",
     continueWithGoogle: "Continue with Google",
     orEmail: "Or email",
     nameLabel: "Name",
@@ -375,6 +387,9 @@ export const enDictionary = {
     newReminder: "New reminder",
     closeForm: "Close form",
     createTitle: "Create reminder",
+    createDescription: "Configure due date, advance alerts, and delivery channels.",
+    detailTitle: "Reminder details",
+    detailDescription: "Inspect due date, advance alerts, and attached files.",
     deadlineMode: "Deadline (multi-alert)",
     oneOffMode: "One-off (single alert)",
     titleLabel: "Title",
@@ -426,6 +441,7 @@ export const enDictionary = {
     attachImageOrPdf: "Attach image or PDF",
     noAttachments: "No files attached yet. Add a receipt photo or payment slip PDF up to 10 MB.",
     openInNewTab: "Open in new tab",
+    openPdf: "Open PDF",
     download: "Download",
     removeAttachment: "Remove",
     pdfPreviewHint: "Having trouble viewing this PDF?",
@@ -455,6 +471,7 @@ export const enDictionary = {
     dueAlertsLabel: "due alerts",
     editReminder: "Edit",
     editTitle: "Edit reminder",
+    editDescription: "Update due date, advance alerts, and notification channels.",
     saveChanges: "Save changes",
     cancel: "Cancel",
     deleteReminder: "Delete reminder",
@@ -556,6 +573,13 @@ export const enDictionary = {
     placeholder: "Pick a time",
     hours: "Hours",
     minutes: "Min",
+  },
+  offline: {
+    metaTitle: "Offline",
+    heading: "You are offline",
+    description:
+      "PersonalHub needs an internet connection to load your expenses and reminders. Check your signal and try again.",
+    retry: "Retry",
   },
 } as const;
 

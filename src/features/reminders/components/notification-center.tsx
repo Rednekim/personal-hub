@@ -245,6 +245,7 @@ export function NotificationCenter({
             size="sm"
             disabled={busy || currentDeviceRegistered}
             onClick={handleEnablePush}
+            className="min-h-11 sm:min-h-8"
           >
             {currentDeviceRegistered ? (
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -261,6 +262,7 @@ export function NotificationCenter({
             size="sm"
             disabled={busy}
             onClick={handleRunDueAlerts}
+            className="min-h-11 sm:min-h-8"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{t.reminders.runDueNow}</span>

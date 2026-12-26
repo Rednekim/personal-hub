@@ -10,3 +10,12 @@ coverage/
 cloudflare-env.d.ts
 *.tsbuildinfo
 .DS_Store
+
+# Android TWA build outputs and local signing material
+android-twa/.gradle/
+android-twa/build/
+android-twa/app/build/
+android-twa/local.properties
+*.p12
+*.jks
+*.keystore
