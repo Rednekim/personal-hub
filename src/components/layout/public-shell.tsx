@@ -25,20 +25,26 @@ export function PublicShell({ locale, children }: PublicShellProps) {
       </a>
 
       <header className="border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-8">
           <BrandMark href="/" />
           <nav
             aria-label="Public navigation"
-            className="flex shrink-0 items-center gap-1 text-[14px] sm:gap-4 sm:text-[15px] md:gap-5"
+            className="flex shrink-0 items-center gap-2.5 text-[14px] sm:gap-5 sm:text-[15px]"
           >
             <Link
               href="/account"
-              className="inline-flex min-h-11 items-center whitespace-nowrap px-0.5 font-medium text-foreground transition-colors duration-150 hover:text-muted-foreground sm:px-2 md:min-h-9"
+              className="hidden min-h-9 items-center whitespace-nowrap px-2 font-medium text-foreground transition-colors duration-150 hover:text-muted-foreground sm:inline-flex"
             >
               {t.nav.openHub}
             </Link>
-            <ThemeToggle compact className="min-h-11 min-w-11 md:min-h-9 md:min-w-9" />
-            <LocaleSwitcher />
+            <ThemeToggle
+              compact
+              className="relative h-9 w-9 before:absolute before:-inset-1 before:content-[''] sm:h-9 sm:w-9 sm:before:hidden"
+            />
+            <LocaleSwitcher
+              compact
+              className="overflow-visible [&>button]:relative [&>button]:before:absolute [&>button]:before:-inset-y-2 [&>button]:before:inset-x-0 [&>button]:before:content-[''] [&>button]:first:before:-left-1.5 [&>button]:last:before:-right-1.5 sm:[&>button]:before:hidden"
+            />
           </nav>
         </div>
       </header>

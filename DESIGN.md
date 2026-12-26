@@ -60,7 +60,7 @@ Charts read CSS custom properties instead of hardcoded hex strings so every bar 
 
 ## Navigation and layout shell
 
-- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub`, `ThemeToggle`, `LocaleSwitcher`, and a clean footer.
+- **Public routes (`/`, `/privacy`, and `/account` when signed out):** Rendered inside `PublicShell`, which provides one compact top bar (`h-16`) with the PersonalHub mark, `Open hub` (`sm:` and wider), `ThemeToggle`, `LocaleSwitcher`, and a clean footer.
 - **Authenticated workspace (`/expenses`, `/reminders`, and `/account` when signed in):** Rendered inside `AppShell` with zero global top header.
   - **Desktop (`lg:` and wider):** Fixed recessed sidebar (`w-64`, `bg-sidebar`, `border-sidebar-border`) containing the PersonalHub mark, 3 navigation links (`Expenses`, `Reminders`, `Account`), an elevated active pill (`bg-sidebar-active text-foreground shadow-xs`) with no red active left bar, a soft danger badge (`bg-danger-soft text-destructive`) next to `Reminders` when overdue items exist, and a footer with `ThemeToggle`, `LocaleSwitcher`, user identity, and sign-out.
   - **Mobile (`< lg`):** Content opens directly with the page `<h1>` at the top. A fixed bottom navigation bar (`h-16` plus `env(safe-area-inset-bottom)`) styled with `bg-sidebar/95` and `border-sidebar-border` holds 3 equal-width tabs with `44px` minimum tap targets and a subtle `bg-foreground` active top indicator. Main workspace content adds `pb-24 lg:pb-5` on the footer so the bottom bar never covers actions or table rows.
