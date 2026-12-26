@@ -2,7 +2,7 @@ import type { Dictionary } from "./en";
 
 export const itDictionary: Dictionary = {
   meta: {
-    titleDefault: "PersonalHub — Spese Personali e Promemoria",
+    titleDefault: "PersonalHub | Spese personali e promemoria",
     description:
       "Gestione personale delle spese e scadenzario con importazione di estratti conto CSV/PDF e anteprima allegati.",
   },
@@ -12,6 +12,7 @@ export const itDictionary: Dictionary = {
     account: "Account",
     privacy: "Privacy",
     openHub: "Apri area",
+    skipToContent: "Vai al contenuto principale",
     signOut: "Esci",
     signingOut: "Uscita...",
     signOutError: "Impossibile uscire. Riprova.",
@@ -21,8 +22,8 @@ export const itDictionary: Dictionary = {
     switchToDark: "Passa alla modalita scura",
     switchToLight: "Passa alla modalita chiara",
     localeUpdateError: "Impossibile cambiare lingua. Riprova.",
-    privacyPolicy: "Informativa Privacy",
-    accountAndExport: "Account ed Esportazione",
+    privacyPolicy: "Informativa privacy",
+    accountAndExport: "Account ed esportazione",
   },
   home: {
     heroTitle: "Ogni spesa e ogni scadenza in un unico registro chiaro.",
@@ -62,9 +63,20 @@ export const itDictionary: Dictionary = {
     section4Link: "pagina Account",
   },
   auth: {
+    signedOutPageTitle: "Accedi",
+    signedOutSubtitle: "Accedi alle tue spese, scadenze ed esportazioni private.",
+    redirectSubtitleExpenses: "Accedi per aprire l'area spese.",
+    redirectSubtitleReminders: "Accedi per aprire l'area promemoria.",
     signInTitle: "Accedi a PersonalHub",
-    signInDescription:
-      "Accedi o crea un account locale per gestire spese, scadenze ed esportazioni.",
+    signInDescription: "Usa Google oppure email e password per continuare.",
+    signInDescriptionLocal: "Usa email e password per continuare.",
+    signUpTitle: "Crea il tuo account PersonalHub",
+    signUpDescription: "Crea un account locale per gestire spese, scadenze ed esportazioni.",
+    forgotPassword: "Password dimenticata?",
+    recoveryHelpWithGoogle:
+      "Il ripristino automatico della password via email non è attivo su questa istanza. Accedi con Google usando la stessa email oppure contatta l'amministratore per reimpostare la password.",
+    recoveryHelpLocal:
+      "Il ripristino automatico della password via email non è attivo su questa istanza. Contatta l'amministratore per reimpostare la password.",
     continueWithGoogle: "Continua con Google",
     orEmail: "Oppure email",
     nameLabel: "Nome",
@@ -377,6 +389,9 @@ export const itDictionary: Dictionary = {
     newReminder: "Nuovo promemoria",
     closeForm: "Chiudi modulo",
     createTitle: "Crea promemoria",
+    createDescription: "Configura data di scadenza, avvisi anticipati e canali di invio.",
+    detailTitle: "Dettagli promemoria",
+    detailDescription: "Controlla data di scadenza, avvisi anticipati e allegati.",
     deadlineMode: "Scadenza (piu avvisi)",
     oneOffMode: "Singolo (un avviso)",
     titleLabel: "Titolo",
@@ -432,7 +447,7 @@ export const itDictionary: Dictionary = {
     openPdf: "Apri PDF",
     download: "Scarica",
     removeAttachment: "Rimuovi",
-    pdfUnavailable: "Anteprima PDF non disponibile in questo browser.",
+    pdfPreviewHint: "Problemi a visualizzare questo PDF?",
     openPrefix: "Apri",
     deliveryTitle: "Invio email e push",
     emailLive: "Attiva",
@@ -459,6 +474,7 @@ export const itDictionary: Dictionary = {
     dueAlertsLabel: "avvisi in scadenza",
     editReminder: "Modifica",
     editTitle: "Modifica promemoria",
+    editDescription: "Aggiorna data di scadenza, avvisi anticipati e canali di notifica.",
     saveChanges: "Salva modifiche",
     cancel: "Annulla",
     deleteReminder: "Elimina promemoria",

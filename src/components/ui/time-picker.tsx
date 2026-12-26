@@ -2,7 +2,7 @@
 
 import type { VariantProps } from "class-variance-authority";
 import { Clock } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { inputVariants } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -47,6 +47,8 @@ export function TimePicker({
   const { t } = useLocale();
   const valueId = useId();
   const [open, setOpen] = useState(false);
+  const hoursListRef = useRef<HTMLDivElement | null>(null);
+  const minutesListRef = useRef<HTMLDivElement | null>(null);
 
   const parsed = parseTimeParts(value);
   const selectedHour = parsed?.hours;
@@ -55,6 +57,31 @@ export function TimePicker({
   const formattedLabel = parsed
     ? formatTimeParts(parsed.hours, parsed.minutes)
     : (placeholder ?? t.timePicker.placeholder);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const frameId = requestAnimationFrame(() => {
+      for (const container of [hoursListRef.current, minutesListRef.current]) {
+        if (!container) {
+          continue;
+        }
+        const activeButton = container.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+        if (!activeButton) {
+          continue;
+        }
+        const targetTop =
+          activeButton.offsetTop - (container.clientHeight - activeButton.clientHeight) / 2;
+        container.scrollTop = Math.max(0, targetTop);
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(frameId);
+    };
+  }, [open]);
 
   function handleSelectHour(hour: number) {
     onChange(formatTimeParts(hour, selectedMinute ?? 0));
@@ -98,13 +125,24 @@ export function TimePicker({
       <PopoverContent
         align={align}
         aria-label={ariaLabel ?? t.timePicker.placeholder}
+        onOpenAutoFocus={(event) => {
+          if (presets && presets.length > 0) {
+            return;
+          }
+          const activeHour =
+            hoursListRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+          if (activeHour) {
+            event.preventDefault();
+            activeHour.focus();
+          }
+        }}
         onEscapeKeyDown={(event) => {
           event.stopPropagation();
         }}
-        className="w-[224px]"
+        className="w-[260px]"
       >
         {presets && presets.length > 0 ? (
-          <div className="flex w-0 min-w-full flex-wrap gap-1.5 border-b border-border p-2.5">
+          <div className="grid grid-cols-4 gap-1.5 border-b border-border p-2.5">
             {presets.map((preset) => {
               const active = preset === value;
               return (
@@ -114,7 +152,7 @@ export function TimePicker({
                   aria-pressed={active}
                   onClick={() => handlePresetClick(preset)}
                   className={cn(
-                    "tabular-nums min-h-[30px] rounded-full border px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "tabular-nums min-h-9 rounded-full border px-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[30px]",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground",
@@ -132,7 +170,7 @@ export function TimePicker({
             <div className="border-b border-border px-2.5 py-1.5 text-center text-[12px] font-medium text-muted-foreground">
               {t.timePicker.hours}
             </div>
-            <div className="max-h-52 space-y-0.5 overflow-y-auto p-1.5">
+            <div ref={hoursListRef} className="relative max-h-52 space-y-0.5 overflow-y-auto p-1.5">
               {HOURS_24.map((hour) => {
                 const label = String(hour).padStart(2, "0");
                 const active = hour === selectedHour;
@@ -160,7 +198,10 @@ export function TimePicker({
             <div className="border-b border-border px-2.5 py-1.5 text-center text-[12px] font-medium text-muted-foreground">
               {t.timePicker.minutes}
             </div>
-            <div className="max-h-52 space-y-0.5 overflow-y-auto p-1.5">
+            <div
+              ref={minutesListRef}
+              className="relative max-h-52 space-y-0.5 overflow-y-auto p-1.5"
+            >
               {minuteOptions.map((minute) => {
                 const label = String(minute).padStart(2, "0");
                 const active = minute === selectedMinute;

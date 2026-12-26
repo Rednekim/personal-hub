@@ -81,6 +81,7 @@ export function ReminderRow({
         <button
           type="button"
           onClick={() => onOpenDetail(item.id)}
+          aria-describedby={`reminder-countdown-${item.id}`}
           className="min-w-0 flex-1 space-y-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="flex flex-wrap items-center gap-1.5">
@@ -175,7 +176,7 @@ export function ReminderRow({
               rel="noopener noreferrer"
               title={firstAttachment.filename}
               onClick={(event) => event.stopPropagation()}
-              className="inline-flex min-h-9 max-w-[200px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted sm:min-h-8"
+              className="inline-flex min-h-11 max-w-[200px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted sm:min-h-8"
             >
               <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden truncate sm:inline">{t.reminders.openSlip}</span>
@@ -183,18 +184,13 @@ export function ReminderRow({
             </a>
           ) : null}
 
-          <button
-            type="button"
+          <span
+            id={`reminder-countdown-${item.id}`}
             suppressHydrationWarning
-            aria-label={`${item.title}: ${isDone ? t.reminders.doneLabel : countdown}`}
-            onClick={() => onOpenDetail(item.id)}
-            className={cn(
-              "shrink-0 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              getCountdownBadgeClass(item.dueAt, item.status, nowMs),
-            )}
+            className={cn("shrink-0", getCountdownBadgeClass(item.dueAt, item.status, nowMs))}
           >
             {isDone ? t.reminders.doneLabel : countdown}
-          </button>
+          </span>
         </div>
       </div>
     </li>

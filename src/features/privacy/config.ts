@@ -56,9 +56,9 @@ export const cookieConsentConfig: CookieConsentConfig = {
               linkedCategory: "necessary",
             },
             {
-              title: "Optional analytics",
+              title: "Optional analytics and error monitoring",
               description:
-                "Disabled by default under EU GDPR and Swiss nDSG. Scripts in this category only execute after opt-in.",
+                "Disabled by default under EU GDPR and Swiss nDSG. Optional error monitoring (Sentry EU) and analytics only run after opt-in.",
               linkedCategory: "analytics",
             },
           ],
@@ -68,7 +68,7 @@ export const cookieConsentConfig: CookieConsentConfig = {
         consentModal: {
           title: "Privacy e cookie",
           description:
-            'I cookie strettamente necessari proteggono la sessione. Eventuali statistiche restano bloccate finche non dai il consenso. Leggi la <a href="/privacy">Informativa Privacy</a>.',
+            'I cookie strettamente necessari proteggono la sessione. Eventuali statistiche restano bloccate finché non dai il consenso. Leggi la <a href="/privacy">Informativa Privacy</a>.',
           acceptAllBtn: "Accetta facoltativi",
           acceptNecessaryBtn: "Solo necessari",
           showPreferencesBtn: "Preferenze",
@@ -87,9 +87,9 @@ export const cookieConsentConfig: CookieConsentConfig = {
               linkedCategory: "necessary",
             },
             {
-              title: "Analisi facoltative",
+              title: "Analisi e monitoraggio errori facoltativi",
               description:
-                "Disattivate per impostazione predefinita secondo GDPR UE e nLPD svizzera. Si attivano solo dopo consenso.",
+                "Disattivati per impostazione predefinita secondo GDPR UE e nLPD svizzera. Il monitoraggio errori opzionale (Sentry UE) e le analisi si attivano solo dopo consenso.",
               linkedCategory: "analytics",
             },
           ],

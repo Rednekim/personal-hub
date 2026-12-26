@@ -73,7 +73,7 @@ export function ReminderWeekStrip({
                     onChangeWeekOffset(model.nextScheduledWeekOffset);
                   }
                 }}
-                className="inline-flex min-h-9 items-center rounded-full border border-border bg-background px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
+                className="inline-flex min-h-11 items-center rounded-full border border-border bg-background px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
               >
                 {t.reminders.nextScheduledWeek}
               </button>
@@ -83,7 +83,7 @@ export function ReminderWeekStrip({
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex min-h-9 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
+                className="inline-flex min-h-11 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
               >
                 {t.reminders.showAllDays}
               </button>

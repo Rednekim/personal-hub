@@ -92,15 +92,18 @@ export function ReminderQuickTemplates({
   return (
     <fieldset
       aria-label={t.reminders.quickTemplatesLabel}
-      className={cn("flex flex-wrap items-center gap-2", className)}
+      className={cn(
+        "flex w-full min-w-0 max-w-full flex-col items-start gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-2",
+        className,
+      )}
     >
       {!compact ? (
-        <span className="sr-only sm:not-sr-only sm:text-[13px] sm:font-medium sm:text-muted-foreground">
+        <span className="text-[12.5px] font-medium text-muted-foreground sm:text-[13px]">
           {t.reminders.quickTemplatesLabel}
         </span>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:flex-wrap sm:gap-2">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTemplateId === item.id;
@@ -111,8 +114,8 @@ export function ReminderQuickTemplates({
               aria-pressed={activeTemplateId ? isActive : undefined}
               onClick={() => onSelectPreset(item.buildPreset())}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                compact ? "min-h-9 text-[12.5px]" : "min-h-11 text-[13px] sm:min-h-8",
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
+                compact ? "min-h-11 text-[12.5px] sm:min-h-9" : "min-h-11 text-[13px] sm:min-h-8",
                 isActive
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-foreground hover:bg-muted",

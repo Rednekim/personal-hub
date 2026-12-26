@@ -782,25 +782,31 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
             <button
               type="button"
               onClick={() => setSheet({ kind: "closed" })}
-              className="inline-flex min-h-[36px] items-center gap-1.5 text-[14px] font-medium text-muted-foreground hover:text-foreground sm:hidden"
+              className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-muted-foreground hover:text-foreground sm:hidden"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>{t.reminders.backToReminders}</span>
             </button>
 
-            <SheetTitle className="hidden text-[15px] font-semibold sm:block">
+            <SheetTitle className="sr-only sm:not-sr-only sm:text-[15px] sm:font-semibold">
               {sheet.kind === "create"
                 ? t.reminders.createTitle
                 : sheet.kind === "edit"
                   ? t.reminders.editTitle
-                  : t.reminders.title}
+                  : t.reminders.detailTitle}
             </SheetTitle>
             <SheetDescription className="sr-only">
               {sheet.kind === "create"
-                ? t.reminders.createTitle
+                ? t.reminders.createDescription
                 : sheet.kind === "edit"
-                  ? t.reminders.editTitle
-                  : (activeSheetReminder?.title ?? t.reminders.title)}
+                  ? (activeSheetReminder?.title ?? t.reminders.editDescription)
+                  : activeSheetReminder
+                    ? `${activeSheetReminder.title} (${
+                        activeSheetReminder.kind === "deadline"
+                          ? t.reminders.kindDeadline
+                          : t.reminders.kindOneOff
+                      })`
+                    : t.reminders.detailDescription}
             </SheetDescription>
 
             <Button
