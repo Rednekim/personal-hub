@@ -11,6 +11,8 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        destructiveOutline:
+          "border border-destructive/40 bg-card text-destructive hover:bg-danger-soft hover:text-destructive",
         outline: "border border-input bg-card hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
@@ -21,11 +23,29 @@ export const buttonVariants = cva(
         sm: "h-8 px-3 text-xs",
         lg: "h-10 px-6",
         icon: "h-9 w-9",
+        iconTouch: "min-h-11 min-w-11 sm:min-h-9 sm:min-w-9",
+      },
+      touch: {
+        true: "min-h-11 sm:min-h-9",
+        false: "",
       },
     },
+    compoundVariants: [
+      {
+        size: "sm",
+        touch: true,
+        class: "min-h-11 sm:min-h-8",
+      },
+      {
+        size: "icon",
+        touch: true,
+        class: "min-h-11 min-w-11 sm:min-h-9 sm:min-w-9",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
+      touch: false,
     },
   },
 );
@@ -35,7 +55,14 @@ export interface ButtonProps
   asChild?: boolean;
 }
 
-export function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant,
+  size,
+  touch,
+  asChild = false,
+  ...props
+}: ButtonProps) {
   const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  return <Comp className={cn(buttonVariants({ variant, size, touch, className }))} {...props} />;
 }

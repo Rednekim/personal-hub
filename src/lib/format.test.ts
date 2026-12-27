@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { isSupportedCurrency, normalizeCurrency } from "./currency";
 import {
+  formatFxRateLabel,
   formatIsoDate,
   formatLocalDateTime,
   formatMoney,
@@ -79,5 +80,13 @@ describe("format utilities", () => {
       shortDateLabel: "25 dic",
     });
     expect(formatLocalDateTime("not-a-date", "en").dateLabel).toBe("Invalid date");
+  });
+
+  it("formats FX rate labels with trimmed decimals and small-rate precision", () => {
+    expect(formatFxRateLabel("1.0800")).toBe("1.08");
+    expect(formatFxRateLabel("2.0000")).toBe("2");
+    expect(formatFxRateLabel("0.93456")).toBe("0.9346");
+    expect(formatFxRateLabel("0.0004567")).toBe("0.0004567");
+    expect(formatFxRateLabel("invalid")).toBe("invalid");
   });
 });

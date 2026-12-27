@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { deleteAccount, exportUserData } from "@/features/account/actions";
 import { useLocale } from "@/lib/i18n/context";
@@ -91,9 +92,9 @@ export function AccountControls() {
           <Button
             type="button"
             variant="outline"
+            touch
             onClick={handleExport}
             disabled={busy !== null}
-            className="min-h-11 sm:min-h-9"
           >
             {busy === "export" ? t.account.exportingButton : t.account.exportButton}
           </Button>
@@ -113,10 +114,7 @@ export function AccountControls() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleDelete} className="space-y-3">
-            <div className="space-y-1.5">
-              <label htmlFor="delete-account-confirm" className="text-[13px] font-medium">
-                {t.account.deleteConfirmLabel}
-              </label>
+            <FormField id="delete-account-confirm" label={t.account.deleteConfirmLabel}>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
                   id="delete-account-confirm"
@@ -126,21 +124,12 @@ export function AccountControls() {
                   placeholder="DELETE"
                   className="h-10 w-full sm:h-9 sm:max-w-xs"
                 />
-                <Button
-                  type="submit"
-                  variant="destructive"
-                  disabled={!canDelete}
-                  className="min-h-11 sm:min-h-9"
-                >
+                <Button type="submit" variant="destructive" touch disabled={!canDelete}>
                   {busy === "delete" ? t.account.deletingButton : t.account.deleteButton}
                 </Button>
               </div>
-            </div>
-            {deleteError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {deleteError}
-              </p>
-            ) : null}
+            </FormField>
+            <FormError message={deleteError} />
           </form>
         </CardContent>
       </Card>

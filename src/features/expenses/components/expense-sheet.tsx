@@ -1,56 +1,28 @@
 "use client";
 
-import { ArrowLeft, Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import { DatePicker } from "@/components/ui/date-picker";
+import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import {
   createManualExpenseAction,
   deleteExpenseAction,
   updateExpenseAction,
 } from "@/features/expenses/actions";
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/constants";
+import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { ExpenseRecord } from "@/features/expenses/types";
 import { normalizeCurrency, SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { getLocalIsoDateOffset, resolveDefaultExpenseDate } from "@/lib/date";
-import { formatMoney } from "@/lib/format";
+import { formatFxRateLabel, formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 
 interface ExpenseSheetProps {
-  open: boolean;
-  mode: "create" | "edit";
-  expense: ExpenseRecord | null;
-  activeMonth: string;
-  defaultCurrency: string;
-  onOpenChange: (open: boolean) => void;
-  onSaved: (savedMonthKey: string) => void;
-  onDeleted: () => void;
-}
-
-function formatFxRateLabel(rate: string): string {
-  const num = Number(rate);
-  if (!Number.isFinite(num)) {
-    return rate;
-  }
-  if (num > 0 && num < 0.001) {
-    return num.toPrecision(4);
-  }
-  let fixed = num.toFixed(4);
-  while (fixed.endsWith("0")) {
-    fixed = fixed.slice(0, -1);
-  }
-  return fixed.endsWith(".") ? fixed.slice(0, -1) : fixed;
-}
-
-function isExpenseCategory(value: string): value is ExpenseCategory {
-  return (EXPENSE_CATEGORIES as readonly string[]).includes(value);
-}
-
-interface ExpenseSheetFormProps {
   mode: "create" | "edit";
   expense: ExpenseRecord | null;
   activeMonth: string;
@@ -60,7 +32,12 @@ interface ExpenseSheetFormProps {
   onDeleted: () => void;
 }
 
-function ExpenseSheetForm({
+function isExpenseCategory(value: string): value is ExpenseCategory {
+  return (EXPENSE_CATEGORIES as readonly string[]).includes(value);
+}
+
+/** Lazy-loaded form body rendered inside the Expenses slide-over Sheet for adding, editing, and deleting. */
+export function ExpenseSheet({
   mode,
   expense,
   activeMonth,
@@ -68,9 +45,8 @@ function ExpenseSheetForm({
   onCancel,
   onSaved,
   onDeleted,
-}: ExpenseSheetFormProps) {
+}: ExpenseSheetProps) {
   const { locale, t } = useLocale();
-  const categoryLabels = t.categories as Record<string, string>;
 
   const initialCategory: ExpenseCategory =
     mode === "edit" && expense && isExpenseCategory(expense.category)
@@ -183,13 +159,12 @@ function ExpenseSheetForm({
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto">
       <div className="flex-1 space-y-4 px-5 py-5 sm:px-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5 sm:col-span-2">
-            <label
-              htmlFor="expense-sheet-amount"
-              className="block text-[13px] font-medium text-foreground"
-            >
-              {t.expenses.fieldAmount}
-            </label>
+          <FormField
+            id="expense-sheet-amount"
+            label={t.expenses.fieldAmount}
+            error={fieldErrors.amount}
+            className="sm:col-span-2"
+          >
             <Input
               id="expense-sheet-amount"
               type="text"
@@ -207,18 +182,9 @@ function ExpenseSheetForm({
               aria-invalid={Boolean(fieldErrors.amount)}
               className="tabular-nums w-full font-display text-lg font-semibold"
             />
-            {fieldErrors.amount ? (
-              <p className="text-[12.5px] text-destructive">{fieldErrors.amount}</p>
-            ) : null}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="expense-sheet-currency"
-              className="block text-[13px] font-medium text-foreground"
-            >
-              {t.expenses.fieldCurrency}
-            </label>
+          <FormField id="expense-sheet-currency" label={t.expenses.fieldCurrency}>
             <Select
               id="expense-sheet-currency"
               controlSize="lg"
@@ -233,16 +199,14 @@ function ExpenseSheetForm({
                 </option>
               ))}
             </Select>
-          </div>
+          </FormField>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="expense-sheet-merchant"
-            className="block text-[13px] font-medium text-foreground"
-          >
-            {t.expenses.fieldMerchant}
-          </label>
+        <FormField
+          id="expense-sheet-merchant"
+          label={t.expenses.fieldMerchant}
+          error={fieldErrors.merchant}
+        >
           <Input
             id="expense-sheet-merchant"
             type="text"
@@ -260,19 +224,10 @@ function ExpenseSheetForm({
             aria-invalid={Boolean(fieldErrors.merchant)}
             className="w-full"
           />
-          {fieldErrors.merchant ? (
-            <p className="text-[12.5px] text-destructive">{fieldErrors.merchant}</p>
-          ) : null}
-        </div>
+        </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="expense-sheet-category"
-              className="block text-[13px] font-medium text-foreground"
-            >
-              {t.expenses.fieldCategory}
-            </label>
+          <FormField id="expense-sheet-category" label={t.expenses.fieldCategory}>
             <Select
               id="expense-sheet-category"
               controlSize="lg"
@@ -282,19 +237,17 @@ function ExpenseSheetForm({
             >
               {EXPENSE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {categoryLabels[cat] ?? cat}
+                  {getCategoryLabel(cat, t.categories)}
                 </option>
               ))}
             </Select>
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="expense-sheet-date"
-              className="block text-[13px] font-medium text-foreground"
-            >
-              {t.expenses.fieldDate}
-            </label>
+          <FormField
+            id="expense-sheet-date"
+            label={t.expenses.fieldDate}
+            error={fieldErrors.occurredDate}
+          >
             <DatePicker
               id="expense-sheet-date"
               controlSize="lg"
@@ -313,19 +266,10 @@ function ExpenseSheetForm({
               ]}
               className="w-full"
             />
-            {fieldErrors.occurredDate ? (
-              <p className="text-[12.5px] text-destructive">{fieldErrors.occurredDate}</p>
-            ) : null}
-          </div>
+          </FormField>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="expense-sheet-description"
-            className="block text-[13px] font-medium text-foreground"
-          >
-            {t.expenses.fieldDescription}
-          </label>
+        <FormField id="expense-sheet-description" label={t.expenses.fieldDescription}>
           <Input
             id="expense-sheet-description"
             type="text"
@@ -336,7 +280,7 @@ function ExpenseSheetForm({
             placeholder={t.expenses.fieldDescriptionPlaceholder}
             className="w-full"
           />
-        </div>
+        </FormField>
 
         {hasFxSnapshot &&
         expense &&
@@ -355,49 +299,29 @@ function ExpenseSheetForm({
           </div>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="text-[13px] font-medium text-destructive">
-            {error}
-          </p>
-        ) : null}
+        <FormError message={error} />
       </div>
 
       <div className="border-t border-border bg-card px-5 py-4 sm:px-6">
         {mode === "edit" && expense && confirmDeleteArmed ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-destructive">
-              {t.expenses.confirmDeletePrefix} &quot;{expense.merchant}&quot;?
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isDeleting}
-                onClick={() => setConfirmDeleteArmed(false)}
-                className="min-h-11 sm:min-h-9"
-              >
-                {t.expenses.cancel}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={isDeleting}
-                onClick={handleConfirmDelete}
-                className="min-h-11 sm:min-h-9"
-              >
-                {isDeleting ? t.expenses.deletingExpense : t.expenses.deleteExpense}
-              </Button>
-            </div>
-          </div>
+          <ConfirmDeleteBanner
+            prompt={`${t.expenses.confirmDeletePrefix} "${expense.merchant}"?`}
+            cancelLabel={t.expenses.cancel}
+            confirmLabel={isDeleting ? t.expenses.deletingExpense : t.expenses.deleteExpense}
+            ariaLabel={t.expenses.deleteExpense}
+            busy={isDeleting}
+            onCancel={() => setConfirmDeleteArmed(false)}
+            onConfirm={handleConfirmDelete}
+          />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {mode === "edit" && expense ? (
               <Button
                 type="button"
-                variant="outline"
+                variant="destructiveOutline"
+                touch
                 disabled={isSubmitting}
                 onClick={() => setConfirmDeleteArmed(true)}
-                className="min-h-11 border-destructive/40 text-destructive hover:bg-danger-soft hover:text-destructive sm:min-h-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 <span>{t.expenses.deleteExpense}</span>
@@ -410,13 +334,13 @@ function ExpenseSheetForm({
               <Button
                 type="button"
                 variant="outline"
+                touch
                 disabled={isSubmitting}
                 onClick={onCancel}
-                className="min-h-11 sm:min-h-9"
               >
                 {t.expenses.cancel}
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="min-h-11 sm:min-h-9">
+              <Button type="submit" touch disabled={isSubmitting}>
                 {isSubmitting
                   ? t.expenses.savingExpense
                   : mode === "edit"
@@ -428,69 +352,5 @@ function ExpenseSheetForm({
         )}
       </div>
     </form>
-  );
-}
-
-/** Accessible slide-over Sheet for adding, editing, and safely deleting a single expense. */
-export function ExpenseSheet({
-  open,
-  mode,
-  expense,
-  activeMonth,
-  defaultCurrency,
-  onOpenChange,
-  onSaved,
-  onDeleted,
-}: ExpenseSheetProps) {
-  const { t } = useLocale();
-  const formKey =
-    mode === "edit" && expense ? `edit-${expense.id}` : `create-${activeMonth}-${open ? "1" : "0"}`;
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent>
-        <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-muted-foreground hover:text-foreground sm:hidden"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t.expenses.backToExpenses}</span>
-          </button>
-
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            <SheetTitle className="font-display text-base font-semibold tracking-[-0.02em] sm:text-lg">
-              {mode === "edit" ? t.expenses.editExpenseTitle : t.expenses.addExpenseTitle}
-            </SheetTitle>
-            <SheetDescription className="sr-only sm:not-sr-only sm:text-[13px] sm:text-muted-foreground">
-              {mode === "edit" ? t.expenses.editExpenseDesc : t.expenses.addExpenseDesc}
-            </SheetDescription>
-          </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t.expenses.closeSheet}
-            onClick={() => onOpenChange(false)}
-            className="hidden sm:inline-flex"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <ExpenseSheetForm
-          key={formKey}
-          mode={mode}
-          expense={expense}
-          activeMonth={activeMonth}
-          defaultCurrency={defaultCurrency}
-          onCancel={() => onOpenChange(false)}
-          onSaved={onSaved}
-          onDeleted={onDeleted}
-        />
-      </SheetContent>
-    </Sheet>
   );
 }

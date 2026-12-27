@@ -2,6 +2,7 @@
 
 import { CalendarClock, CalendarPlus, Plus, Receipt } from "lucide-react";
 
+import { ToggleChip } from "@/components/ui/toggle-chip";
 import type { AlertOffsetInput, ReminderKind } from "@/features/reminders/schemas";
 import { getLocalIsoDateMonthOffset, getLocalIsoDateOffset } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
@@ -108,23 +109,22 @@ export function ReminderQuickTemplates({
           const Icon = item.icon;
           const isActive = activeTemplateId === item.id;
           return (
-            <button
+            <ToggleChip
               key={item.id}
-              type="button"
+              size="responsive"
+              active={isActive}
               aria-pressed={activeTemplateId ? isActive : undefined}
               onClick={() => onSelectPreset(item.buildPreset())}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
-                compact ? "min-h-11 text-[12.5px] sm:min-h-9" : "min-h-11 text-[13px] sm:min-h-8",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:bg-muted",
+                "px-2.5 sm:px-3",
+                compact ? "text-[12.5px] sm:min-h-9 md:min-h-9" : "sm:min-h-8",
+                !isActive && "border-border bg-card",
               )}
             >
               <Plus className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
-            </button>
+            </ToggleChip>
           );
         })}
       </div>

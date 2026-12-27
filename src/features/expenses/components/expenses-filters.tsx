@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { inputVariants, Select } from "@/components/ui/input";
+import { ToggleChip } from "@/components/ui/toggle-chip";
+import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -34,7 +36,6 @@ export function ExpensesFilters({
   onUpdateParams,
 }: ExpensesFiltersProps) {
   const { t } = useLocale();
-  const categoryLabels = t.categories as Record<string, string>;
 
   const normalizedQuery = activeQuery ?? "";
   const [prevActiveQuery, setPrevActiveQuery] = useState(normalizedQuery);
@@ -174,44 +175,34 @@ export function ExpensesFilters({
       </div>
 
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        <button
-          type="button"
-          aria-pressed={!activeCategory}
+        <ToggleChip
+          size="responsive"
+          active={!activeCategory}
           onClick={() => applySiblingUpdate({ category: undefined })}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:px-3",
-            !activeCategory
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
+          className={!activeCategory ? undefined : "border-border bg-card text-muted-foreground"}
         >
           {t.expenses.allLabel}
-        </button>
+        </ToggleChip>
 
         {chipCategories.map(({ category, count }) => {
           const isActive = activeCategory === category;
-          const label = categoryLabels[category] ?? category;
+          const label = getCategoryLabel(category, t.categories);
           return (
-            <button
+            <ToggleChip
               key={category}
-              type="button"
-              aria-pressed={isActive}
+              size="responsive"
+              active={isActive}
               onClick={() =>
                 applySiblingUpdate({
                   category: isActive ? undefined : category,
                   merchant: undefined,
                 })
               }
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:px-3",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
+              className={isActive ? undefined : "border-border bg-card text-muted-foreground"}
             >
               <span>{label}</span>
               <span className="tabular-nums text-[11.5px] opacity-75">{count}</span>
-            </button>
+            </ToggleChip>
           );
         })}
 

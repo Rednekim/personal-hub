@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
@@ -170,7 +171,8 @@ export function AuthForm({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 w-full sm:min-h-9"
+                touch
+                className="w-full"
                 disabled={pending}
                 onClick={handleGoogleSignIn}
               >
@@ -187,10 +189,7 @@ export function AuthForm({
 
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === "sign-up" ? (
-              <div className="space-y-1">
-                <label htmlFor="auth-name" className="text-[13px] font-medium">
-                  {t.auth.nameLabel}
-                </label>
+              <FormField id="auth-name" label={t.auth.nameLabel} className="space-y-1">
                 <Input
                   id="auth-name"
                   type="text"
@@ -201,13 +200,10 @@ export function AuthForm({
                   autoComplete="name"
                   className="w-full"
                 />
-              </div>
+              </FormField>
             ) : null}
 
-            <div className="space-y-1">
-              <label htmlFor="auth-email" className="text-[13px] font-medium">
-                {t.auth.emailLabel}
-              </label>
+            <FormField id="auth-email" label={t.auth.emailLabel} className="space-y-1">
               <Input
                 id="auth-email"
                 type="email"
@@ -218,12 +214,9 @@ export function AuthForm({
                 autoComplete="email"
                 className="w-full"
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1">
-              <label htmlFor="auth-password" className="block text-[13px] font-medium">
-                {t.auth.passwordLabel}
-              </label>
+            <FormField id="auth-password" label={t.auth.passwordLabel} className="space-y-1">
               <PasswordInput
                 id="auth-password"
                 controlSize="lg"
@@ -234,7 +227,7 @@ export function AuthForm({
                 showStrength={mode === "sign-up"}
                 autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
               />
-            </div>
+            </FormField>
 
             {turnstileSiteKey ? (
               <TurnstileWidget
@@ -246,11 +239,7 @@ export function AuthForm({
               />
             ) : null}
 
-            {error ? (
-              <p role="alert" className="text-[13px] font-medium text-destructive">
-                {error}
-              </p>
-            ) : null}
+            <FormError message={error} />
 
             <Button
               type="submit"

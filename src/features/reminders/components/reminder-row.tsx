@@ -4,13 +4,12 @@ import { BellRing, Check, Mail, Paperclip } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
+import { getCountdownBadgeClass } from "@/features/reminders/lib/countdown";
 import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetUnit } from "@/features/reminders/schemas";
 import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
-
-import { getCountdownBadgeClass } from "./reminder-detail-panel";
 
 interface ReminderRowProps {
   item: ReminderView;
@@ -151,17 +150,17 @@ export function ReminderRow({
                   locale,
                 );
                 return (
-                  <span
+                  <Badge
                     key={alert.id}
+                    variant={isMatched ? "neutral" : "muted"}
+                    size="xs"
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[11.5px] leading-tight",
-                      isMatched
-                        ? "border border-primary bg-muted font-medium text-foreground"
-                        : "bg-muted text-muted-foreground",
+                      "px-2 text-[11.5px] leading-tight",
+                      isMatched && "border border-primary font-medium",
                     )}
                   >
                     {label}
-                  </span>
+                  </Badge>
                 );
               })}
             </div>

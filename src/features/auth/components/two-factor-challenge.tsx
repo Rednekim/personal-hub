@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/features/auth/lib/auth-client";
 import { backupCodeSchema, totpCodeSchema } from "@/features/auth/schemas";
@@ -74,10 +75,11 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-1">
-        <label htmlFor="two-factor-code" className="text-[13px] font-medium">
-          {useBackup ? t.twoFactor.backupCodeLabel : t.twoFactor.totpCodeLabel}
-        </label>
+      <FormField
+        id="two-factor-code"
+        label={useBackup ? t.twoFactor.backupCodeLabel : t.twoFactor.totpCodeLabel}
+        className="space-y-1"
+      >
         <Input
           id="two-factor-code"
           type="text"
@@ -90,7 +92,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
           required
           className="w-full font-mono tracking-widest"
         />
-      </div>
+      </FormField>
 
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
         <input
@@ -102,11 +104,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
         <span>{t.twoFactor.trustDevice}</span>
       </label>
 
-      {error ? (
-        <p role="alert" className="text-[13px] font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FormError message={error} />
 
       <Button type="submit" className="h-10 w-full" disabled={pending}>
         {pending ? t.auth.working : t.twoFactor.verifyButton}
