@@ -54,7 +54,19 @@ describe("sendTickleWebPush", () => {
     vi.restoreAllMocks();
   });
 
-  it("caches the imported VAPID CryptoKey and passes an AbortSignal timeout to fetch", async () => {
+  it("falls back to preview mode without calling fetch when VAPID keys are unset", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const outcome = await sendTickleWebPush("https://push.example.com/sub-preview");
+
+    expect(outcome).toEqual({ mode: "preview", status: "logged" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockLogger.info).toHaveBeenCalledWith("notifications.push_preview", {
+      endpointHost: "push.example.com",
+    });
+  });
+
+  it("caches the imported VAPID CryptoKey, signs ES256 Authorization headers, and passes an AbortSignal timeout", async () => {
     const keys = await generateVapidKeyPair();
     mockEnv.VAPID_PUBLIC_KEY = keys.publicKey;
     mockEnv.VAPID_PRIVATE_KEY = keys.privateKey;
@@ -75,5 +87,40 @@ describe("sendTickleWebPush", () => {
 
     const firstInit = fetchSpy.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(firstInit?.signal).toBeInstanceOf(AbortSignal);
+    const headers = firstInit?.headers as Record<string, string>;
+    const authHeader = headers.Authorization ?? "";
+    expect(authHeader).toMatch(
+      new RegExp(`^vapid t=[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+, k=${keys.publicKey}$`),
+    );
+
+    const jwt = authHeader.slice("vapid t=".length, authHeader.indexOf(", "));
+    const [encodedHeader, encodedPayload] = jwt.split(".");
+    const decodedHeader = JSON.parse(Buffer.from(encodedHeader ?? "", "base64url").toString());
+    const decodedPayload = JSON.parse(Buffer.from(encodedPayload ?? "", "base64url").toString());
+    expect(decodedHeader).toEqual({ typ: "JWT", alg: "ES256" });
+    expect(decodedPayload).toMatchObject({
+      aud: "https://push.example.com",
+      sub: "mailto:test@example.ch",
+    });
+  });
+
+  it("returns failed status on non-2xx responses and network errors", async () => {
+    const keys = await generateVapidKeyPair();
+    mockEnv.VAPID_PUBLIC_KEY = keys.publicKey;
+    mockEnv.VAPID_PRIVATE_KEY = keys.privateKey;
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("Gone", { status: 410 }))
+      .mockRejectedValueOnce(new Error("timeout"));
+
+    const httpFail = await sendTickleWebPush("https://push.example.com/sub-gone");
+    expect(httpFail).toEqual({ mode: "live", status: "failed" });
+    expect(mockLogger.warn).toHaveBeenCalledWith("notifications.push_http_error", { status: 410 });
+
+    const netFail = await sendTickleWebPush("https://push.example.com/sub-timeout");
+    expect(netFail).toEqual({ mode: "live", status: "failed" });
+    expect(mockLogger.error).toHaveBeenCalledWith("notifications.push_failed", expect.any(Object));
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

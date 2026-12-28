@@ -111,4 +111,50 @@ describe("updateDefaultCurrencyAction", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/account");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
   });
+
+  it("rejects unauthenticated requests and unsupported currency codes", async () => {
+    mockHeaders.mockResolvedValue(new Headers());
+    mockGetSession.mockResolvedValueOnce(null);
+    expect(await updateDefaultCurrencyAction({ currency: "EUR" })).toEqual({
+      ok: false,
+      error: "Authentication required.",
+    });
+
+    mockGetSession.mockResolvedValueOnce({ user: { id: "user-1" } });
+    expect(await updateDefaultCurrencyAction({ currency: "XYZ" as "EUR" })).toEqual({
+      ok: false,
+      error: "Invalid currency code.",
+    });
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("clears converted snapshots to null when FX resolution returns null (such as int32 overflow)", async () => {
+    mockHeaders.mockResolvedValue(new Headers());
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockSelectRows.push([
+      {
+        id: "exp-overflow",
+        occurredDate: "2026-12-10",
+        amountCents: 2_000_000_000,
+        currency: "CHF",
+      },
+    ]);
+    mockResolveFxSnapshots.mockResolvedValueOnce([
+      {
+        convertedAmountCents: null,
+        convertedCurrency: null,
+        fxRate: null,
+        fxRateDate: null,
+      },
+    ]);
+    mockExecute.mockResolvedValue(undefined);
+
+    const result = await updateDefaultCurrencyAction({ currency: "USD" });
+    expect(result).toEqual({
+      ok: true,
+      data: { defaultCurrency: "USD", updatedExpenses: 1 },
+    });
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ defaultCurrency: "USD" }));
+  });
 });

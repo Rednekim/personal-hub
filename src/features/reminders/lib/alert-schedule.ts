@@ -1,6 +1,7 @@
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
-import type { AlertOffsetInput, AlertOffsetUnit } from "../schemas";
+import type { AlertOffsetUnit } from "../constants";
+import type { AlertOffsetInput } from "../schemas";
 
 /** Formats an alert offset like "2 months before" or "2 mesi prima". */
 export function formatAlertOffsetLabel(

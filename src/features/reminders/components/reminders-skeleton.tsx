@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Fixed-height Suspense fallback matching the redesigned Reminders hub layout. */
+/** Fixed-height Suspense fallback matching the Reminders hub layout. */
 export function RemindersSkeleton() {
   return (
     <output

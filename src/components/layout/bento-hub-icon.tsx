@@ -1,22 +1,14 @@
 interface BentoHubIconProps {
-  /** Pixel width and height for non-CSS contexts such as OpenGraph images. */
+  /** Pixel width and height for non-CSS contexts. */
   size?: number;
-  /** Omit the outer Ink Black tile so the four bento tiles sit directly on dark surfaces. */
-  bare?: boolean;
   className?: string;
 }
 
-/** Modular bento hub SVG emblem shared by BrandMark and OpenGraphImage. */
-export function BentoHubIcon({ size, bare = false, className }: BentoHubIconProps) {
+/** Modular bento hub SVG emblem used by BrandMark. */
+export function BentoHubIcon({ size, className }: BentoHubIconProps) {
   return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox={bare ? "96 96 320 320" : "0 0 512 512"}
-      className={className}
-    >
-      {!bare ? <rect width="512" height="512" rx="112" fill="#20201E" /> : null}
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 512 512" className={className}>
+      <rect width="512" height="512" rx="112" fill="#20201E" />
       <rect x="110" y="110" width="136" height="166" rx="24" fill="#F2EBDD" />
       <rect x="144" y="165" width="68" height="56" rx="12" fill="#20201E" />
       <rect x="184" y="183" width="30" height="20" rx="10" fill="#F2EBDD" />

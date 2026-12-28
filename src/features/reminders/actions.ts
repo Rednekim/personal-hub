@@ -9,13 +9,13 @@ import { pushSubscription, reminder, reminderAlert, reminderAttachment } from "@
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject, putAttachmentObject } from "@/server/storage/attachments";
 
+import type { ReminderKind } from "./constants";
 import { dispatchPendingDueAlerts, dispatchTestNotificationForReminder } from "./dispatch";
 import {
   type AlertOffsetInput,
   attachmentIdSchema,
   pushSubscriptionInputSchema,
   reminderIdSchema,
-  type ReminderKind,
   toggleReminderStatusSchema,
 } from "./schemas";
 import {

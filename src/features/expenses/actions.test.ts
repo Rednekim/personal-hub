@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expense, user } from "@/server/db/schema";
+
 const {
   mockGetSession,
   mockHeaders,
   mockRevalidatePath,
   mockPrepareStatementImport,
   mockResolveFxSnapshots,
+  mockResolveSingleFxSnapshot,
   mockInsertChunks,
+  mockInsertSingleValues,
   mockInsertReturnCounts,
   mockUpdateSet,
+  mockDeleteWhere,
+  mockSelectRowsByTable,
   mockLogger,
 } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -16,9 +22,13 @@ const {
   mockRevalidatePath: vi.fn(),
   mockPrepareStatementImport: vi.fn(),
   mockResolveFxSnapshots: vi.fn(),
+  mockResolveSingleFxSnapshot: vi.fn(),
   mockInsertChunks: [] as unknown[][],
+  mockInsertSingleValues: vi.fn(),
   mockInsertReturnCounts: [] as number[],
   mockUpdateSet: vi.fn(),
+  mockDeleteWhere: vi.fn(),
+  mockSelectRowsByTable: new Map<unknown, unknown[]>(),
   mockLogger: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -38,9 +48,9 @@ vi.mock("@/server/auth", () => ({
 vi.mock("@/server/db", () => ({
   db: {
     select: () => ({
-      from: () => ({
+      from: (table: unknown) => ({
         where: () => ({
-          limit: () => Promise.resolve([{ defaultCurrency: "EUR" }]),
+          limit: () => Promise.resolve(mockSelectRowsByTable.get(table) ?? []),
         }),
       }),
     }),
@@ -58,6 +68,7 @@ vi.mock("@/server/db", () => ({
             }),
           };
         }
+        mockInsertSingleValues(values);
         return Promise.resolve();
       },
     }),
@@ -69,13 +80,19 @@ vi.mock("@/server/db", () => ({
         },
       }),
     }),
+    delete: () => ({
+      where: (clause: unknown) => {
+        mockDeleteWhere(clause);
+        return Promise.resolve();
+      },
+    }),
   },
 }));
 
 vi.mock("@/server/fx/frankfurter", () => ({
   MAX_SAFE_INT32_CENTS: 2_147_483_647,
   resolveFxSnapshots: mockResolveFxSnapshots,
-  resolveSingleFxSnapshot: vi.fn(),
+  resolveSingleFxSnapshot: mockResolveSingleFxSnapshot,
 }));
 
 vi.mock("@/server/logger", () => ({ logger: mockLogger }));
@@ -84,13 +101,21 @@ vi.mock("./service", () => ({
   prepareStatementImport: mockPrepareStatementImport,
 }));
 
-import { importStatementAction } from "./actions";
+import {
+  createManualExpenseAction,
+  deleteExpenseAction,
+  importStatementAction,
+  updateExpenseAction,
+} from "./actions";
 
-describe("importStatementAction chunked persistence", () => {
+describe("expenses actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockInsertChunks.length = 0;
     mockInsertReturnCounts.length = 0;
+    mockSelectRowsByTable.clear();
+    mockSelectRowsByTable.set(user, [{ defaultCurrency: "EUR" }]);
+    mockHeaders.mockResolvedValue(new Headers());
   });
 
   it("chunks 650 imported rows into 300-row batches and sums inserted vs duplicate counts", async () => {
@@ -146,6 +171,146 @@ describe("importStatementAction chunked persistence", () => {
       insertedRows: 635,
       duplicateRows: 15,
     });
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("rejects unsupported file extensions and files exceeding 10 MB in importStatementAction", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+
+    const wrongType = new FormData();
+    wrongType.set("file", new File(["hello"], "statement.exe"));
+    expect(await importStatementAction(wrongType)).toEqual({
+      ok: false,
+      error: "Only .csv and .pdf statement files are supported.",
+    });
+
+    const oversized = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "huge.csv");
+    const bigForm = new FormData();
+    bigForm.set("file", oversized);
+    expect(await importStatementAction(bigForm)).toEqual({
+      ok: false,
+      error: "Statement file must be between 1 byte and 10 MB.",
+    });
+  });
+
+  it("validates auth, strict amount formats (comma, dot, Swiss apostrophe, overflow), and stores FX snapshot on createManualExpenseAction", async () => {
+    mockGetSession.mockResolvedValueOnce(null);
+    const unauth = await createManualExpenseAction({
+      occurredDate: "2026-12-10",
+      merchant: "Coop",
+      category: "Groceries",
+      amount: "12.50",
+      currency: "CHF",
+    });
+    expect(unauth).toEqual({ ok: false, error: "Authentication required." });
+
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+
+    for (const badAmount of ["0", "-5.00", "1,234.56", "21474837.00", "abc"]) {
+      const res = await createManualExpenseAction({
+        occurredDate: "2026-12-10",
+        merchant: "Coop",
+        category: "Groceries",
+        amount: badAmount,
+        currency: "CHF",
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.fieldErrors?.amount).toBeDefined();
+      }
+    }
+
+    mockResolveSingleFxSnapshot.mockResolvedValue({
+      convertedAmountCents: 131_305,
+      convertedCurrency: "EUR",
+      fxRate: "1.05",
+      fxRateDate: "2026-12-10",
+    });
+
+    const okRes = await createManualExpenseAction({
+      occurredDate: "2026-12-10",
+      merchant: "Coop",
+      category: "Groceries",
+      amount: "1'250,50",
+      currency: "CHF",
+    });
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.data.monthKey).toBe("2026-12");
+    }
+    expect(mockResolveSingleFxSnapshot).toHaveBeenCalledWith(
+      { occurredDate: "2026-12-10", amountCents: 125_050, currency: "CHF" },
+      "EUR",
+    );
+    expect(mockInsertSingleValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountCents: 125_050,
+        convertedAmountCents: 131_305,
+        convertedCurrency: "EUR",
+      }),
+    );
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("skips FX lookup on updateExpenseAction when amount/date/currency are unchanged and refreshes when changed", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockSelectRowsByTable.set(expense, [
+      {
+        id: "exp-1",
+        occurredDate: "2026-12-10",
+        amountCents: 2_500,
+        currency: "CHF",
+        convertedAmountCents: 2_625,
+        convertedCurrency: "EUR",
+        fxRate: "1.05",
+        fxRateDate: "2026-12-10",
+      },
+    ]);
+
+    const sameFx = await updateExpenseAction({
+      id: "exp-1",
+      occurredDate: "2026-12-10",
+      merchant: "Migros",
+      category: "Groceries",
+      amount: "25.00",
+      currency: "CHF",
+    });
+    expect(sameFx).toEqual({ ok: true, data: { id: "exp-1", monthKey: "2026-12" } });
+    expect(mockResolveSingleFxSnapshot).not.toHaveBeenCalled();
+
+    mockResolveSingleFxSnapshot.mockResolvedValueOnce({
+      convertedAmountCents: 5_250,
+      convertedCurrency: "EUR",
+      fxRate: "1.05",
+      fxRateDate: "2026-12-10",
+    });
+
+    const refreshedFx = await updateExpenseAction({
+      id: "exp-1",
+      occurredDate: "2026-12-10",
+      merchant: "Migros",
+      category: "Groceries",
+      amount: "50.00",
+      currency: "CHF",
+    });
+    expect(refreshedFx).toEqual({ ok: true, data: { id: "exp-1", monthKey: "2026-12" } });
+    expect(mockResolveSingleFxSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockUpdateSet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amountCents: 5_000, convertedAmountCents: 5_250 }),
+    );
+  });
+
+  it("deletes an expense owned by the signed-in user and rejects invalid IDs", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+
+    expect(await deleteExpenseAction({ id: "" })).toEqual({
+      ok: false,
+      error: "Invalid expense ID.",
+    });
+
+    const deleted = await deleteExpenseAction({ id: "exp-1" });
+    expect(deleted).toEqual({ ok: true, data: { id: "exp-1" } });
+    expect(mockDeleteWhere).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
   });
 });

@@ -3,6 +3,7 @@
 import { CheckCircle2, Circle, Paperclip, X } from "lucide-react";
 import type * as React from "react";
 
+import { ALLOWED_ATTACHMENT_MIMES } from "@/features/reminders/constants";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -112,7 +113,7 @@ export function ReminderChannelsSection({
             ref={attachmentInputRef}
             id="sheet-composer-attachment"
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept={ALLOWED_ATTACHMENT_MIMES.join(",")}
             onChange={(event) => onSelectedFilenameChange(event.target.files?.[0]?.name ?? null)}
             className="sr-only"
           />

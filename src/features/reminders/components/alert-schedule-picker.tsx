@@ -8,10 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import {
+  type AlertOffsetUnit,
+  isAlertOffsetUnit,
+  type ReminderKind,
+} from "@/features/reminders/constants";
+import {
   buildScheduledAlerts,
   formatAlertOffsetLabel,
 } from "@/features/reminders/lib/alert-schedule";
-import type { AlertOffsetInput, AlertOffsetUnit, ReminderKind } from "@/features/reminders/schemas";
+import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import { localDateTimeToUtcParts } from "@/lib/date";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -93,7 +98,11 @@ function CustomOffsetInputs({
       <Select
         aria-label={`${t.reminders.customTimingChip} unit`}
         value={unit}
-        onChange={(event) => onUnitChange(event.target.value as AlertOffsetUnit)}
+        onChange={(event) => {
+          if (isAlertOffsetUnit(event.target.value)) {
+            onUnitChange(event.target.value);
+          }
+        }}
       >
         {unitOrder.map((option) => (
           <option key={option} value={option}>

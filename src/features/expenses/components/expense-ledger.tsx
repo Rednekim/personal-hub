@@ -71,26 +71,29 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
               const convertedCurrency =
                 convertedCents !== null && item.convertedCurrency ? item.convertedCurrency : null;
               const categoryLabel = getCategoryLabel(item.category, t.categories);
+              const formattedDate = formatIsoDate(item.occurredDate, locale);
               const primaryAmountText =
                 convertedCents !== null && convertedCurrency
                   ? formatMoney(convertedCents, convertedCurrency, locale)
                   : formatMoney(item.amountCents, item.currency, locale);
+              const originalAmountText = convertedCurrency
+                ? formatMoney(item.amountCents, item.currency, locale)
+                : null;
+              const fxRateSuffix =
+                convertedCurrency && item.fxRate
+                  ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(convertedCurrency)}`
+                  : null;
 
               return (
                 <li key={item.id}>
                   <button
                     type="button"
                     onClick={() => onSelectExpense(item)}
-                    aria-label={`${t.expenses.editRowHint}: ${item.merchant}, ${primaryAmountText}, ${formatIsoDate(item.occurredDate, locale)}`}
+                    aria-label={`${t.expenses.editRowHint}: ${item.merchant}, ${primaryAmountText}, ${formattedDate}`}
                     className="group w-full text-left transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    {/* Desktop row */}
-                    <div className="hidden grid-cols-[116px_minmax(0,1fr)_140px_170px_24px] items-center gap-3 px-5 py-3 md:grid">
-                      <span className="tabular-nums whitespace-nowrap text-[13px] text-muted-foreground">
-                        {formatIsoDate(item.occurredDate, locale)}
-                      </span>
-
-                      <div className="min-w-0">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 px-4 py-3.5 md:grid-cols-[116px_minmax(0,1fr)_140px_170px_24px] md:items-center md:gap-3 md:px-5 md:py-3">
+                      <div className="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto md:order-2">
                         <p className="truncate text-[15px] font-medium text-foreground">
                           {item.merchant}
                         </p>
@@ -101,67 +104,39 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
                         ) : null}
                       </div>
 
-                      <div className="min-w-0">
-                        <Badge variant="neutral" size="md" className="max-w-full truncate">
-                          {categoryLabel}
-                        </Badge>
-                      </div>
-
-                      <div className="tabular-nums whitespace-nowrap text-right">
-                        <p className="text-[15px] font-semibold text-foreground">
-                          {primaryAmountText}
-                        </p>
-                        {convertedCurrency ? (
-                          <p className="text-[12px] font-normal text-muted-foreground">
-                            {formatMoney(item.amountCents, item.currency, locale)}
-                            {item.fxRate
-                              ? ` · 1 ${normalizeCurrency(item.currency)} = ${formatFxRateLabel(item.fxRate)} ${normalizeCurrency(convertedCurrency)}`
-                              : ""}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <span className="flex justify-end text-muted-foreground/70 transition-colors group-hover:text-foreground">
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    </div>
-
-                    {/* Mobile row */}
-                    <div className="flex items-start justify-between gap-3 px-4 py-3.5 md:hidden">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <p className="truncate text-[15px] font-medium text-foreground">
-                          {item.merchant}
-                        </p>
-                        {item.description !== item.merchant ? (
-                          <p className="truncate text-[13px] text-muted-foreground">
-                            {item.description}
-                          </p>
-                        ) : null}
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <Badge variant="neutral" size="sm">
+                      <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-2 pt-0.5 md:contents">
+                        <div className="min-w-0 md:order-3">
+                          <Badge
+                            variant="neutral"
+                            size="sm"
+                            className="max-w-full truncate md:px-2.5 md:py-0.5 md:text-[13px]"
+                          >
                             {categoryLabel}
                           </Badge>
-                          <span className="tabular-nums text-[12.5px] text-muted-foreground">
-                            {formatIsoDate(item.occurredDate, locale)}
-                          </span>
                         </div>
+                        <span className="tabular-nums whitespace-nowrap text-[12.5px] text-muted-foreground md:order-1 md:text-[13px]">
+                          {formattedDate}
+                        </span>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                        <div className="tabular-nums text-right">
+                      <div className="col-start-2 row-span-2 flex shrink-0 items-center gap-1.5 pt-0.5 md:contents">
+                        <div className="tabular-nums whitespace-nowrap text-right md:order-4">
                           <p className="text-[15px] font-semibold text-foreground">
                             {primaryAmountText}
                           </p>
-                          {convertedCurrency ? (
-                            <p className="text-[12px] text-muted-foreground">
-                              {formatMoney(item.amountCents, item.currency, locale)}
+                          {originalAmountText ? (
+                            <p className="text-[12px] font-normal text-muted-foreground">
+                              {originalAmountText}
+                              {fxRateSuffix ? (
+                                <span className="hidden md:inline">{fxRateSuffix}</span>
+                              ) : null}
                             </p>
                           ) : null}
                         </div>
-                        <ChevronRight
-                          className="h-4 w-4 shrink-0 text-muted-foreground/70"
-                          aria-hidden="true"
-                        />
+
+                        <span className="flex shrink-0 justify-end text-muted-foreground/70 transition-colors group-hover:text-foreground md:order-5">
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </span>
                       </div>
                     </div>
                   </button>

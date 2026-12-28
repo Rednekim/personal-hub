@@ -63,7 +63,7 @@ export function RemindersEmptyState({
       setQuickTitle("");
       toast.success(`${t.reminders.toastCreated}: ${trimmed}`);
     } catch {
-      const message = "Could not save reminder. Please try again.";
+      const message = t.reminders.saveReminderError;
       onError(message);
       toast.error(message);
     } finally {

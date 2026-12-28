@@ -10,8 +10,9 @@ import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
+import type { ReminderKind } from "@/features/reminders/constants";
 import type { ReminderView } from "@/features/reminders/queries";
-import type { AlertOffsetInput, AlertOffsetUnit, ReminderKind } from "@/features/reminders/schemas";
+import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import {
   formatTimeParts,
   getLocalIsoDateMonthOffset,
@@ -88,7 +89,7 @@ export function ReminderForm({
     initialReminder && initialReminder.kind === "deadline" && initialReminder.alerts.length > 0
       ? initialReminder.alerts.map((a) => ({
           offsetValue: a.offsetValue,
-          offsetUnit: a.offsetUnit as AlertOffsetUnit,
+          offsetUnit: a.offsetUnit,
         }))
       : initialDraft?.kind === "deadline" && initialDraft.alerts && initialDraft.alerts.length > 0
         ? initialDraft.alerts
@@ -102,7 +103,7 @@ export function ReminderForm({
     initialReminder && initialReminder.kind === "one_off" && initialReminder.alerts[0]
       ? {
           offsetValue: initialReminder.alerts[0].offsetValue,
-          offsetUnit: initialReminder.alerts[0].offsetUnit as AlertOffsetUnit,
+          offsetUnit: initialReminder.alerts[0].offsetUnit,
         }
       : initialDraft?.kind === "one_off" && initialDraft.alerts?.[0]
         ? initialDraft.alerts[0]
@@ -181,7 +182,7 @@ export function ReminderForm({
       toast.success(mode === "edit" ? t.reminders.toastUpdated : t.reminders.toastCreated);
       onSuccess(result.data.id);
     } catch {
-      const message = "Could not save reminder. Please try again.";
+      const message = t.reminders.saveReminderError;
       setError(message);
       toast.error(message);
     } finally {

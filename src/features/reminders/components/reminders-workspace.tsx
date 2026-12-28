@@ -44,12 +44,13 @@ const NotificationCenter = dynamic(
 
 interface RemindersWorkspaceProps {
   data: RemindersPageData;
+  initialNowMs: number;
 }
 
 const EMPTY_SUBSCRIBE = () => () => {};
 
 /** Unified Reminders workspace with above-the-fold overdue triage, 7-day calendar strip, and lazy overlays. */
-export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
+export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspaceProps) {
   const { locale, t } = useLocale();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -71,7 +72,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
   const [optimisticStatuses, setOptimisticStatuses] = useState<
     Record<string, "active" | "completed">
   >({});
-  const [nowMs] = useState(() => Date.now());
+  const nowMs = initialNowMs;
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -192,7 +193,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
       }
     } catch {
       setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
-      const message = "Could not undo status change. Please try again.";
+      const message = t.reminders.undoStatusError;
       setError(message);
       toast.error(message);
     }
@@ -242,7 +243,7 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
         delete next[item.id];
         return next;
       });
-      const message = "Could not update reminder status. Please try again.";
+      const message = t.reminders.updateStatusError;
       setError(message);
       toast.error(message);
     }
@@ -410,7 +411,6 @@ export function RemindersWorkspace({ data }: RemindersWorkspaceProps) {
           pushSubscriptionCount={data.pushSubscriptionCount}
           pushSubscriptionEndpoints={data.pushSubscriptionEndpoints}
           capabilities={data.deliveryCapabilities}
-          embedded
         />
       </CollapsibleStrip>
 

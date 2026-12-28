@@ -10,10 +10,12 @@ import {
   reminderAttachment,
 } from "@/server/db/schema";
 
+import { type AlertOffsetUnit, isAlertOffsetUnit } from "./constants";
+
 export interface ReminderAlertView {
   id: string;
   offsetValue: number;
-  offsetUnit: string;
+  offsetUnit: AlertOffsetUnit;
   label: string;
   triggerAt: string;
   sentAt: string | null;
@@ -153,7 +155,7 @@ export async function getRemindersPageData(userId: string): Promise<RemindersPag
     list.push({
       id: alert.id,
       offsetValue: alert.offsetValue,
-      offsetUnit: alert.offsetUnit,
+      offsetUnit: isAlertOffsetUnit(alert.offsetUnit) ? alert.offsetUnit : "days",
       label: alert.label,
       triggerAt: alert.triggerAt.toISOString(),
       sentAt: alert.sentAt ? alert.sentAt.toISOString() : null,

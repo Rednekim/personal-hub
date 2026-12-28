@@ -1,3 +1,4 @@
+import { decodeBase64Url, encodeBase64Url } from "@/lib/base64url";
 import { env } from "@/lib/env";
 import { logger } from "@/server/logger";
 
@@ -7,29 +8,6 @@ const vapidKeyCache = new Map<string, Promise<CryptoKey>>();
 export interface PushDeliveryOutcome {
   mode: "live" | "preview";
   status: "sent" | "logged" | "failed";
-}
-
-function base64UrlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  let encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_");
-  while (encoded.endsWith("=")) {
-    encoded = encoded.slice(0, -1);
-  }
-  return encoded;
-}
-
-function base64UrlDecode(input: string): Uint8Array {
-  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
 }
 
 function getVapidSigningKey(
@@ -42,10 +20,10 @@ function getVapidSigningKey(
     return cached;
   }
 
-  const pubRaw = base64UrlDecode(publicKeyBase64Url);
+  const pubRaw = decodeBase64Url(publicKeyBase64Url);
   // Uncompressed P-256 point: 0x04 || X(32) || Y(32)
-  const x = base64UrlEncode(pubRaw.subarray(1, 33));
-  const y = base64UrlEncode(pubRaw.subarray(33, 65));
+  const x = encodeBase64Url(pubRaw.subarray(1, 33));
+  const y = encodeBase64Url(pubRaw.subarray(33, 65));
 
   const jwk: JsonWebKey = {
     kty: "EC",
@@ -74,11 +52,11 @@ async function createVapidJwt(
 ): Promise<string> {
   const key = await getVapidSigningKey(publicKeyBase64Url, privateKeyBase64Url);
 
-  const header = base64UrlEncode(
+  const header = encodeBase64Url(
     new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })),
   );
   const exp = Math.floor(Date.now() / 1000) + 12 * 3600;
-  const payload = base64UrlEncode(
+  const payload = encodeBase64Url(
     new TextEncoder().encode(JSON.stringify({ aud: audience, exp, sub: subject })),
   );
 
@@ -89,7 +67,7 @@ async function createVapidJwt(
     new TextEncoder().encode(unsigned),
   );
 
-  return `${unsigned}.${base64UrlEncode(new Uint8Array(signatureBuffer))}`;
+  return `${unsigned}.${encodeBase64Url(new Uint8Array(signatureBuffer))}`;
 }
 
 /**

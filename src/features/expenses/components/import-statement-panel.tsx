@@ -1,12 +1,10 @@
 "use client";
 
 import { FileUp, Upload } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { cardSurfaceClass } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-field";
 import { type ImportOutcome, importStatementAction } from "@/features/expenses/actions";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
@@ -17,17 +15,11 @@ import { RecentImportsList } from "./recent-imports-list";
 
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
-  embedded?: boolean;
   onImportDone?: (latestMonth: string | null) => void;
 }
 
 /** Dropzone and recent-import log for CSV/PDF bank statement ingestion. */
-export function ImportStatementPanel({
-  recentImports,
-  embedded = false,
-  onImportDone,
-}: ImportStatementPanelProps) {
-  const router = useRouter();
+export function ImportStatementPanel({ recentImports, onImportDone }: ImportStatementPanelProps) {
   const { t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +46,6 @@ export function ImportStatementPanel({
       toast.success(result.data.filename, {
         description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
       });
-      router.refresh();
       onImportDone?.(result.data.latestMonth);
     } catch {
       setError(t.expenses.importError);
@@ -83,19 +74,7 @@ export function ImportStatementPanel({
   }
 
   return (
-    <section
-      aria-label={t.expenses.importPanelTitle}
-      className={embedded ? "space-y-5" : cn(cardSurfaceClass, "space-y-5 p-5 sm:p-6")}
-    >
-      {!embedded ? (
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">
-            {t.expenses.importPanelTitle}
-          </h2>
-          <p className="text-[15px] text-muted-foreground">{t.expenses.importPanelDesc}</p>
-        </div>
-      ) : null}
-
+    <section aria-label={t.expenses.importPanelTitle} className="space-y-5">
       <div
         onDragOver={(event) => {
           event.preventDefault();
