@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import { getCountdownBadgeClass } from "@/features/reminders/lib/countdown";
 import type { ReminderView } from "@/features/reminders/queries";
-import type { AlertOffsetUnit } from "@/features/reminders/schemas";
 import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -113,7 +112,7 @@ export function ReminderRow({
                 <span>
                   {formatAlertOffsetLabel(
                     item.alerts[0].offsetValue,
-                    item.alerts[0].offsetUnit as AlertOffsetUnit,
+                    item.alerts[0].offsetUnit,
                     locale,
                   )}
                 </span>
@@ -144,11 +143,7 @@ export function ReminderRow({
             <div className="flex flex-wrap gap-1 pt-0.5">
               {item.alerts.map((alert) => {
                 const isMatched = matchingAlertIds.includes(alert.id);
-                const label = formatAlertOffsetLabel(
-                  alert.offsetValue,
-                  alert.offsetUnit as AlertOffsetUnit,
-                  locale,
-                );
+                const label = formatAlertOffsetLabel(alert.offsetValue, alert.offsetUnit, locale);
                 return (
                   <Badge
                     key={alert.id}

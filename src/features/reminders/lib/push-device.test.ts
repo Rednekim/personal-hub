@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { createMemoryStorage } from "@/test/memory-storage";
+
 import {
   buildPreviewPushEndpoint,
   getOrCreatePreviewDeviceId,
@@ -7,16 +9,6 @@ import {
   isEndpointRegistered,
   resetMemoryPreviewDeviceIdForTests,
 } from "./push-device";
-
-function createMemoryStorage(initial: Record<string, string> = {}) {
-  const store = new Map(Object.entries(initial));
-  return {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      store.set(key, value);
-    },
-  };
-}
 
 describe("push-device helpers", () => {
   beforeEach(() => {

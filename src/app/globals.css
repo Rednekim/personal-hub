@@ -139,10 +139,6 @@
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 #cc-main {
   --cc-bg: var(--card);
   --cc-primary-color: var(--foreground);

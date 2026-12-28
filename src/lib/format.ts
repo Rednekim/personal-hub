@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { formatTimeParts, toLocalIsoDate } from "@/lib/date";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 
-const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
+export const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   it: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
 };

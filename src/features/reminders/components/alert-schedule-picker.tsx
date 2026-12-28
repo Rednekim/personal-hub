@@ -11,7 +11,12 @@ import {
   buildScheduledAlerts,
   formatAlertOffsetLabel,
 } from "@/features/reminders/lib/alert-schedule";
-import type { AlertOffsetInput, AlertOffsetUnit, ReminderKind } from "@/features/reminders/schemas";
+import {
+  type AlertOffsetInput,
+  type AlertOffsetUnit,
+  isAlertOffsetUnit,
+  type ReminderKind,
+} from "@/features/reminders/schemas";
 import { localDateTimeToUtcParts } from "@/lib/date";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -93,7 +98,11 @@ function CustomOffsetInputs({
       <Select
         aria-label={`${t.reminders.customTimingChip} unit`}
         value={unit}
-        onChange={(event) => onUnitChange(event.target.value as AlertOffsetUnit)}
+        onChange={(event) => {
+          if (isAlertOffsetUnit(event.target.value)) {
+            onUnitChange(event.target.value);
+          }
+        }}
       >
         {unitOrder.map((option) => (
           <option key={option} value={option}>
@@ -110,6 +119,7 @@ interface AlertSchedulePickerProps {
   kind: ReminderKind;
   dueDate: string;
   dueTime: string;
+  initialNowMs: number;
   deadlineAlerts: AlertOffsetInput[];
   oneOffAlert: AlertOffsetInput;
   oneOffCustomOpen: boolean;
@@ -124,6 +134,7 @@ export function AlertSchedulePicker({
   kind,
   dueDate,
   dueTime,
+  initialNowMs,
   deadlineAlerts,
   oneOffAlert,
   oneOffCustomOpen,
@@ -136,7 +147,7 @@ export function AlertSchedulePicker({
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState(3);
   const [customUnit, setCustomUnit] = useState<AlertOffsetUnit>("days");
-  const [nowMs] = useState(() => Date.now());
+  const nowMs = initialNowMs;
 
   const customDeadlineAlerts = deadlineAlerts.filter((alert) => !isDeadlinePreset(alert));
   const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];

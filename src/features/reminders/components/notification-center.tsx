@@ -32,7 +32,6 @@ interface NotificationCenterProps {
     pushLive: boolean;
     vapidPublicKey: string | null;
   };
-  embedded?: boolean;
 }
 
 export function NotificationCenter({
@@ -40,7 +39,6 @@ export function NotificationCenter({
   pushSubscriptionCount,
   pushSubscriptionEndpoints,
   capabilities,
-  embedded = false,
 }: NotificationCenterProps) {
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
@@ -201,7 +199,7 @@ export function NotificationCenter({
       setFeedback(message);
       toast.success(message);
     } catch {
-      const message = "Could not dispatch due alerts. Please try again.";
+      const message = t.reminders.dispatchAlertsError;
       setError(message);
       toast.error(message);
     } finally {
@@ -212,11 +210,7 @@ export function NotificationCenter({
   return (
     <section
       aria-label={t.reminders.deliveryTitle}
-      className={
-        embedded
-          ? "space-y-4 border-t border-border bg-background/60 p-4 sm:p-5"
-          : cn(cardSurfaceClass, "space-y-5 p-5 sm:p-6")
-      }
+      className="space-y-4 border-t border-border bg-background/60 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">

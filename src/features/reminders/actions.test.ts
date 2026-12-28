@@ -14,6 +14,19 @@ const updateReturningMock = vi.fn();
 const updateWhereMock = vi.fn(() => ({ returning: updateReturningMock }));
 const updateSetMock = vi.fn(() => ({ where: updateWhereMock }));
 const updateMock = vi.fn(() => ({ set: updateSetMock }));
+const selectLimitMock = vi.fn();
+const selectWhereResult = vi.fn();
+const selectMock = vi.fn(() => ({
+  from: () => ({
+    where: () => {
+      const promise = Promise.resolve(selectWhereResult() ?? []);
+      return Object.assign(promise, {
+        limit: () => Promise.resolve(selectLimitMock() ?? []),
+      });
+    },
+  }),
+}));
+const putAttachmentObjectMock = vi.fn();
 const deleteAttachmentObjectMock = vi.fn();
 
 vi.mock("next/headers", () => ({
@@ -35,6 +48,7 @@ vi.mock("@/server/auth", () => ({
 
 vi.mock("@/server/db", () => ({
   db: {
+    select: selectMock,
     insert: insertMock,
     delete: deleteMock,
     update: updateMock,
@@ -48,7 +62,7 @@ vi.mock("@/server/logger", () => ({
 }));
 
 vi.mock("@/server/storage/attachments", () => ({
-  putAttachmentObject: vi.fn(),
+  putAttachmentObject: putAttachmentObjectMock,
   deleteAttachmentObject: deleteAttachmentObjectMock,
 }));
 
@@ -175,5 +189,96 @@ describe("reminders actions", () => {
     expect(deleteMock).toHaveBeenCalledTimes(1);
     expect(deleteAttachmentObjectMock).toHaveBeenCalledWith("user-1/rem-1/att-1.pdf");
     expect(revalidatePathMock).toHaveBeenCalledWith("/reminders");
+  });
+
+  it("creates a reminder with alerts and optional attachment, and rejects malformed alertsJson on update", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction, updateReminderAction } = await import("./actions");
+
+    const createForm = new FormData();
+    createForm.set("title", "Passport renewal");
+    createForm.set("kind", "deadline");
+    createForm.set("dueDate", "2027-02-20");
+    createForm.set("dueTime", "09:00");
+    createForm.set("notifyEmail", "true");
+    createForm.set("notifyPush", "false");
+    createForm.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "months" }]));
+    createForm.set(
+      "attachment",
+      new File([new Uint8Array([37, 80, 68, 70])], "slip.pdf", { type: "application/pdf" }),
+    );
+
+    const created = await createReminderAction(createForm);
+    expect(created.ok).toBe(true);
+    expect(putAttachmentObjectMock).toHaveBeenCalledTimes(1);
+    expect(revalidatePathMock).toHaveBeenCalledWith("/reminders");
+
+    const badUpdateForm = new FormData();
+    badUpdateForm.set("id", "rem-1");
+    badUpdateForm.set("title", "Passport renewal");
+    badUpdateForm.set("kind", "deadline");
+    badUpdateForm.set("dueDate", "2027-02-20");
+    badUpdateForm.set("alertsJson", "{bad");
+
+    expect(await updateReminderAction(badUpdateForm)).toEqual({
+      ok: false,
+      error: "Invalid alert schedule payload.",
+    });
+
+    updateReturningMock.mockResolvedValueOnce([{ id: "rem-1" }]);
+    const goodUpdateForm = new FormData();
+    goodUpdateForm.set("id", "rem-1");
+    goodUpdateForm.set("title", "Updated passport");
+    goodUpdateForm.set("kind", "one_off");
+    goodUpdateForm.set("dueDate", "2027-02-21");
+    goodUpdateForm.set("dueTime", "10:00");
+    goodUpdateForm.set("notifyEmail", "true");
+    goodUpdateForm.set("notifyPush", "true");
+    goodUpdateForm.set("alertsJson", JSON.stringify([{ offsetValue: 2, offsetUnit: "days" }]));
+
+    expect(await updateReminderAction(goodUpdateForm)).toEqual({
+      ok: true,
+      data: { id: "rem-1" },
+    });
+  });
+
+  it("purges stored attachment objects when deleting a reminder", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectWhereResult.mockReturnValueOnce([
+      { storageKey: "user-1/rem-1/a.pdf" },
+      { storageKey: "user-1/rem-1/b.png" },
+    ]);
+    const { deleteReminderAction } = await import("./actions");
+
+    const result = await deleteReminderAction({ id: "rem-1" });
+    expect(result).toEqual({ ok: true, data: { id: "rem-1" } });
+    expect(deleteAttachmentObjectMock).toHaveBeenCalledWith("user-1/rem-1/a.pdf");
+    expect(deleteAttachmentObjectMock).toHaveBeenCalledWith("user-1/rem-1/b.png");
+    expect(deleteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces ownership and MIME validation in uploadAttachmentAction", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { uploadAttachmentAction } = await import("./actions");
+
+    selectLimitMock.mockReturnValueOnce([]);
+    const missingReminder = new FormData();
+    missingReminder.set("reminderId", "rem-other");
+    missingReminder.set(
+      "file",
+      new File([new Uint8Array([1, 2])], "bill.pdf", { type: "application/pdf" }),
+    );
+    expect(await uploadAttachmentAction(missingReminder)).toEqual({
+      ok: false,
+      error: "Reminder not found.",
+    });
+
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    const badMime = new FormData();
+    badMime.set("reminderId", "rem-1");
+    badMime.set("file", new File(["<script/>"], "evil.html", { type: "text/html" }));
+    const mimeResult = await uploadAttachmentAction(badMime);
+    expect(mimeResult.ok).toBe(false);
+    expect(putAttachmentObjectMock).not.toHaveBeenCalled();
   });
 });

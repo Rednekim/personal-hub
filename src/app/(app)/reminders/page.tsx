@@ -22,8 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function RemindersContent({ userId }: { userId: string }) {
-  const data = await getRemindersPageData(userId);
-  return <RemindersWorkspace data={data} />;
+  const [data, initialNowMs] = [await getRemindersPageData(userId), Date.now()];
+  return <RemindersWorkspace data={data} initialNowMs={initialNowMs} />;
 }
 
 export default async function RemindersPage() {

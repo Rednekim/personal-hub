@@ -16,7 +16,6 @@ import {
 import { formatAlertOffsetLabel } from "@/features/reminders/lib/alert-schedule";
 import { getCountdownToneClass } from "@/features/reminders/lib/countdown";
 import type { ReminderView } from "@/features/reminders/queries";
-import type { AlertOffsetUnit } from "@/features/reminders/schemas";
 import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -25,6 +24,7 @@ import { ReminderAttachments } from "./reminder-attachments";
 
 interface ReminderDetailPanelProps {
   reminder: ReminderView;
+  initialNowMs: number;
   onEdit: () => void;
   onDeleted: () => void;
   onStatusChanged?: (reminder: ReminderView, nextStatus: "active" | "completed") => void;
@@ -33,6 +33,7 @@ interface ReminderDetailPanelProps {
 /** Detail body rendered inside the Reminders slide-over sheet. */
 export function ReminderDetailPanel({
   reminder,
+  initialNowMs,
   onEdit,
   onDeleted,
   onStatusChanged,
@@ -43,7 +44,7 @@ export function ReminderDetailPanel({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [nowMs] = useState(() => Date.now());
+  const nowMs = initialNowMs;
 
   async function handleToggleStatus() {
     setError(null);
@@ -60,7 +61,7 @@ export function ReminderDetailPanel({
       }
       onStatusChanged?.(reminder, nextStatus);
     } catch {
-      const message = "Could not update reminder status. Please try again.";
+      const message = t.reminders.updateStatusError;
       setError(message);
       toast.error(message);
     } finally {
@@ -83,7 +84,7 @@ export function ReminderDetailPanel({
       toast.success(t.reminders.toastDeleted);
       onDeleted();
     } catch {
-      const message = "Could not delete reminder. Please try again.";
+      const message = t.reminders.deleteReminderError;
       setError(message);
       toast.error(message);
     } finally {
@@ -283,7 +284,7 @@ export function ReminderDetailPanel({
           {reminder.alerts.map((alert) => {
             const localizedLabel = formatAlertOffsetLabel(
               alert.offsetValue,
-              alert.offsetUnit as AlertOffsetUnit,
+              alert.offsetUnit,
               locale,
             );
             const triggerMs = new Date(alert.triggerAt).getTime();

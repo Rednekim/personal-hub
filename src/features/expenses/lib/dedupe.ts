@@ -1,7 +1,7 @@
 import type { ParsedExpenseRow } from "../schemas";
 
 /** Normalizes merchant/description strings so minor spacing differences hash identically. */
-export function normalizeDedupeText(value: string): string {
+function normalizeDedupeText(value: string): string {
   return value
     .trim()
     .toLowerCase()

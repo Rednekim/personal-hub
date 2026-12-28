@@ -1,7 +1,7 @@
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { daysInMonth, resolveDefaultExpenseDate } from "@/lib/date";
 import { formatMonthLabel } from "@/lib/format";
-import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
+import { type AppLocale, DEFAULT_LOCALE, getDictionary } from "@/lib/i18n";
 
 import { parseCsvExpenses } from "./lib/csv-parser";
 import { assignOccurrenceHashes, type PreparedExpenseInsert } from "./lib/dedupe";
@@ -277,8 +277,8 @@ export function buildPeriodSeries(params: {
 
   if (groupBy === "week") {
     const totalDays = daysInMonth(activeMonth);
-    const dayPrefix = locale === "it" ? "Giorni" : "Days";
-    const weekPrefix = locale === "it" ? "S" : "W";
+    const { daysRangePrefix: dayPrefix, weekShortPrefix: weekPrefix } =
+      getDictionary(locale).expenses;
     const definitions = [
       { key: "w1", label: `${dayPrefix} 1-7`, shortLabel: `${weekPrefix}1`, start: 1, end: 7 },
       { key: "w2", label: `${dayPrefix} 8-14`, shortLabel: `${weekPrefix}2`, start: 8, end: 14 },

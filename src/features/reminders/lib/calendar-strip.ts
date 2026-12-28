@@ -1,14 +1,10 @@
 import { toLocalIsoDate } from "@/lib/date";
+import { MONTH_NAMES } from "@/lib/format";
 import type { AppLocale } from "@/lib/i18n";
 
 const WEEKDAY_SHORT: Record<AppLocale, readonly string[]> = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   it: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"],
-};
-
-const MONTH_SHORT: Record<AppLocale, readonly string[]> = {
-  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  it: ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"],
 };
 
 export interface CalendarStripReminder {
@@ -74,7 +70,7 @@ export function reminderMatchesCalendarDay(
 }
 
 function formatWeekMonthLabel(monday: Date, sunday: Date, locale: AppLocale): string {
-  const months = MONTH_SHORT[locale];
+  const months = MONTH_NAMES[locale];
   const startMonth = months[monday.getMonth()] ?? "Jan";
   const endMonth = months[sunday.getMonth()] ?? startMonth;
   const startYear = monday.getFullYear();

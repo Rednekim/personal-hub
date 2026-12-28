@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { parseLocalIsoDate } from "@/lib/date";
+
 import {
   EXPENSE_BREAKDOWN_BY,
   EXPENSE_CATEGORIES,
@@ -56,23 +58,11 @@ export const deleteExpenseSchema = z.object({
   id: z.string().min(1),
 });
 
-function isValidIsoCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return false;
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const dt = new Date(Date.UTC(year, month - 1, day));
-  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
-}
-
 export const createManualExpenseSchema = z.object({
   occurredDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date (YYYY-MM-DD).")
-    .refine(isValidIsoCalendarDate, "Enter a valid calendar date."),
+    .refine((value) => Boolean(parseLocalIsoDate(value)), "Enter a valid calendar date."),
   merchant: z
     .string()
     .trim()

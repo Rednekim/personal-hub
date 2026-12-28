@@ -9,6 +9,11 @@ export type ReminderStatus = (typeof REMINDER_STATUSES)[number];
 export const ALERT_OFFSET_UNITS = ["months", "weeks", "days", "hours"] as const;
 export type AlertOffsetUnit = (typeof ALERT_OFFSET_UNITS)[number];
 
+/** Type guard for validating stored or form-selected alert offset units. */
+export function isAlertOffsetUnit(value: string): value is AlertOffsetUnit {
+  return (ALERT_OFFSET_UNITS as readonly string[]).includes(value);
+}
+
 export const ALLOWED_ATTACHMENT_MIMES = [
   "image/jpeg",
   "image/png",

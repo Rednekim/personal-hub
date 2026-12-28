@@ -64,11 +64,7 @@ export function ExpensesImportDialog({
 
         <div className="p-5 sm:p-6">
           {open ? (
-            <ImportStatementPanel
-              recentImports={recentImports}
-              embedded
-              onImportDone={onImportDone}
-            />
+            <ImportStatementPanel recentImports={recentImports} onImportDone={onImportDone} />
           ) : null}
         </div>
       </DialogContent>

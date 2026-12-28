@@ -43,7 +43,7 @@ export interface FxSnapshotItem {
 }
 
 export interface FxDependencies {
-  fetchImpl?: typeof fetch;
+  fetchImpl?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
   findExactRate?: (
     rateDate: string,
     baseCurrency: string,

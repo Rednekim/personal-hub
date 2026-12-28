@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -25,18 +24,14 @@ function toSupportedCurrency(value: string): SupportedCurrency {
 
 /** Segmented currency selector persisting the user's default currency and recalculating snapshots. */
 export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
-  const router = useRouter();
   const { t } = useLocale();
   const [selected, setSelected] = useState<SupportedCurrency>(() =>
     toSupportedCurrency(initialCurrency),
   );
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isPending, startTransition] = useTransition();
-
-  const busy = isUpdating || isPending;
 
   async function handleSelect(nextCurrency: SupportedCurrency) {
-    if (nextCurrency === selected || busy) {
+    if (nextCurrency === selected || isUpdating) {
       return;
     }
 
@@ -51,9 +46,6 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
 
       setSelected(toSupportedCurrency(result.data.defaultCurrency));
       toast.success(t.account.currencyUpdated);
-      startTransition(() => {
-        router.refresh();
-      });
     } catch {
       toast.error(t.account.currencyUpdateError);
     } finally {
@@ -70,11 +62,11 @@ export function CurrencySwitcher({ initialCurrency }: CurrencySwitcherProps) {
           options={SUPPORTED_CURRENCIES.map((code) => ({ value: code, label: code }))}
           onChange={handleSelect}
           size="responsive"
-          disabled={busy}
+          disabled={isUpdating}
           uppercase
         />
 
-        {busy ? (
+        {isUpdating ? (
           <span className="text-[13px] text-muted-foreground">{t.account.currencyUpdating}</span>
         ) : null}
       </div>

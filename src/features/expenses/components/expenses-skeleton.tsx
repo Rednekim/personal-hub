@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Fixed-height Suspense fallback matching the Direction C Expenses workspace layout. */
+/** Fixed-height Suspense fallback matching the Expenses workspace layout. */
 export function ExpensesSkeleton() {
   return (
     <output aria-busy="true" aria-label="Loading expenses workspace" className="block space-y-5">

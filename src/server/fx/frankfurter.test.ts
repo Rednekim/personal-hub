@@ -29,7 +29,7 @@ describe("frankfurter FX service", () => {
     const findExactRate = vi.fn();
 
     const result = await getHistoricalRate("2026-12-10", "eur", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate,
     });
 
@@ -43,7 +43,7 @@ describe("frankfurter FX service", () => {
     const findExactRate = vi.fn(async () => ({ rate: "1.0625", effectiveDate: "2026-12-12" }));
 
     const result = await getHistoricalRate("2026-12-14", "CHF", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate,
     });
 
@@ -68,7 +68,7 @@ describe("frankfurter FX service", () => {
     );
 
     const result = await getHistoricalRate("2026-12-13", "CHF", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate: async () => null,
       findClosestRate: async () => null,
       upsertRates: async (rows) => {
@@ -95,7 +95,7 @@ describe("frankfurter FX service", () => {
     });
 
     const result = await getHistoricalRate("2026-12-18", "CHF", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate: async () => null,
       findClosestRate: async () => ({ rate: "1.05", effectiveDate: "2026-12-17" }),
       todayUtc: () => "2026-12-20",
@@ -119,7 +119,7 @@ describe("frankfurter FX service", () => {
     );
 
     const result = await getHistoricalRate("2026-12-25", "CHF", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate: async () => null,
       findLatestRatesByBase: async () => ({}),
       upsertRates: async () => {},
@@ -151,7 +151,7 @@ describe("frankfurter FX service", () => {
     );
 
     const range = await getHistoricalRatesRange("2026-12-01", "2026-12-02", ["CHF"], "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findRatesRange: async () => [],
       upsertRates: async (rows) => {
         stored.push(...rows);
@@ -172,7 +172,7 @@ describe("frankfurter FX service", () => {
     const result = await getLatestRates("EUR", {
       fetchImpl: vi.fn(async () => {
         throw new Error("timeout");
-      }) as unknown as typeof fetch,
+      }),
       findLatestRatesByBase: async () => ({
         CHF: { rate: "0.94", effectiveDate: "2026-12-18" },
       }),
@@ -199,7 +199,7 @@ describe("frankfurter FX service", () => {
     );
 
     const result = await getLatestRates("EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findLatestRatesByBase: async () => ({
         CHF: { rate: "0.94", effectiveDate: "2026-12-18" },
       }),
@@ -230,7 +230,7 @@ describe("frankfurter FX service", () => {
     );
 
     const range = await getHistoricalRatesRange("2026-10-03", "2026-10-05", ["CHF"], "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findRatesRange: async () => [],
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
@@ -254,7 +254,7 @@ describe("frankfurter FX service", () => {
         ),
     );
     const beforeRange = await resolveRateFromRange(range, "2026-09-20", "CHF", "EUR", {
-      fetchImpl: fallbackFetch as unknown as typeof fetch,
+      fetchImpl: fallbackFetch,
       findExactRate: async () => null,
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
@@ -285,7 +285,7 @@ describe("frankfurter FX service", () => {
     });
 
     const range = await getHistoricalRatesRange("2026-12-01", "2026-12-02", ["CHF", "ZZZ"], "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findRatesRange: async () => [],
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
@@ -310,7 +310,7 @@ describe("frankfurter FX service", () => {
     );
 
     const result = await getHistoricalRate("2026-12-20", "CHF", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate: async () => ({ rate: "1.07", effectiveDate: "2026-12-18" }),
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
@@ -323,7 +323,7 @@ describe("frankfurter FX service", () => {
   it("returns empty map when no foreign currencies are requested and leaves map empty on non-404 range failure", async () => {
     const fetchImpl = vi.fn();
     const empty = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["EUR"], "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findRatesRange: async () => [],
     });
     expect(empty.size).toBe(0);
@@ -331,7 +331,7 @@ describe("frankfurter FX service", () => {
 
     const failingFetch = vi.fn(async () => new Response("Server Error", { status: 500 }));
     const failed = await getHistoricalRatesRange("2026-12-01", "2026-12-05", ["CHF"], "EUR", {
-      fetchImpl: failingFetch as unknown as typeof fetch,
+      fetchImpl: failingFetch,
       findRatesRange: async () => [],
       todayUtc: () => "2026-12-20",
     });
@@ -354,7 +354,7 @@ describe("frankfurter FX service", () => {
         ),
     );
     const result = await getHistoricalRate("2026-12-10", "IDR", "EUR", {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      fetchImpl: fetchImpl,
       findExactRate: async () => null,
       upsertRates: async () => {},
       todayUtc: () => "2026-12-20",
@@ -378,7 +378,7 @@ describe("frankfurter FX service", () => {
     );
 
     const latest = await getLatestRates("eur", {
-      fetchImpl: latestFetch as unknown as typeof fetch,
+      fetchImpl: latestFetch,
       findLatestRatesByBase: async () => ({}),
       upsertRates: async (rows) => {
         stored.push(...rows);
@@ -390,7 +390,7 @@ describe("frankfurter FX service", () => {
 
     const notFound = vi.fn(async () => new Response("Not Found", { status: 404 }));
     const fallback = await getHistoricalRate("2026-12-10", "CHF", "EUR", {
-      fetchImpl: notFound as unknown as typeof fetch,
+      fetchImpl: notFound,
       findExactRate: async () => null,
       findClosestRate: async () => ({ rate: "1.06", effectiveDate: "2026-12-09" }),
       todayUtc: () => "2026-12-20",
@@ -405,7 +405,7 @@ describe("frankfurter FX service", () => {
         }),
     );
     const missingFallback = await getHistoricalRate("2026-12-10", "CHF", "EUR", {
-      fetchImpl: emptyRates as unknown as typeof fetch,
+      fetchImpl: emptyRates,
       findExactRate: async () => null,
       findClosestRate: async () => ({ rate: "1.05", effectiveDate: "2026-12-08" }),
       todayUtc: () => "2026-12-20",
@@ -461,7 +461,7 @@ describe("frankfurter FX service", () => {
         ],
         "EUR",
         {
-          fetchImpl: fetchImpl as unknown as typeof fetch,
+          fetchImpl: fetchImpl,
           findRatesRange: async () => cachedRows,
           upsertRates,
           todayUtc: () => "2026-12-20",
@@ -520,7 +520,7 @@ describe("frankfurter FX service", () => {
         ],
         "EUR",
         {
-          fetchImpl: fetchImpl as unknown as typeof fetch,
+          fetchImpl: fetchImpl,
           findRatesRange: async () => [
             {
               rateDate: "2026-12-07",
@@ -568,7 +568,7 @@ describe("frankfurter FX service", () => {
         [{ occurredDate: "2026-12-18", amountCents: 10_000, currency: "CHF" }],
         "EUR",
         {
-          fetchImpl: fetchImpl as unknown as typeof fetch,
+          fetchImpl: fetchImpl,
           findRatesRange: async () => [
             {
               rateDate: "2026-01-05",
@@ -618,7 +618,7 @@ describe("frankfurter FX service", () => {
         ],
         "EUR",
         {
-          fetchImpl: fetchImpl as unknown as typeof fetch,
+          fetchImpl: fetchImpl,
           findRatesRange: async () => [
             {
               rateDate: "2026-12-04",
@@ -671,7 +671,7 @@ describe("frankfurter FX service", () => {
         ],
         "EUR",
         {
-          fetchImpl: fetchImpl as unknown as typeof fetch,
+          fetchImpl: fetchImpl,
           findRatesRange: async () => [],
           findExactRate,
           upsertRates: async () => {},

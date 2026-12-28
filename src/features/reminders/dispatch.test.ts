@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pushSubscription, reminder, reminderAlert, reminderAttachment } from "@/server/db/schema";
+
 const {
-  mockSelectResults,
+  mockTableRows,
   mockLimitCalls,
   mockInsertValues,
   mockUpdateSet,
@@ -10,7 +12,7 @@ const {
   mockSendTickleWebPush,
   mockLogger,
 } = vi.hoisted(() => ({
-  mockSelectResults: [] as unknown[][],
+  mockTableRows: new Map<unknown, unknown[]>(),
   mockLimitCalls: [] as number[],
   mockInsertValues: vi.fn(),
   mockUpdateSet: vi.fn(),
@@ -27,7 +29,6 @@ const {
 function makeQueryChain(rows: unknown[]) {
   const promise = Promise.resolve(rows);
   const chain = Object.assign(promise, {
-    from: () => chain,
     innerJoin: () => chain,
     where: () => chain,
     orderBy: () => chain,
@@ -39,6 +40,12 @@ function makeQueryChain(rows: unknown[]) {
   return chain;
 }
 
+function makeSelectChain() {
+  return {
+    from: (table: unknown) => makeQueryChain(mockTableRows.get(table) ?? []),
+  };
+}
+
 vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_APP_URL: "https://hub.example.ch",
@@ -47,7 +54,7 @@ vi.mock("@/lib/env", () => ({
 
 vi.mock("@/server/db", () => ({
   db: {
-    select: () => makeQueryChain(mockSelectResults.shift() ?? []),
+    select: () => makeSelectChain(),
     insert: () => ({
       values: mockInsertValues,
     }),
@@ -85,7 +92,7 @@ import { deliverReminderNotification } from "./service";
 describe("reminders dispatch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSelectResults.length = 0;
+    mockTableRows.clear();
     mockLimitCalls.length = 0;
   });
 
@@ -128,35 +135,33 @@ describe("reminders dispatch", () => {
     const pdfBytes = new Uint8Array([37, 80, 68, 70]);
     const events: string[] = [];
 
-    mockSelectResults.push(
-      [
-        {
-          alertId: "alert-1",
-          reminderId: "rem-1",
-          userId: "user-1",
-          userEmail: "user@example.ch",
-          reminderTitle: "Rent payment",
-          reminderNotes: "Transfer CHF 1800",
-          dueAt: new Date("2026-12-25T09:00:00.000Z"),
-          alertLabel: "1 day before",
-          notifyEmail: true,
-          notifyPush: true,
-        },
-      ],
-      [
-        { userId: "user-1", endpoint: "https://push.example.com/sub-1" },
-        { userId: "user-1", endpoint: "https://push.example.com/sub-2" },
-      ],
-      [
-        {
-          reminderId: "rem-1",
-          storageKey: "user-1/rent.pdf",
-          filename: "rent.pdf",
-          contentType: "application/pdf",
-          sizeBytes: 4,
-        },
-      ],
-    );
+    mockTableRows.set(reminderAlert, [
+      {
+        alertId: "alert-1",
+        reminderId: "rem-1",
+        userId: "user-1",
+        userEmail: "user@example.ch",
+        reminderTitle: "Rent payment",
+        reminderNotes: "Transfer CHF 1800",
+        dueAt: new Date("2026-12-25T09:00:00.000Z"),
+        alertLabel: "1 day before",
+        notifyEmail: true,
+        notifyPush: true,
+      },
+    ]);
+    mockTableRows.set(pushSubscription, [
+      { userId: "user-1", endpoint: "https://push.example.com/sub-1" },
+      { userId: "user-1", endpoint: "https://push.example.com/sub-2" },
+    ]);
+    mockTableRows.set(reminderAttachment, [
+      {
+        reminderId: "rem-1",
+        storageKey: "user-1/rent.pdf",
+        filename: "rent.pdf",
+        contentType: "application/pdf",
+        sizeBytes: 4,
+      },
+    ]);
 
     mockGetAttachmentObject.mockImplementationOnce(async () => {
       events.push("load-attachment");
@@ -205,44 +210,42 @@ describe("reminders dispatch", () => {
     const bytesA = new Uint8Array([1]);
     const bytesB = new Uint8Array([2]);
 
-    mockSelectResults.push(
-      [
-        {
-          alertId: "alert-a",
-          reminderId: "rem-a",
-          userId: "user-1",
-          userEmail: "user@example.ch",
-          reminderTitle: "First reminder",
-          reminderNotes: "",
-          dueAt: new Date("2026-12-25T09:00:00.000Z"),
-          alertLabel: "1 day before",
-          notifyEmail: true,
-          notifyPush: false,
-        },
-        {
-          alertId: "alert-b",
-          reminderId: "rem-b",
-          userId: "user-1",
-          userEmail: "user@example.ch",
-          reminderTitle: "Second reminder",
-          reminderNotes: "",
-          dueAt: new Date("2026-12-26T09:00:00.000Z"),
-          alertLabel: "1 day before",
-          notifyEmail: false,
-          notifyPush: true,
-        },
-      ],
-      [],
-      [
-        {
-          reminderId: "rem-a",
-          storageKey: "user-1/a.pdf",
-          filename: "a.pdf",
-          contentType: "application/pdf",
-          sizeBytes: 1,
-        },
-      ],
-    );
+    mockTableRows.set(reminderAlert, [
+      {
+        alertId: "alert-a",
+        reminderId: "rem-a",
+        userId: "user-1",
+        userEmail: "user@example.ch",
+        reminderTitle: "First reminder",
+        reminderNotes: "",
+        dueAt: new Date("2026-12-25T09:00:00.000Z"),
+        alertLabel: "1 day before",
+        notifyEmail: true,
+        notifyPush: false,
+      },
+      {
+        alertId: "alert-b",
+        reminderId: "rem-b",
+        userId: "user-1",
+        userEmail: "user@example.ch",
+        reminderTitle: "Second reminder",
+        reminderNotes: "",
+        dueAt: new Date("2026-12-26T09:00:00.000Z"),
+        alertLabel: "1 day before",
+        notifyEmail: false,
+        notifyPush: true,
+      },
+    ]);
+    mockTableRows.set(pushSubscription, []);
+    mockTableRows.set(reminderAttachment, [
+      {
+        reminderId: "rem-a",
+        storageKey: "user-1/a.pdf",
+        filename: "a.pdf",
+        contentType: "application/pdf",
+        sizeBytes: 1,
+      },
+    ]);
 
     mockGetAttachmentObject.mockImplementation(async (key: string) => {
       timeline.push(`load:${key}`);
@@ -264,27 +267,25 @@ describe("reminders dispatch", () => {
 
   it("dispatches a test alert email with rendered HTML and reminder attachments via shared helper", async () => {
     const imgBytes = new Uint8Array([137, 80, 78, 71]);
-    mockSelectResults.push(
-      [
-        {
-          id: "rem-2",
-          title: "Insurance renewal",
-          notes: "Check policy PDF",
-          dueAt: new Date("2026-12-30T09:00:00.000Z"),
-          notifyEmail: true,
-          notifyPush: false,
-        },
-      ],
-      [],
-      [
-        {
-          storageKey: "user-1/policy.png",
-          filename: "policy.png",
-          contentType: "image/png",
-          sizeBytes: 4,
-        },
-      ],
-    );
+    mockTableRows.set(reminder, [
+      {
+        id: "rem-2",
+        title: "Insurance renewal",
+        notes: "Check policy PDF",
+        dueAt: new Date("2026-12-30T09:00:00.000Z"),
+        notifyEmail: true,
+        notifyPush: false,
+      },
+    ]);
+    mockTableRows.set(pushSubscription, []);
+    mockTableRows.set(reminderAttachment, [
+      {
+        storageKey: "user-1/policy.png",
+        filename: "policy.png",
+        contentType: "image/png",
+        sizeBytes: 4,
+      },
+    ]);
     mockGetAttachmentObject.mockResolvedValueOnce(imgBytes);
     mockSendReminderEmail.mockResolvedValueOnce({ mode: "live", status: "sent" });
 

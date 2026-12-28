@@ -127,18 +127,11 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
         merchant: undefined,
         q: undefined,
       });
-      return;
     }
-    startTransition(() => {
-      router.refresh();
-    });
   }
 
   function handleSheetDeleted() {
     setSheet({ kind: "closed" });
-    startTransition(() => {
-      router.refresh();
-    });
   }
 
   const ledgerKey = [

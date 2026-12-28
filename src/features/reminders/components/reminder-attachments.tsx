@@ -62,7 +62,7 @@ export function ReminderAttachments({
       onStatusMessage(attachedMsg);
       toast.success(attachedMsg);
     } catch {
-      const message = "Could not upload attachment. Please try again.";
+      const message = t.reminders.uploadAttachmentError;
       onError(message);
       toast.error(message);
     } finally {
@@ -83,7 +83,7 @@ export function ReminderAttachments({
       }
       toast.success(t.reminders.toastAttachmentRemoved);
     } catch {
-      const message = "Could not delete attachment. Please try again.";
+      const message = t.reminders.deleteAttachmentError;
       onError(message);
       toast.error(message);
     } finally {
