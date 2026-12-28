@@ -1,13 +1,9 @@
 import type { EmailAttachment } from "@/server/notifications/email";
 import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
 
+import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "./constants";
 import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-schedule";
-import {
-  ALLOWED_ATTACHMENT_MIMES,
-  type CreateReminderInput,
-  createReminderInputSchema,
-  MAX_ATTACHMENT_BYTES,
-} from "./schemas";
+import { type CreateReminderInput, createReminderInputSchema } from "./schemas";
 
 const DEFAULT_DISPATCH_CONCURRENCY = 5;
 

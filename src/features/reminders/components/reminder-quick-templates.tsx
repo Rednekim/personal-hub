@@ -3,7 +3,8 @@
 import { CalendarClock, CalendarPlus, Plus, Receipt } from "lucide-react";
 
 import { ToggleChip } from "@/components/ui/toggle-chip";
-import type { AlertOffsetInput, ReminderKind } from "@/features/reminders/schemas";
+import type { ReminderKind } from "@/features/reminders/constants";
+import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import { getLocalIsoDateMonthOffset, getLocalIsoDateOffset } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";

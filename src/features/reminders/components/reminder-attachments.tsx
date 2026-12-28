@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { deleteAttachmentAction, uploadAttachmentAction } from "@/features/reminders/actions";
+import { ALLOWED_ATTACHMENT_MIMES } from "@/features/reminders/constants";
 import type { ReminderView } from "@/features/reminders/queries";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -106,7 +107,7 @@ export function ReminderAttachments({
             ref={fileInputRef}
             id={`attachment-upload-${reminderId}`}
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept={ALLOWED_ATTACHMENT_MIMES.join(",")}
             disabled={busy}
             onChange={handleAttachmentUpload}
             className="sr-only"

@@ -10,8 +10,9 @@ import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
+import type { ReminderKind } from "@/features/reminders/constants";
 import type { ReminderView } from "@/features/reminders/queries";
-import type { AlertOffsetInput, ReminderKind } from "@/features/reminders/schemas";
+import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import {
   formatTimeParts,
   getLocalIsoDateMonthOffset,
@@ -36,7 +37,6 @@ interface ReminderFormProps {
   mode: "create" | "edit";
   initialReminder?: ReminderView | null;
   initialDraft?: Partial<ReminderDraftPreset>;
-  initialNowMs: number;
   deliveryCapabilities?: {
     emailLive: boolean;
     pushLive: boolean;
@@ -51,7 +51,6 @@ export function ReminderForm({
   mode,
   initialReminder,
   initialDraft,
-  initialNowMs,
   deliveryCapabilities,
   pushSubscriptionCount = 0,
   onSuccess,
@@ -338,7 +337,6 @@ export function ReminderForm({
           kind={kind}
           dueDate={dueDate}
           dueTime={dueTime}
-          initialNowMs={initialNowMs}
           deadlineAlerts={deadlineAlerts}
           oneOffAlert={oneOffAlert}
           oneOffCustomOpen={oneOffCustomOpen}

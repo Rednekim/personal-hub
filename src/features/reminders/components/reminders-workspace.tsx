@@ -425,7 +425,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       <RemindersSheet
         sheet={sheet}
         activeReminder={activeSheetReminder}
-        initialNowMs={nowMs}
         deliveryCapabilities={data.deliveryCapabilities}
         pushSubscriptionCount={data.pushSubscriptionCount}
         onSheetChange={setSheet}

@@ -24,7 +24,6 @@ import { ReminderAttachments } from "./reminder-attachments";
 
 interface ReminderDetailPanelProps {
   reminder: ReminderView;
-  initialNowMs: number;
   onEdit: () => void;
   onDeleted: () => void;
   onStatusChanged?: (reminder: ReminderView, nextStatus: "active" | "completed") => void;
@@ -33,7 +32,6 @@ interface ReminderDetailPanelProps {
 /** Detail body rendered inside the Reminders slide-over sheet. */
 export function ReminderDetailPanel({
   reminder,
-  initialNowMs,
   onEdit,
   onDeleted,
   onStatusChanged,
@@ -44,7 +42,7 @@ export function ReminderDetailPanel({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const nowMs = initialNowMs;
+  const [nowMs] = useState(() => Date.now());
 
   async function handleToggleStatus() {
     setError(null);

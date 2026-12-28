@@ -10,7 +10,7 @@ import {
   reminderAttachment,
 } from "@/server/db/schema";
 
-import { type AlertOffsetUnit, isAlertOffsetUnit } from "./schemas";
+import { type AlertOffsetUnit, isAlertOffsetUnit } from "./constants";
 
 export interface ReminderAlertView {
   id: string;

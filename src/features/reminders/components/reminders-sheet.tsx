@@ -30,7 +30,6 @@ export type RemindersSheetState =
 interface RemindersSheetProps {
   sheet: RemindersSheetState;
   activeReminder: ReminderView | null;
-  initialNowMs: number;
   deliveryCapabilities: {
     emailLive: boolean;
     pushLive: boolean;
@@ -44,7 +43,6 @@ interface RemindersSheetProps {
 export function RemindersSheet({
   sheet,
   activeReminder,
-  initialNowMs,
   deliveryCapabilities,
   pushSubscriptionCount,
   onSheetChange,
@@ -102,7 +100,6 @@ export function RemindersSheet({
           <ReminderDetailPanel
             key={activeReminder.id}
             reminder={activeReminder}
-            initialNowMs={initialNowMs}
             onEdit={() => onSheetChange({ kind: "edit", reminderId: activeReminder.id })}
             onDeleted={() => onSheetChange({ kind: "closed" })}
             onStatusChanged={onStatusChanged}
@@ -114,7 +111,6 @@ export function RemindersSheet({
             key={`create-${sheet.draft?.templateId ?? "blank"}`}
             mode="create"
             initialDraft={sheet.draft}
-            initialNowMs={initialNowMs}
             deliveryCapabilities={deliveryCapabilities}
             pushSubscriptionCount={pushSubscriptionCount}
             onSuccess={(createdId) => {
@@ -129,7 +125,6 @@ export function RemindersSheet({
             key={`edit-${activeReminder.id}`}
             mode="edit"
             initialReminder={activeReminder}
-            initialNowMs={initialNowMs}
             deliveryCapabilities={deliveryCapabilities}
             pushSubscriptionCount={pushSubscriptionCount}
             onSuccess={(updatedId) => {

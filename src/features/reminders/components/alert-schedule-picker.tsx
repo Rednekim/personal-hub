@@ -8,15 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import {
-  buildScheduledAlerts,
-  formatAlertOffsetLabel,
-} from "@/features/reminders/lib/alert-schedule";
-import {
-  type AlertOffsetInput,
   type AlertOffsetUnit,
   isAlertOffsetUnit,
   type ReminderKind,
-} from "@/features/reminders/schemas";
+} from "@/features/reminders/constants";
+import {
+  buildScheduledAlerts,
+  formatAlertOffsetLabel,
+} from "@/features/reminders/lib/alert-schedule";
+import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import { localDateTimeToUtcParts } from "@/lib/date";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -119,7 +119,6 @@ interface AlertSchedulePickerProps {
   kind: ReminderKind;
   dueDate: string;
   dueTime: string;
-  initialNowMs: number;
   deadlineAlerts: AlertOffsetInput[];
   oneOffAlert: AlertOffsetInput;
   oneOffCustomOpen: boolean;
@@ -134,7 +133,6 @@ export function AlertSchedulePicker({
   kind,
   dueDate,
   dueTime,
-  initialNowMs,
   deadlineAlerts,
   oneOffAlert,
   oneOffCustomOpen,
@@ -147,7 +145,7 @@ export function AlertSchedulePicker({
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState(3);
   const [customUnit, setCustomUnit] = useState<AlertOffsetUnit>("days");
-  const nowMs = initialNowMs;
+  const [nowMs] = useState(() => Date.now());
 
   const customDeadlineAlerts = deadlineAlerts.filter((alert) => !isDeadlinePreset(alert));
   const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];
