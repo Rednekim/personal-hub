@@ -54,7 +54,7 @@ export function PasswordInput({
           onMouseDown={(event) => event.preventDefault()}
           aria-label={visible ? t.auth.hidePassword : t.auth.showPassword}
           aria-pressed={visible}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm p-1 before:absolute before:-inset-2.5 before:content-[''] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {visible ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />

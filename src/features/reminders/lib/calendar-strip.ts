@@ -1,4 +1,4 @@
-import { toLocalIsoDate } from "@/lib/date";
+import { parseLocalIsoDate, toLocalIsoDate } from "@/lib/date";
 import { MONTH_NAMES } from "@/lib/format";
 import type { AppLocale } from "@/lib/i18n";
 
@@ -89,6 +89,12 @@ function computeWeekOffsetBetween(baseMonday: Date, targetDate: Date): number {
   const targetMonday = getMondayOfWeek(targetDate, 0);
   const diffMs = targetMonday.getTime() - baseMonday.getTime();
   return Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
+}
+
+/** Weeks between the week of `reference` and the week of a YYYY-MM-DD day. */
+export function getWeekOffsetOfDay(reference: Date, isoDate: string): number {
+  const day = parseLocalIsoDate(isoDate);
+  return day ? computeWeekOffsetBetween(getMondayOfWeek(reference), day) : 0;
 }
 
 /** Builds a Monday-through-Sunday calendar strip with due-date dots, alert rings, and next-week jump. */

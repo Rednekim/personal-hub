@@ -9,7 +9,7 @@ import { cardSurfaceClass } from "@/components/ui/card";
 import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { ExpenseRecord } from "@/features/expenses/types";
 import { normalizeCurrency } from "@/lib/currency";
-import { formatFxRateLabel, formatIsoDate, formatMoney } from "@/lib/format";
+import { formatFxRateLabel, formatIsoDate, formatMoney, formatMonthLabel } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,10 @@ interface ExpenseLedgerProps {
   expenses: ExpenseRecord[];
   defaultCurrency: string;
   onSelectExpense: (item: ExpenseRecord) => void;
+  otherMonthMatches: ReadonlyArray<{ monthKey: string; count: number }>;
+  onSelectMonth: (monthKey: string) => void;
+  /** Absent when no filter is active, which hides the button. */
+  onResetFilters?: () => void;
 }
 
 const INITIAL_VISIBLE_ROWS = 50;
@@ -31,7 +35,14 @@ function hasConvertedSnapshot(item: ExpenseRecord, defaultCurrency: string): boo
 }
 
 /** Calm scannable expense ledger whose rows open the slide-over Edit Sheet on click or Enter. */
-export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: ExpenseLedgerProps) {
+export function ExpenseLedger({
+  expenses,
+  defaultCurrency,
+  onSelectExpense,
+  otherMonthMatches,
+  onSelectMonth,
+  onResetFilters,
+}: ExpenseLedgerProps) {
   const { locale, t } = useLocale();
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ROWS);
 
@@ -44,8 +55,30 @@ export function ExpenseLedger({ expenses, defaultCurrency, onSelectExpense }: Ex
       className={cn(cardSurfaceClass, "overflow-hidden")}
     >
       {expenses.length === 0 ? (
-        <div className="px-5 py-10 text-center text-[15px] text-muted-foreground">
-          {t.expenses.emptyLedger}
+        <div className="space-y-3 px-5 py-10 text-center text-[15px] text-muted-foreground">
+          <p>{t.expenses.emptyLedger}</p>
+          {otherMonthMatches.length > 0 ? <p>{t.expenses.otherMonthMatches}</p> : null}
+          {otherMonthMatches.length > 0 || onResetFilters ? (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {otherMonthMatches.map(({ monthKey, count }) => (
+                <Button
+                  key={monthKey}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  touch
+                  onClick={() => onSelectMonth(monthKey)}
+                >
+                  {formatMonthLabel(monthKey, locale)} ({count})
+                </Button>
+              ))}
+              {onResetFilters ? (
+                <Button type="button" variant="ghost" size="sm" touch onClick={onResetFilters}>
+                  {t.expenses.resetFilters}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : (
         <>

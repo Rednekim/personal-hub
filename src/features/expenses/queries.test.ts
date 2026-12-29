@@ -50,14 +50,13 @@ describe("getExpensesPageData", () => {
     );
 
     const data = await getExpensesPageData("user-1", {
-      tab: "transactions",
       sort: "date_desc",
       groupBy: "week",
       breakdownBy: "category",
     });
 
     expect(data.defaultCurrency).toBe("CHF");
-    expect(data.allExpensesCount).toBe(0);
+    expect(data.hasExpenses).toBe(false);
     expect(data.filteredExpenses).toEqual([]);
     expect(data.monthDelta).toBeNull();
     // Phase 1 only: user + recent imports via select(), distinct months via selectDistinct().
@@ -104,23 +103,21 @@ describe("getExpensesPageData", () => {
           createdAt,
         },
       ],
-      [{ value: 42 }], // total allExpensesCount via count()
     );
 
     const data = await getExpensesPageData("user-1", {
       month: "2026-12",
-      tab: "transactions",
       sort: "date_desc",
       groupBy: "week",
       breakdownBy: "category",
     });
 
-    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (1 scoped rows + 1 count, NO monthly aggregate query).
-    expect(mockSelectCalls).toHaveLength(4);
+    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows only, no monthly aggregate query).
+    expect(mockSelectCalls).toHaveLength(3);
     expect(mockSelectDistinctCalls).toHaveLength(1);
     expect(data.activeMonth).toBe("2026-12");
     expect(data.availableMonths).toEqual(["2026-12", "2026-11", "2026-06"]);
-    expect(data.allExpensesCount).toBe(42);
+    expect(data.hasExpenses).toBe(true);
     expect(data.filteredExpenses.map((e) => e.id)).toEqual(["exp-1"]);
     expect(data.monthDelta).toEqual({
       previousMonth: "2026-11",
@@ -154,7 +151,6 @@ describe("getExpensesPageData", () => {
           createdAt,
         },
       ],
-      [{ value: 18 }], // count()
       [
         // SQL monthly aggregates grouped by (month_key, currency, converted_currency)
         {
@@ -191,7 +187,6 @@ describe("getExpensesPageData", () => {
       "user-1",
       {
         month: "2026-12",
-        tab: "analytics",
         sort: "date_desc",
         groupBy: "month",
         breakdownBy: "category",
@@ -199,8 +194,8 @@ describe("getExpensesPageData", () => {
       "en",
     );
 
-    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows + count + monthly aggregate = 3 select).
-    expect(mockSelectCalls).toHaveLength(5);
+    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows + monthly aggregate).
+    expect(mockSelectCalls).toHaveLength(4);
     expect(
       data.periodSeries.map((b) => ({ key: b.key, total: b.totalCents, count: b.count })),
     ).toEqual([
@@ -209,5 +204,45 @@ describe("getExpensesPageData", () => {
       { key: "2026-12", total: 5_300, count: 1 },
     ]);
     expect(data.periodSeries.find((b) => b.key === "2026-11")?.isPeak).toBe(true);
+  });
+
+  it.each([
+    { q: "coop", matches: [{ monthKey: "2026-11", count: 2 }], queries: 4 },
+    { q: "migros", matches: [], queries: 3 },
+  ])("looks in other months only when $q has no match this month", async (scenario) => {
+    mockSelectResults.push(
+      [{ defaultCurrency: "EUR" }],
+      [{ monthKey: "2026-12" }, { monthKey: "2026-11" }],
+      [], // recent imports
+      [
+        {
+          id: "exp-1",
+          occurredDate: "2026-12-08",
+          monthKey: "2026-12",
+          merchant: "Migros",
+          description: "Food",
+          category: "Groceries",
+          amountCents: 12_000,
+          currency: "EUR",
+          convertedAmountCents: null,
+          convertedCurrency: null,
+          fxRate: null,
+          fxRateDate: null,
+          createdAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+      ],
+      scenario.matches,
+    );
+
+    const data = await getExpensesPageData("user-1", {
+      month: "2026-12",
+      sort: "date_desc",
+      groupBy: "week",
+      breakdownBy: "category",
+      q: scenario.q,
+    });
+
+    expect(data.otherMonthMatches).toEqual(scenario.matches);
+    expect(mockSelectCalls).toHaveLength(scenario.queries);
   });
 });

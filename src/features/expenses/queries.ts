@@ -5,7 +5,7 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 
-import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ExpenseTab } from "./schemas";
+import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort } from "./schemas";
 import {
   buildBreakdown,
   buildMonthlyPeriodSeriesFromAggregates,
@@ -29,13 +29,14 @@ export interface ExpensesPageData {
   activeMonth: string;
   isLatestActiveFallback: boolean;
   availableMonths: string[];
-  activeTab: ExpenseTab;
   sort: ExpenseSort;
   groupBy: ExpenseGroupBy;
   breakdownBy: ExpenseBreakdownBy;
   categoriesPresent: CategoryCount[];
-  allExpensesCount: number;
+  hasExpenses: boolean;
   filteredExpenses: ExpenseRecord[];
+  /** Where else a search matches. Empty unless the active month has no match. */
+  otherMonthMatches: { monthKey: string; count: number }[];
   monthSummary: ReturnType<typeof computeCurrencySummary>;
   summary: ReturnType<typeof computeCurrencySummary>;
   monthDelta: MonthDelta | null;
@@ -55,7 +56,6 @@ export async function getExpensesPageData(
   userId: string,
   filters: {
     month?: string;
-    tab: ExpenseTab;
     sort: ExpenseSort;
     groupBy: ExpenseGroupBy;
     breakdownBy: ExpenseBreakdownBy;
@@ -123,13 +123,13 @@ export async function getExpensesPageData(
       activeMonth,
       isLatestActiveFallback,
       availableMonths,
-      activeTab: filters.tab,
       sort: filters.sort,
       groupBy: filters.groupBy,
       breakdownBy: filters.breakdownBy,
       categoriesPresent: [],
-      allExpensesCount: 0,
+      hasExpenses: false,
       filteredExpenses: [],
+      otherMonthMatches: [],
       monthSummary: emptySummary,
       summary: emptySummary,
       monthDelta: null,
@@ -170,7 +170,7 @@ export async function getExpensesPageData(
     }
   }
 
-  const [rawScopedExpenses, totalCountRows, monthlyAggregates] = await Promise.all([
+  const [rawScopedExpenses, monthlyAggregates] = await Promise.all([
     db
       .select({
         id: expense.id,
@@ -190,7 +190,6 @@ export async function getExpensesPageData(
       .from(expense)
       .where(and(eq(expense.userId, userId), inArray(expense.monthKey, targetMonths)))
       .orderBy(desc(expense.occurredDate), desc(expense.createdAt)),
-    db.select({ value: count() }).from(expense).where(eq(expense.userId, userId)),
     filters.groupBy === "month"
       ? db
           .select({
@@ -237,6 +236,17 @@ export async function getExpensesPageData(
     filters.sort,
     summary.primaryCurrency,
   );
+
+  // `monthlyWhereClauses` carries the search and the filters but no month.
+  const otherMonthMatches =
+    trimmedQ && filteredExpenses.length === 0
+      ? await db
+          .select({ monthKey: expense.monthKey, count: count() })
+          .from(expense)
+          .where(and(...monthlyWhereClauses))
+          .groupBy(expense.monthKey)
+          .orderBy(desc(expense.monthKey))
+      : [];
 
   const monthDelta = computeMonthOverMonthDelta(
     scopedExpenses,
@@ -285,13 +295,13 @@ export async function getExpensesPageData(
     activeMonth,
     isLatestActiveFallback,
     availableMonths,
-    activeTab: filters.tab,
     sort: filters.sort,
     groupBy: filters.groupBy,
     breakdownBy: filters.breakdownBy,
     categoriesPresent,
-    allExpensesCount: Number(totalCountRows[0]?.value ?? scopedExpenses.length),
+    hasExpenses: true,
     filteredExpenses,
+    otherMonthMatches,
     monthSummary,
     summary,
     monthDelta,

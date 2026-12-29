@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import type { ReminderView } from "@/features/reminders/queries";
 import { formatIsoDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -64,7 +65,7 @@ export function OverdueRemindersSection({
 }
 
 interface RemindersTriageListProps {
-  filterTab: "all" | "deadline" | "one_off" | "completed";
+  filterTab: ReminderFilterTab;
   selectedDayIso: string | null;
   dayMatchedEntries: DayMatchedEntry[] | null;
   baseFilteredReminders: ReminderView[];
@@ -77,7 +78,7 @@ interface RemindersTriageListProps {
   onOpenDetail: (reminderId: string) => void;
 }
 
-/** Renders either the selected-day reminder slice or grouped Next-7-Days, Later, and Completed sections. */
+/** Renders the selected day, the search matches, or the Next-7-Days, Later, and Completed groups. */
 export function RemindersTriageList({
   filterTab,
   selectedDayIso,
@@ -148,8 +149,9 @@ export function RemindersTriageList({
     );
   }
 
-  const lowerGroups =
-    filterTab === "completed"
+  const lowerGroups = normalizedQuery
+    ? [{ id: "matches", label: t.reminders.groupMatches, items: baseFilteredReminders }]
+    : filterTab === "completed"
       ? [
           {
             id: "completed",

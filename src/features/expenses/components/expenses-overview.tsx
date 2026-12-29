@@ -11,6 +11,7 @@ import { cardSurfaceClass } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Sheet, SheetBodySkeleton, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import { type UnderlineTabItem, UnderlineTabs } from "@/components/ui/underline-tabs";
+import { resolveExpenseTab } from "@/features/expenses/lib/tabs";
 import type { ExpensesPageData } from "@/features/expenses/queries";
 import type { ExpenseRecord, ExpenseTab } from "@/features/expenses/types";
 import { formatMonthLabel } from "@/lib/format";
@@ -55,25 +56,28 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   const [sheet, setSheet] = useState<SheetState>({ kind: "closed" });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingParamsRef = useRef<URLSearchParams>(new URLSearchParams(searchParams.toString()));
+  /** Where the last navigation is heading. Only meaningful while `isPending`. */
+  const pendingParamsRef = useRef(new URLSearchParams());
   const pendingSearchFocusRef = useRef(false);
 
-  const isZeroExpenses = data.allExpensesCount === 0;
+  const activeTab = resolveExpenseTab(searchParams.get("tab"));
+  const isZeroExpenses = !data.hasExpenses;
   const isFiltered = Boolean(activeFilters.category || activeFilters.merchant || activeFilters.q);
 
   useEffect(() => {
-    pendingParamsRef.current = new URLSearchParams(searchParams.toString());
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (data.activeTab === "transactions" && pendingSearchFocusRef.current) {
+    if (activeTab === "transactions" && pendingSearchFocusRef.current) {
       pendingSearchFocusRef.current = false;
       searchInputRef.current?.focus();
     }
-  }, [data.activeTab]);
+  }, [activeTab]);
 
-  function updateParams(updates: Record<string, string | undefined>) {
-    const params = new URLSearchParams(pendingParamsRef.current.toString());
+  /** The params in the address bar, or the ones a pending navigation is heading to. */
+  function currentParams(): URLSearchParams {
+    return new URLSearchParams(isPending ? pendingParamsRef.current : window.location.search);
+  }
+
+  function nextParams(updates: Record<string, string | undefined>): URLSearchParams {
+    const params = currentParams();
     for (const [key, value] of Object.entries(updates)) {
       if (!value) {
         params.delete(key);
@@ -82,23 +86,58 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
       }
     }
     pendingParamsRef.current = params;
+    return params;
+  }
+
+  function toUrl(params: URLSearchParams): string {
     const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }
+
+  /**
+   * Loads the page for `params`. A new month or tab gets its own history entry, so Back returns
+   * to the previous one. The comparison is with the address bar, which a pending navigation has
+   * not changed yet, so a filter picked while a month loads still pushes that month.
+   */
+  function load(params: URLSearchParams) {
+    const committed = new URLSearchParams(window.location.search);
+    const push = ["month", "tab"].some((key) => params.get(key) !== committed.get(key));
     startTransition(() => {
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      router[push ? "push" : "replace"](toUrl(params), { scroll: false });
     });
+  }
+
+  function updateParams(updates: Record<string, string | undefined>) {
+    load(nextParams(updates));
+  }
+
+  /**
+   * Switching tab only changes what the client shows, so it skips the server. A history change
+   * would drop a page that has not arrived yet, after a navigation or a Back, and leave old data
+   * under the new URL, so in that case the router loads the tab.
+   */
+  function selectTab(nextTab: ExpenseTab) {
+    if (nextTab === resolveExpenseTab(currentParams().get("tab"))) {
+      return;
+    }
+    const isBehind =
+      isPending ||
+      new URLSearchParams(window.location.search).toString() !== searchParams.toString();
+    const params = nextParams({ tab: nextTab === "transactions" ? undefined : nextTab });
+    if (isBehind) {
+      load(params);
+    } else {
+      window.history.pushState(null, "", toUrl(params));
+    }
   }
 
   useWorkspaceShortcuts({
     disabled: importOpen || sheet.kind !== "closed",
     canSearch: !isZeroExpenses,
     onSearch: () => {
-      if (data.activeTab !== "transactions") {
+      if (activeTab !== "transactions") {
         pendingSearchFocusRef.current = true;
-        const params = new URLSearchParams(pendingParamsRef.current.toString());
-        params.delete("tab");
-        pendingParamsRef.current = params;
-        const qs = params.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+        selectTab("transactions");
       } else {
         searchInputRef.current?.focus();
       }
@@ -112,10 +151,6 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
     currentIdx >= 0 && currentIdx < data.availableMonths.length - 1
       ? data.availableMonths[currentIdx + 1]
       : undefined;
-
-  function selectTab(nextTab: ExpenseTab) {
-    updateParams({ tab: nextTab === "transactions" ? undefined : nextTab });
-  }
 
   function handleSheetSaved(savedMonthKey: string) {
     setSheet({ kind: "closed" });
@@ -152,14 +187,16 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   ];
 
   const sheetMode = sheet.kind === "edit" ? "edit" : "create";
-  const sheetKey =
-    sheet.kind === "edit" ? `edit-${sheet.expense.id}` : `create-${data.activeMonth}`;
+  // No month in the key: Back can change the month under an open form, which must keep its input.
+  const sheetKey = sheet.kind === "edit" ? `edit-${sheet.expense.id}` : "create";
 
   return (
     <div className={cn("space-y-5", !isZeroExpenses && "pb-16 lg:pb-0")}>
       {/* Header with inline month switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* The title group shrinks, so the month switcher wraps under the title on phones and
+          Import stays beside it instead of taking a row of its own. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.expenses.title}</h1>
 
           {!isZeroExpenses ? (
@@ -218,7 +255,11 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             <Upload className="h-4 w-4" aria-hidden="true" />
             <span>{t.expenses.importStatement}</span>
           </Button>
-          <Button type="button" onClick={() => setSheet({ kind: "create" })}>
+          <Button
+            type="button"
+            title={`${t.expenses.addExpense} (N)`}
+            onClick={() => setSheet({ kind: "create" })}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t.expenses.addExpense}</span>
           </Button>
@@ -233,7 +274,10 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             className="min-h-11 px-3.5 lg:hidden"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>{t.expenses.importShort}</span>
+            {/* On narrow phones the label would leave the month switcher no room. */}
+            <span className={locale === "it" ? "max-[399px]:sr-only" : "max-[359px]:sr-only"}>
+              {t.expenses.importShort}
+            </span>
           </Button>
         ) : null}
       </div>
@@ -288,7 +332,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             <UnderlineTabs
               idPrefix="expenses"
               ariaLabel={t.expenses.tabsAriaLabel}
-              activeTab={data.activeTab}
+              activeTab={activeTab}
               items={tabItems}
               onSelect={selectTab}
             />
@@ -297,7 +341,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               id="expenses-panel-transactions"
               role="tabpanel"
               aria-labelledby="expenses-tab-transactions"
-              hidden={data.activeTab !== "transactions"}
+              hidden={activeTab !== "transactions"}
               className="space-y-3"
             >
               <ExpensesFilters
@@ -316,6 +360,13 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
                 expenses={data.filteredExpenses}
                 defaultCurrency={data.defaultCurrency}
                 onSelectExpense={(item) => setSheet({ kind: "edit", expense: item })}
+                otherMonthMatches={data.otherMonthMatches}
+                onSelectMonth={(month) => updateParams({ month })}
+                onResetFilters={
+                  isFiltered
+                    ? () => updateParams({ category: undefined, merchant: undefined, q: undefined })
+                    : undefined
+                }
               />
             </div>
 
@@ -323,10 +374,10 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               id="expenses-panel-analytics"
               role="tabpanel"
               aria-labelledby="expenses-tab-analytics"
-              hidden={data.activeTab !== "analytics"}
+              hidden={activeTab !== "analytics"}
               className="space-y-4"
             >
-              {data.activeTab === "analytics" ? (
+              {activeTab === "analytics" ? (
                 <ExpensesAnalyticsPanel
                   activeMonth={data.activeMonth}
                   groupBy={data.groupBy}

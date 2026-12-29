@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type * as React from "react";
 
 import { type UnderlineTabItem, UnderlineTabs } from "@/components/ui/underline-tabs";
@@ -17,7 +17,6 @@ interface AccountTabsProps {
 export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
   const { t } = useLocale();
   const pathname = usePathname();
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const activeTab = resolveAccountTab(searchParams.get("tab"));
@@ -28,7 +27,11 @@ export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
     { id: "data", label: t.account.tabData },
   ];
 
+  /** Every panel is already rendered, so the tab only goes into the URL and history. */
   function selectTab(nextTab: AccountTab) {
+    if (nextTab === activeTab) {
+      return;
+    }
     const params = new URLSearchParams(searchParams.toString());
     if (nextTab === "preferences") {
       params.delete("tab");
@@ -36,7 +39,7 @@ export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
       params.set("tab", nextTab);
     }
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    window.history.pushState(null, "", query ? `${pathname}?${query}` : pathname);
   }
 
   return (

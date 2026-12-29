@@ -62,6 +62,11 @@ function OverdueNavBadge({
   );
 }
 
+/** True on the nav item's own route and on any route below it. */
+function isRouteActive(current: string, href: string): boolean {
+  return current === href || current.startsWith(`${href}/`);
+}
+
 /** Authenticated workspace shell with a recessed sidebar and mobile bottom navigation bar. */
 export function AppShell({ userName, userEmail, overdueCountPromise, children }: AppShellProps) {
   const pathname = usePathname();
@@ -93,9 +98,24 @@ export function AppShell({ userName, userEmail, overdueCountPromise, children }:
 
   const visualHref = navState.pendingTo ?? pathname;
   const hasNavigated = navState.hasNavigated;
-  const activeMobileIndex = navItems.findIndex(
-    (item) => visualHref === item.href || visualHref.startsWith(`${item.href}/`),
-  );
+  const activeMobileIndex = navItems.findIndex((item) => isRouteActive(visualHref, item.href));
+
+  /** Marks the clicked item at once, before the new page arrives. */
+  function handleNavClick(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    if (!isRouteActive(visualHref, href)) {
+      setNavState({ pathname, hasNavigated: true, pendingTo: href });
+    }
+  }
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -114,12 +134,13 @@ export function AppShell({ userName, userEmail, overdueCountPromise, children }:
         <nav aria-label={t.nav.workspaceNavLabel} className="flex-1 space-y-1 px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = isRouteActive(visualHref, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={active ? "page" : undefined}
+                aria-current={isRouteActive(pathname, item.href) ? "page" : undefined}
+                onClick={(event) => handleNavClick(event, item.href)}
                 className={cn(
                   "flex h-10 items-center gap-3 rounded-lg px-3.5 text-[14.5px] font-medium transition-colors duration-150",
                   active
@@ -197,30 +218,15 @@ export function AppShell({ userName, userEmail, overdueCountPromise, children }:
 
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isCurrentRoute = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const active = visualHref === item.href || visualHref.startsWith(`${item.href}/`);
+            const active = isRouteActive(visualHref, item.href);
             const shouldBounce = active && hasNavigated;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isCurrentRoute ? "page" : undefined}
-                onClick={(event) => {
-                  if (
-                    event.defaultPrevented ||
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    return;
-                  }
-                  if (!active) {
-                    setNavState({ pathname, hasNavigated: true, pendingTo: item.href });
-                  }
-                }}
+                aria-current={isRouteActive(pathname, item.href) ? "page" : undefined}
+                onClick={(event) => handleNavClick(event, item.href)}
                 className={cn(
                   "relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.94] motion-reduce:active:scale-100",
                   active ? "text-foreground" : "text-sidebar-foreground hover:text-foreground",

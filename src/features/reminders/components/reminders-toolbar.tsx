@@ -5,10 +5,10 @@ import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import { useLocale } from "@/lib/i18n/context";
-
-export type ReminderFilterTab = "all" | "deadline" | "one_off" | "completed";
 
 interface RemindersToolbarProps {
   filterTab: ReminderFilterTab;
@@ -19,6 +19,7 @@ interface RemindersToolbarProps {
   mobileSearchInputRef: React.RefObject<HTMLInputElement | null>;
   onTabChange: (nextTab: ReminderFilterTab) => void;
   onSearchQueryChange: (nextQuery: string) => void;
+  onSearchBlur: () => void;
   onToggleMobileSearch: () => void;
 }
 
@@ -32,6 +33,7 @@ export function RemindersToolbar({
   mobileSearchInputRef,
   onTabChange,
   onSearchQueryChange,
+  onSearchBlur,
   onToggleMobileSearch,
 }: RemindersToolbarProps) {
   const { t } = useLocale();
@@ -81,10 +83,12 @@ export function RemindersToolbar({
             shape="pill"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
+            onBlur={onSearchBlur}
             placeholder={t.reminders.searchPlaceholder}
             aria-label={t.reminders.searchPlaceholder}
-            className="w-full pl-9 text-[13px]"
+            className="w-full pl-9 pr-9 text-[13px]"
           />
+          {searchQuery ? null : <SearchShortcutHint className="right-3" />}
         </div>
       </div>
 
@@ -101,6 +105,7 @@ export function RemindersToolbar({
             controlSize="lg"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
+            onBlur={onSearchBlur}
             placeholder={t.reminders.searchPlaceholder}
             aria-label={t.reminders.searchPlaceholder}
             className="w-full pl-9 pr-10 text-[14px]"
@@ -110,7 +115,7 @@ export function RemindersToolbar({
               type="button"
               aria-label={t.reminders.clearSearch}
               onClick={() => onSearchQueryChange("")}
-              className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full before:absolute before:-inset-1.5 before:content-[''] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

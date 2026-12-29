@@ -45,12 +45,14 @@ function getOverflowMaskImage(canScrollLeft: boolean, canScrollRight: boolean): 
 
 function measureScrollEdges(el: HTMLElement): { left: boolean; right: boolean } {
   const maxScroll = el.scrollWidth - el.clientWidth;
-  if (maxScroll <= 2) {
+  const style = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+  // Larger touch areas on the buttons add to `scrollWidth`, so a control that lets them
+  // overflow has nothing to scroll to and gets no fade.
+  if (maxScroll <= 2 || style?.overflowX === "visible") {
     return { left: false, right: false };
   }
   const offset = Math.abs(el.scrollLeft);
-  const isRtl = typeof getComputedStyle === "function" && getComputedStyle(el).direction === "rtl";
-  if (isRtl) {
+  if (style?.direction === "rtl") {
     return { left: maxScroll - offset > 2, right: offset > 2 };
   }
   return { left: offset > 2, right: maxScroll - offset > 2 };
@@ -141,9 +143,7 @@ export function SegmentedControl<T extends string>({
             {option.icon}
             <span>{option.label}</span>
             {typeof option.count === "number" ? (
-              <span className="tabular-nums text-[11.5px] opacity-75 sm:text-[12px]">
-                {option.count}
-              </span>
+              <span className="tabular-nums text-[11.5px] sm:text-[12px]">{option.count}</span>
             ) : null}
           </button>
         );

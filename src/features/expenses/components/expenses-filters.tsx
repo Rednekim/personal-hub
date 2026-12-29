@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { inputVariants, Select } from "@/components/ui/input";
+import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
@@ -143,11 +144,13 @@ export function ExpensesFilters({
               type="button"
               aria-label={t.expenses.clearSearch}
               onClick={clearSearch}
-              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full before:absolute before:-inset-1.5 before:content-[''] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          ) : null}
+          ) : (
+            <SearchShortcutHint className="right-3" />
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:shrink-0">
@@ -201,7 +204,7 @@ export function ExpensesFilters({
               className={isActive ? undefined : "border-border bg-card text-muted-foreground"}
             >
               <span>{label}</span>
-              <span className="tabular-nums text-[11.5px] opacity-75">{count}</span>
+              <span className="tabular-nums text-[11.5px]">{count}</span>
             </ToggleChip>
           );
         })}

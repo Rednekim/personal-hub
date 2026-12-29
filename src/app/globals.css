@@ -22,11 +22,11 @@
   --accent: #e7dec9;
   --accent-foreground: #20201e;
   --accent-red: #e52620;
-  --destructive: #b81d18;
+  --destructive: #b01b16;
   --destructive-foreground: #ffffff;
   --danger-soft: rgba(229, 38, 32, 0.1);
   --border: #d5cbb8;
-  --input: #c9bea9;
+  --input: #8d8576;
   --ring: #20201e;
   --radius: 0.625rem;
   --chart-1: #e52620;
@@ -62,7 +62,7 @@
   --destructive-foreground: #121110;
   --danger-soft: rgba(248, 113, 113, 0.14);
   --border: #2c2825;
-  --input: #3d3834;
+  --input: #686461;
   --ring: #f2ede4;
   --chart-1: #f87171;
   --chart-2: #f2ede4;
