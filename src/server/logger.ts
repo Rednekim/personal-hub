@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 
+import { cleanErrorMessage } from "@/lib/error-message";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export type LogContext = Record<string, unknown>;
@@ -13,11 +15,6 @@ export interface LogSink {
 
 const SENSITIVE_KEY_PATTERN = /password|secret|token|authorization|cookie|apikey|api_key/i;
 
-/** Drops the bound parameters that Drizzle appends to query error messages. */
-function cleanMessage(message: string): string {
-  return message.split("\nparams:")[0] ?? "";
-}
-
 function sanitizeValue(value: unknown, depth = 0): unknown {
   if (depth > 8) {
     return "[TRUNCATED]";
@@ -25,7 +22,7 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: cleanMessage(value.message),
+      message: cleanErrorMessage(value.message),
       code: "code" in value ? value.code : undefined,
       cause: value.cause === undefined ? undefined : sanitizeValue(value.cause, depth + 1),
     };
@@ -45,7 +42,7 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
 
 /** Copies an error without query parameters, so it can leave the app. */
 function toReportableError(error: Error, depth = 0): Error {
-  const message = cleanMessage(error.message);
+  const message = cleanErrorMessage(error.message);
   const cause =
     depth < 8 && error.cause instanceof Error
       ? toReportableError(error.cause, depth + 1)

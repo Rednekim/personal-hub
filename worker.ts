@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/nextjs/cloudflare";
 
 import handler from "./.open-next/worker.js";
+import { sentryServerOptions } from "./src/lib/sentry-server-options";
 
 const worker = {
   ...handler,
@@ -38,7 +39,7 @@ export default Sentry.withSentry((cfEnv) => {
   return {
     dsn,
     enabled: Boolean(dsn),
-    tracesSampleRate: 0.1,
+    ...sentryServerOptions,
     integrations: [Sentry.cronTriggersIntegration()],
   };
 }, worker);
