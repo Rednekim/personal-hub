@@ -35,6 +35,8 @@ export interface ExpensesPageData {
   categoriesPresent: CategoryCount[];
   hasExpenses: boolean;
   filteredExpenses: ExpenseRecord[];
+  /** Where else a search matches. Empty unless the active month has no match. */
+  otherMonthMatches: { monthKey: string; count: number }[];
   monthSummary: ReturnType<typeof computeCurrencySummary>;
   summary: ReturnType<typeof computeCurrencySummary>;
   monthDelta: MonthDelta | null;
@@ -127,6 +129,7 @@ export async function getExpensesPageData(
       categoriesPresent: [],
       hasExpenses: false,
       filteredExpenses: [],
+      otherMonthMatches: [],
       monthSummary: emptySummary,
       summary: emptySummary,
       monthDelta: null,
@@ -234,6 +237,17 @@ export async function getExpensesPageData(
     summary.primaryCurrency,
   );
 
+  // `monthlyWhereClauses` carries the search and the filters but no month.
+  const otherMonthMatches =
+    trimmedQ && filteredExpenses.length === 0
+      ? await db
+          .select({ monthKey: expense.monthKey, count: count() })
+          .from(expense)
+          .where(and(...monthlyWhereClauses))
+          .groupBy(expense.monthKey)
+          .orderBy(desc(expense.monthKey))
+      : [];
+
   const monthDelta = computeMonthOverMonthDelta(
     scopedExpenses,
     activeMonth,
@@ -287,6 +301,7 @@ export async function getExpensesPageData(
     categoriesPresent,
     hasExpenses: true,
     filteredExpenses,
+    otherMonthMatches,
     monthSummary,
     summary,
     monthDelta,

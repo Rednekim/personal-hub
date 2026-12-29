@@ -152,8 +152,11 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         .filter((entry) => entry.match.matchesDue || entry.match.matchingAlertIds.length > 0)
     : null;
 
+  // A search lists every match together, so nothing is pinned or grouped by date then.
   const grouped = groupReminders(
-    filterTab === "completed" || selectedDayIso !== null ? [] : baseFilteredReminders,
+    filterTab === "completed" || selectedDayIso !== null || normalizedQuery
+      ? []
+      : baseFilteredReminders,
     nowMs,
   );
 

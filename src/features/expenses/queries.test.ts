@@ -205,4 +205,44 @@ describe("getExpensesPageData", () => {
     ]);
     expect(data.periodSeries.find((b) => b.key === "2026-11")?.isPeak).toBe(true);
   });
+
+  it.each([
+    { q: "coop", matches: [{ monthKey: "2026-11", count: 2 }], queries: 4 },
+    { q: "migros", matches: [], queries: 3 },
+  ])("looks in other months only when $q has no match this month", async (scenario) => {
+    mockSelectResults.push(
+      [{ defaultCurrency: "EUR" }],
+      [{ monthKey: "2026-12" }, { monthKey: "2026-11" }],
+      [], // recent imports
+      [
+        {
+          id: "exp-1",
+          occurredDate: "2026-12-08",
+          monthKey: "2026-12",
+          merchant: "Migros",
+          description: "Food",
+          category: "Groceries",
+          amountCents: 12_000,
+          currency: "EUR",
+          convertedAmountCents: null,
+          convertedCurrency: null,
+          fxRate: null,
+          fxRateDate: null,
+          createdAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+      ],
+      scenario.matches,
+    );
+
+    const data = await getExpensesPageData("user-1", {
+      month: "2026-12",
+      sort: "date_desc",
+      groupBy: "week",
+      breakdownBy: "category",
+      q: scenario.q,
+    });
+
+    expect(data.otherMonthMatches).toEqual(scenario.matches);
+    expect(mockSelectCalls).toHaveLength(scenario.queries);
+  });
 });

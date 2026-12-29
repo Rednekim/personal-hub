@@ -77,7 +77,7 @@ interface RemindersTriageListProps {
   onOpenDetail: (reminderId: string) => void;
 }
 
-/** Renders either the selected-day reminder slice or grouped Next-7-Days, Later, and Completed sections. */
+/** Renders the selected day, the search matches, or the Next-7-Days, Later, and Completed groups. */
 export function RemindersTriageList({
   filterTab,
   selectedDayIso,
@@ -148,8 +148,9 @@ export function RemindersTriageList({
     );
   }
 
-  const lowerGroups =
-    filterTab === "completed"
+  const lowerGroups = normalizedQuery
+    ? [{ id: "matches", label: t.reminders.groupMatches, items: baseFilteredReminders }]
+    : filterTab === "completed"
       ? [
           {
             id: "completed",

@@ -335,6 +335,13 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
                 expenses={data.filteredExpenses}
                 defaultCurrency={data.defaultCurrency}
                 onSelectExpense={(item) => setSheet({ kind: "edit", expense: item })}
+                otherMonthMatches={data.otherMonthMatches}
+                onSelectMonth={(month) => updateParams({ month })}
+                onResetFilters={
+                  isFiltered
+                    ? () => updateParams({ category: undefined, merchant: undefined, q: undefined })
+                    : undefined
+                }
               />
             </div>
 
