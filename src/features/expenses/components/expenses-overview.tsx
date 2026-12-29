@@ -58,7 +58,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   const pendingParamsRef = useRef<URLSearchParams>(new URLSearchParams(searchParams.toString()));
   const pendingSearchFocusRef = useRef(false);
 
-  const isZeroExpenses = data.allExpensesCount === 0;
+  const isZeroExpenses = !data.hasExpenses;
   const isFiltered = Boolean(activeFilters.category || activeFilters.merchant || activeFilters.q);
 
   useEffect(() => {

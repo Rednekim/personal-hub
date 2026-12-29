@@ -57,7 +57,7 @@ describe("getExpensesPageData", () => {
     });
 
     expect(data.defaultCurrency).toBe("CHF");
-    expect(data.allExpensesCount).toBe(0);
+    expect(data.hasExpenses).toBe(false);
     expect(data.filteredExpenses).toEqual([]);
     expect(data.monthDelta).toBeNull();
     // Phase 1 only: user + recent imports via select(), distinct months via selectDistinct().
@@ -104,7 +104,6 @@ describe("getExpensesPageData", () => {
           createdAt,
         },
       ],
-      [{ value: 42 }], // total allExpensesCount via count()
     );
 
     const data = await getExpensesPageData("user-1", {
@@ -115,12 +114,12 @@ describe("getExpensesPageData", () => {
       breakdownBy: "category",
     });
 
-    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (1 scoped rows + 1 count, NO monthly aggregate query).
-    expect(mockSelectCalls).toHaveLength(4);
+    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows only, no monthly aggregate query).
+    expect(mockSelectCalls).toHaveLength(3);
     expect(mockSelectDistinctCalls).toHaveLength(1);
     expect(data.activeMonth).toBe("2026-12");
     expect(data.availableMonths).toEqual(["2026-12", "2026-11", "2026-06"]);
-    expect(data.allExpensesCount).toBe(42);
+    expect(data.hasExpenses).toBe(true);
     expect(data.filteredExpenses.map((e) => e.id)).toEqual(["exp-1"]);
     expect(data.monthDelta).toEqual({
       previousMonth: "2026-11",
@@ -154,7 +153,6 @@ describe("getExpensesPageData", () => {
           createdAt,
         },
       ],
-      [{ value: 18 }], // count()
       [
         // SQL monthly aggregates grouped by (month_key, currency, converted_currency)
         {
@@ -199,8 +197,8 @@ describe("getExpensesPageData", () => {
       "en",
     );
 
-    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows + count + monthly aggregate = 3 select).
-    expect(mockSelectCalls).toHaveLength(5);
+    // Phase 1 (2 select + 1 selectDistinct) + Phase 2 (scoped rows + monthly aggregate).
+    expect(mockSelectCalls).toHaveLength(4);
     expect(
       data.periodSeries.map((b) => ({ key: b.key, total: b.totalCents, count: b.count })),
     ).toEqual([

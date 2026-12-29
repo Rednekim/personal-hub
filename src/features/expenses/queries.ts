@@ -34,7 +34,7 @@ export interface ExpensesPageData {
   groupBy: ExpenseGroupBy;
   breakdownBy: ExpenseBreakdownBy;
   categoriesPresent: CategoryCount[];
-  allExpensesCount: number;
+  hasExpenses: boolean;
   filteredExpenses: ExpenseRecord[];
   monthSummary: ReturnType<typeof computeCurrencySummary>;
   summary: ReturnType<typeof computeCurrencySummary>;
@@ -128,7 +128,7 @@ export async function getExpensesPageData(
       groupBy: filters.groupBy,
       breakdownBy: filters.breakdownBy,
       categoriesPresent: [],
-      allExpensesCount: 0,
+      hasExpenses: false,
       filteredExpenses: [],
       monthSummary: emptySummary,
       summary: emptySummary,
@@ -170,7 +170,7 @@ export async function getExpensesPageData(
     }
   }
 
-  const [rawScopedExpenses, totalCountRows, monthlyAggregates] = await Promise.all([
+  const [rawScopedExpenses, monthlyAggregates] = await Promise.all([
     db
       .select({
         id: expense.id,
@@ -190,7 +190,6 @@ export async function getExpensesPageData(
       .from(expense)
       .where(and(eq(expense.userId, userId), inArray(expense.monthKey, targetMonths)))
       .orderBy(desc(expense.occurredDate), desc(expense.createdAt)),
-    db.select({ value: count() }).from(expense).where(eq(expense.userId, userId)),
     filters.groupBy === "month"
       ? db
           .select({
@@ -290,7 +289,7 @@ export async function getExpensesPageData(
     groupBy: filters.groupBy,
     breakdownBy: filters.breakdownBy,
     categoriesPresent,
-    allExpensesCount: Number(totalCountRows[0]?.value ?? scopedExpenses.length),
+    hasExpenses: true,
     filteredExpenses,
     monthSummary,
     summary,
