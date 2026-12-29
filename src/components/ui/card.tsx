@@ -15,7 +15,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 }
 
 export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
-  as?: "h2" | "h3";
+  as?: "h1" | "h2" | "h3";
 }
 
 export function CardTitle({ as: Tag = "h3", className, children, ...props }: CardTitleProps) {

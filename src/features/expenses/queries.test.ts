@@ -10,6 +10,7 @@ function makeQueryChain(rows: unknown[]) {
   const promise = Promise.resolve(rows);
   const chain = Object.assign(promise, {
     from: () => chain,
+    leftJoin: () => chain,
     where: () => chain,
     groupBy: () => chain,
     orderBy: () => chain,

@@ -111,7 +111,7 @@ export function AppShell({ userName, userEmail, overdueCountPromise, children }:
           <BrandMark href="/expenses" />
         </div>
 
-        <nav aria-label="Workspace navigation" className="flex-1 space-y-1 px-3 py-4">
+        <nav aria-label={t.nav.workspaceNavLabel} className="flex-1 space-y-1 px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -181,7 +181,7 @@ export function AppShell({ userName, userEmail, overdueCountPromise, children }:
       </div>
 
       <nav
-        aria-label="Mobile navigation"
+        aria-label={t.nav.mobileNavLabel}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar/95 pb-[env(safe-area-inset-bottom)] text-sidebar-foreground backdrop-blur-sm lg:hidden"
       >
         <div className="relative grid h-16 grid-cols-3">

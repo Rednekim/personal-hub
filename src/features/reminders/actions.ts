@@ -4,7 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { getDictionary } from "@/lib/i18n";
-import { type ActionResult, requireActionSession } from "@/server/action-utils";
+import { type ActionResult, errorText, requireActionSession } from "@/server/action-utils";
 import { db } from "@/server/db";
 import {
   pushSubscription,
@@ -44,7 +44,7 @@ function parseReminderFormData(formData: FormData): PreparedReminderPlan {
   try {
     parsedAlerts = JSON.parse(alertsRaw) as AlertOffsetInput[];
   } catch {
-    throw new ReminderValidationError("Invalid alert schedule payload.");
+    throw new ReminderValidationError("invalidAlertSchedule");
   }
 
   return prepareReminderPlan({
@@ -132,7 +132,7 @@ export async function createReminderAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const authResult = await requireActionSession("Sign in to create reminders.");
+    const authResult = await requireActionSession("signInToCreateReminders");
     if (!authResult.ok) {
       return authResult;
     }
@@ -184,10 +184,10 @@ export async function createReminderAction(
     return { ok: true, data: { id: reminderId } };
   } catch (error) {
     if (error instanceof ReminderValidationError) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: await errorText(error.key) };
     }
     logger.error("reminders.create_failed", { error });
-    return { ok: false, error: "Could not save reminder." };
+    return { ok: false, error: await errorText("saveReminderFailed") };
   }
 }
 
@@ -204,7 +204,7 @@ export async function updateReminderAction(
 
     const parsedId = reminderIdSchema.safeParse({ id: String(formData.get("id") ?? "") });
     if (!parsedId.success) {
-      return { ok: false, error: "Reminder not found." };
+      return { ok: false, error: await errorText("reminderNotFound") };
     }
     const reminderId = parsedId.data.id;
 
@@ -214,7 +214,7 @@ export async function updateReminderAction(
     // Must run before the batch: there the insert would run even if the update matched no row.
     const owned = await db.select({ id: reminder.id }).from(reminder).where(ownsReminder).limit(1);
     if (!owned[0]) {
-      return { ok: false, error: "Reminder not found." };
+      return { ok: false, error: await errorText("reminderNotFound") };
     }
 
     const current = await db
@@ -259,10 +259,10 @@ export async function updateReminderAction(
     return { ok: true, data: { id: reminderId } };
   } catch (error) {
     if (error instanceof ReminderValidationError) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: await errorText(error.key) };
     }
     logger.error("reminders.update_failed", { error });
-    return { ok: false, error: "Could not update reminder." };
+    return { ok: false, error: await errorText("updateReminderFailed") };
   }
 }
 
@@ -279,7 +279,7 @@ export async function toggleReminderStatusAction(input: {
 
     const parsed = toggleReminderStatusSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid reminder status update." };
+      return { ok: false, error: await errorText("invalidReminderStatus") };
     }
 
     await db
@@ -295,7 +295,7 @@ export async function toggleReminderStatusAction(input: {
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.toggle_failed", { error });
-    return { ok: false, error: "Could not update reminder status." };
+    return { ok: false, error: await errorText("reminderStatusFailed") };
   }
 }
 
@@ -311,7 +311,7 @@ export async function deleteReminderAction(input: {
 
     const parsed = reminderIdSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid reminder ID." };
+      return { ok: false, error: await errorText("invalidReminderId") };
     }
     const userId = authResult.session.user.id;
 
@@ -335,7 +335,7 @@ export async function deleteReminderAction(input: {
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.delete_failed", { error });
-    return { ok: false, error: "Could not delete reminder." };
+    return { ok: false, error: await errorText("deleteReminderFailed") };
   }
 }
 
@@ -352,7 +352,7 @@ export async function uploadAttachmentAction(
     const parsedId = reminderIdSchema.safeParse({ id: String(formData.get("reminderId") ?? "") });
     const file = formData.get("file");
     if (!parsedId.success || !(file instanceof File)) {
-      return { ok: false, error: "Select an image or PDF file to attach." };
+      return { ok: false, error: await errorText("chooseAttachment") };
     }
 
     const userId = authResult.session.user.id;
@@ -365,7 +365,7 @@ export async function uploadAttachmentAction(
       .limit(1);
 
     if (!existing[0]) {
-      return { ok: false, error: "Reminder not found." };
+      return { ok: false, error: await errorText("reminderNotFound") };
     }
 
     const attachment = await storeAttachment(userId, reminderId, file);
@@ -380,10 +380,10 @@ export async function uploadAttachmentAction(
     return { ok: true, data: { id: attachment.id, filename: attachment.filename } };
   } catch (error) {
     if (error instanceof ReminderValidationError) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: await errorText(error.key) };
     }
     logger.error("reminders.attachment_upload_failed", { error });
-    return { ok: false, error: "Could not upload attachment." };
+    return { ok: false, error: await errorText("uploadAttachmentFailed") };
   }
 }
 
@@ -399,7 +399,7 @@ export async function deleteAttachmentAction(input: {
 
     const parsed = attachmentIdSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid attachment ID." };
+      return { ok: false, error: await errorText("invalidAttachmentId") };
     }
 
     const deleted = await db
@@ -414,7 +414,7 @@ export async function deleteAttachmentAction(input: {
 
     const record = deleted[0];
     if (!record) {
-      return { ok: false, error: "Attachment not found." };
+      return { ok: false, error: await errorText("attachmentNotFound") };
     }
 
     await discardStoredFile(record.storageKey);
@@ -423,7 +423,7 @@ export async function deleteAttachmentAction(input: {
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("reminders.attachment_delete_failed", { error });
-    return { ok: false, error: "Could not delete attachment." };
+    return { ok: false, error: await errorText("deleteAttachmentFailed") };
   }
 }
 
@@ -442,7 +442,7 @@ export async function savePushSubscriptionAction(input: {
 
     const parsed = pushSubscriptionInputSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid push subscription details." };
+      return { ok: false, error: await errorText("invalidPushSubscription") };
     }
 
     const inserted = await db
@@ -464,7 +464,7 @@ export async function savePushSubscriptionAction(input: {
     return { ok: true, data: { saved: true, alreadyRegistered: inserted.length === 0 } };
   } catch (error) {
     logger.error("reminders.push_subscribe_failed", { error });
-    return { ok: false, error: "Could not save push subscription." };
+    return { ok: false, error: await errorText("savePushFailed") };
   }
 }
 
@@ -481,7 +481,7 @@ export async function dispatchDueRemindersAction(): Promise<ActionResult<Dispatc
     return { ok: true, data: summary };
   } catch (error) {
     logger.error("reminders.dispatch_action_failed", { error });
-    return { ok: false, error: "Could not dispatch due alerts." };
+    return { ok: false, error: await errorText("dispatchFailed") };
   }
 }
 
@@ -497,7 +497,7 @@ export async function sendTestNotificationAction(input: {
 
     const parsed = reminderIdSchema.safeParse({ id: input.reminderId });
     if (!parsed.success) {
-      return { ok: false, error: "Invalid reminder ID." };
+      return { ok: false, error: await errorText("invalidReminderId") };
     }
 
     const outcome = await dispatchTestNotificationForReminder({
@@ -509,6 +509,6 @@ export async function sendTestNotificationAction(input: {
     return { ok: true, data: outcome };
   } catch (error) {
     logger.error("reminders.test_notification_failed", { error });
-    return { ok: false, error: "Could not send test alert." };
+    return { ok: false, error: await errorText("testAlertFailed") };
   }
 }

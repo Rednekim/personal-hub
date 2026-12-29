@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expense, user } from "@/server/db/schema";
@@ -9,9 +11,9 @@ const {
   mockPrepareStatementImport,
   mockResolveFxSnapshots,
   mockResolveSingleFxSnapshot,
-  mockInsertChunks,
+  mockInsert,
+  mockBatch,
   mockInsertSingleValues,
-  mockInsertReturnCounts,
   mockUpdateSet,
   mockDeleteWhere,
   mockSelectRowsByTable,
@@ -23,9 +25,9 @@ const {
   mockPrepareStatementImport: vi.fn(),
   mockResolveFxSnapshots: vi.fn(),
   mockResolveSingleFxSnapshot: vi.fn(),
-  mockInsertChunks: [] as unknown[][],
+  mockInsert: vi.fn(),
+  mockBatch: vi.fn(),
   mockInsertSingleValues: vi.fn(),
-  mockInsertReturnCounts: [] as number[],
   mockUpdateSet: vi.fn(),
   mockDeleteWhere: vi.fn(),
   mockSelectRowsByTable: new Map<unknown, unknown[]>(),
@@ -36,7 +38,10 @@ const {
   },
 }));
 
+const { getLocaleMock } = vi.hoisted(() => ({ getLocaleMock: vi.fn(async () => "en") }));
+
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("@/server/i18n", () => ({ getServerLocale: getLocaleMock }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
@@ -54,36 +59,32 @@ vi.mock("@/server/db", () => ({
         }),
       }),
     }),
+    // A write is a statement object, so the test can see which ones went into the batch.
+    batch: mockBatch,
     insert: () => ({
       values: (values: unknown) => {
-        if (Array.isArray(values)) {
-          mockInsertChunks.push(values);
-          const insertedCount = mockInsertReturnCounts.shift() ?? values.length;
-          return {
-            onConflictDoNothing: () => ({
-              returning: () =>
-                Promise.resolve(
-                  Array.from({ length: insertedCount }, (_, idx) => ({ id: `id-${idx}` })),
-                ),
-            }),
-          };
+        if (!Array.isArray(values)) {
+          mockInsertSingleValues(values);
         }
-        mockInsertSingleValues(values);
-        return Promise.resolve();
+        const statement = { values, onConflictDoNothing: () => statement };
+        mockInsert(statement);
+        return statement;
       },
     }),
     update: () => ({
       set: (values: unknown) => ({
         where: () => {
           mockUpdateSet(values);
-          return Promise.resolve();
+          const statement = { values, returning: () => statement };
+          return statement;
         },
       }),
     }),
     delete: () => ({
-      where: (clause: unknown) => {
-        mockDeleteWhere(clause);
-        return Promise.resolve();
+      where: (where: unknown) => {
+        mockDeleteWhere(where);
+        const statement = { where, returning: () => statement };
+        return statement;
       },
     }),
   },
@@ -104,73 +105,98 @@ import {
   createManualExpenseAction,
   deleteExpenseAction,
   importStatementAction,
+  undoImportAction,
   updateExpenseAction,
 } from "./actions";
+
+/** A statement of `count` rows, ready for `importStatementAction`. */
+function stubStatement(count: number, oversizedRows = 0) {
+  const rows = Array.from({ length: count }, (_, idx) => ({
+    occurredDate: "2026-12-10",
+    monthKey: "2026-12",
+    merchant: `Merchant ${idx}`,
+    description: `Expense ${idx}`,
+    category: "Groceries",
+    amountCents: 500,
+    currency: "EUR",
+    dedupeHash: `hash-${idx}`,
+    sourceLine: `line-${idx}`,
+  }));
+  mockPrepareStatementImport.mockResolvedValue({ fileType: "csv", rows, oversizedRows });
+  mockResolveFxSnapshots.mockResolvedValue(
+    rows.map(() => ({
+      convertedAmountCents: 500,
+      convertedCurrency: "EUR",
+      fxRate: "1",
+      fxRateDate: "2026-12-10",
+    })),
+  );
+  const formData = new FormData();
+  formData.set("file", new File(["date,desc,amount\n2026-12-10,x,5"], "statement.csv"));
+  return formData;
+}
 
 describe("expenses actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockInsertChunks.length = 0;
-    mockInsertReturnCounts.length = 0;
     mockSelectRowsByTable.clear();
     mockSelectRowsByTable.set(user, [{ defaultCurrency: "EUR" }]);
     mockHeaders.mockResolvedValue(new Headers());
   });
 
-  it("chunks 650 imported rows into 300-row batches and sums inserted vs duplicate counts", async () => {
-    mockHeaders.mockResolvedValue(new Headers());
+  it("saves the import record, every 300-row block and the counts in one batch", async () => {
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
-
-    const parsedRows = Array.from({ length: 650 }, (_, idx) => ({
-      occurredDate: "2026-12-10",
-      monthKey: "2026-12",
-      merchant: `Merchant ${idx}`,
-      description: `Expense ${idx}`,
-      category: "Groceries",
-      amountCents: 500,
-      currency: "EUR",
-      dedupeHash: `hash-${idx}`,
-      sourceLine: `line-${idx}`,
-    }));
-
-    mockPrepareStatementImport.mockResolvedValue({
-      fileType: "csv",
-      rows: parsedRows,
-    });
-    mockResolveFxSnapshots.mockResolvedValue(
-      parsedRows.map(() => ({
-        convertedAmountCents: 500,
-        convertedCurrency: "EUR",
-        fxRate: "1",
-        fxRateDate: "2026-12-10",
-      })),
-    );
-
-    // Simulate 10 duplicates in batch 1, 0 in batch 2, 5 in batch 3 -> 635 inserted, 15 duplicates.
-    mockInsertReturnCounts.push(290, 300, 45);
-
-    const formData = new FormData();
-    formData.set("file", new File(["date,desc,amount\n2026-12-10,x,5"], "statement.csv"));
+    const formData = stubStatement(650, 2);
+    mockBatch.mockResolvedValue([[], [], [], [], [{ insertedRows: 635, duplicateRows: 15 }]]);
 
     const result = await importStatementAction(formData);
 
     expect(result).toEqual({
       ok: true,
       data: {
+        importId: expect.any(String),
         filename: "statement.csv",
         fileType: "csv",
         totalRows: 650,
         insertedRows: 635,
         duplicateRows: 15,
+        oversizedRows: 2,
         latestMonth: "2026-12",
       },
     });
-    expect(mockInsertChunks.map((c) => c.length)).toEqual([300, 300, 50]);
-    expect(mockUpdateSet).toHaveBeenCalledWith({
-      insertedRows: 635,
-      duplicateRows: 15,
-    });
+    expect(mockBatch).toHaveBeenCalledTimes(1);
+    const statements = mockBatch.mock.calls[0]?.[0] as { values: unknown }[];
+    expect(statements).toHaveLength(5);
+    expect(statements.slice(1, 4).map((s) => (s.values as unknown[]).length)).toEqual([
+      300, 300, 50,
+    ]);
+    // No write is left outside the batch.
+    expect(mockInsert).toHaveBeenCalledTimes(4);
+    expect(mockUpdateSet).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("says the amounts are too large when that is why nothing is left", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    const formData = stubStatement(0, 3);
+
+    expect(await importStatementAction(formData)).toEqual({
+      ok: false,
+      error: "Every amount in this file is too large to import.",
+    });
+    expect(mockBatch).not.toHaveBeenCalled();
+  });
+
+  it("reports an import whose transaction fails", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    const formData = stubStatement(1);
+    mockBatch.mockRejectedValue(new Error("integer out of range"));
+
+    expect(await importStatementAction(formData)).toEqual({
+      ok: false,
+      error: "Could not process the uploaded statement.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
   it("rejects unsupported file extensions and files exceeding 10 MB in importStatementAction", async () => {
@@ -251,6 +277,29 @@ describe("expenses actions", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
   });
 
+  it("answers in the request's language", async () => {
+    getLocaleMock.mockResolvedValue("it");
+    try {
+      const res = await createManualExpenseAction({
+        occurredDate: "2026-02-30",
+        merchant: " ",
+        category: "Other",
+        amount: "12",
+        currency: "CHF",
+      });
+      expect(res).toEqual({
+        ok: false,
+        error: "Inserisci una data esistente nel calendario.",
+        fieldErrors: {
+          occurredDate: "Inserisci una data esistente nel calendario.",
+          merchant: "Inserisci il nome dell'esercente.",
+        },
+      });
+    } finally {
+      getLocaleMock.mockResolvedValue("en");
+    }
+  });
+
   it("skips FX lookup on updateExpenseAction when amount/date/currency are unchanged and refreshes when changed", async () => {
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
     mockSelectRowsByTable.set(expense, [
@@ -311,5 +360,37 @@ describe("expenses actions", () => {
     expect(deleted).toEqual({ ok: true, data: { id: "exp-1" } });
     expect(mockDeleteWhere).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("undoes only the signed-in user's import, expenses before the record", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockBatch.mockResolvedValue([[{ id: "exp-1" }, { id: "exp-2" }], [{ id: "imp-1" }]]);
+
+    expect(await undoImportAction({ id: "imp-1" })).toEqual({
+      ok: true,
+      data: { deletedExpenses: 2 },
+    });
+    const filters = mockDeleteWhere.mock.calls.map(([where]) =>
+      new PgDialect().sqlToQuery(where as SQL),
+    );
+    expect(filters.map((filter) => filter.params)).toEqual([
+      ["imp-1", "user-1"],
+      ["imp-1", "user-1"],
+    ]);
+    expect(filters[0]?.sql).toContain('"expense"."import_id"');
+    expect(filters[1]?.sql).toContain('"expense_import"."user_id"');
+    expect(mockBatch).toHaveBeenCalledTimes(1);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("reports an import that belongs to someone else as not found", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-2" } });
+    mockBatch.mockResolvedValue([[], []]);
+
+    expect(await undoImportAction({ id: "imp-1" })).toEqual({
+      ok: false,
+      error: "Import not found.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 });

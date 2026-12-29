@@ -368,6 +368,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             backLabel={t.expenses.backToExpenses}
             closeLabel={t.expenses.closeSheet}
             onClose={() => setSheet({ kind: "closed" })}
+            titleFocusKey={sheet.kind === "edit" ? sheet.expense.id : undefined}
           />
 
           {sheet.kind !== "closed" ? (

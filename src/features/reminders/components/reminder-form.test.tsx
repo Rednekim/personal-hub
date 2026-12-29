@@ -9,6 +9,11 @@ import { enDictionary } from "@/lib/i18n/en";
 import { ReminderForm } from "./reminder-form";
 
 const createReminderActionMock = vi.fn<(formData: FormData) => Promise<unknown>>();
+const useSheetGuardMock = vi.fn((_isDirty: boolean) => vi.fn());
+
+vi.mock("@/components/ui/sheet", () => ({
+  useSheetGuard: (isDirty: boolean) => useSheetGuardMock(isDirty),
+}));
 
 vi.mock("@/features/reminders/actions", () => ({
   createReminderAction: (formData: FormData) => createReminderActionMock(formData),
@@ -89,6 +94,15 @@ describe("ReminderForm alerts", () => {
     await submit();
 
     expect(sentAlerts()).toEqual([{ offsetValue: 5, offsetUnit: "hours" }]);
+  });
+
+  it("counts as unsaved input only after the user changes an alert", async () => {
+    await renderForm();
+    expect(useSheetGuardMock).toHaveBeenLastCalledWith(false);
+
+    await act(async () => button("Custom").click());
+
+    expect(useSheetGuardMock).toHaveBeenLastCalledWith(true);
   });
 
   it("does not save while the custom field is empty", async () => {

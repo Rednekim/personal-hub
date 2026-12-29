@@ -31,7 +31,7 @@ export const createReminderInputSchema = z
     if (value.kind === "one_off" && value.alerts.length > 1) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "One-off reminders support a single alert offset.",
+        message: "oneOffSingleAlert",
         path: ["alerts"],
       });
     }

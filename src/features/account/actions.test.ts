@@ -7,6 +7,7 @@ const {
   mockRevalidatePath,
   mockSelectRows,
   mockExecute,
+  mockBatch,
   mockUpdateSet,
   mockResolveFxSnapshots,
   mockLogger,
@@ -18,6 +19,7 @@ const {
   mockRevalidatePath: vi.fn(),
   mockSelectRows: [] as unknown[][],
   mockExecute: vi.fn(),
+  mockBatch: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockResolveFxSnapshots: vi.fn(),
   mockDeleteUser: vi.fn(),
@@ -29,7 +31,10 @@ const {
   },
 }));
 
+const { getLocaleMock } = vi.hoisted(() => ({ getLocaleMock: vi.fn(async () => "en") }));
+
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("@/server/i18n", () => ({ getServerLocale: getLocaleMock }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 
 vi.mock("@/server/auth", () => ({
@@ -50,11 +55,12 @@ vi.mock("@/server/db", () => ({
       }),
     }),
     execute: mockExecute,
+    batch: mockBatch,
     update: () => ({
       set: (values: unknown) => ({
         where: () => {
           mockUpdateSet(values);
-          return Promise.resolve();
+          return "user-update";
         },
       }),
     }),
@@ -96,7 +102,7 @@ describe("updateDefaultCurrencyAction", () => {
         fxRateDate: "2026-12-10",
       })),
     );
-    mockExecute.mockResolvedValue(undefined);
+    mockExecute.mockReturnValue("snapshot-update");
 
     const result = await updateDefaultCurrencyAction({ currency: "EUR" });
 
@@ -106,6 +112,13 @@ describe("updateDefaultCurrencyAction", () => {
     });
     // ceil(450 / 200) = 3 bulk UPDATE statements instead of 450 individual UPDATEs.
     expect(mockExecute).toHaveBeenCalledTimes(3);
+    // One transaction: the currency and all three blocks of amounts.
+    expect(mockBatch).toHaveBeenCalledExactlyOnceWith([
+      "user-update",
+      "snapshot-update",
+      "snapshot-update",
+      "snapshot-update",
+    ]);
     expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ defaultCurrency: "EUR" }));
     // 1st call: disableCookieCache auth check; 2nd call: post-update cookie cache refresh.
     expect(mockGetSession).toHaveBeenCalledTimes(2);
@@ -115,6 +128,20 @@ describe("updateDefaultCurrencyAction", () => {
     });
     expect(mockRevalidatePath).toHaveBeenCalledWith("/account");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("reports a failed transaction and leaves the pages as they were", async () => {
+    mockHeaders.mockResolvedValue(new Headers());
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockSelectRows.push([]);
+    mockResolveFxSnapshots.mockResolvedValueOnce([]);
+    mockBatch.mockRejectedValueOnce(new Error("database unavailable"));
+
+    expect(await updateDefaultCurrencyAction({ currency: "USD" })).toEqual({
+      ok: false,
+      error: "Could not update default currency.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
   it("rejects unauthenticated requests and unsupported currency codes", async () => {
@@ -152,7 +179,7 @@ describe("updateDefaultCurrencyAction", () => {
         fxRateDate: null,
       },
     ]);
-    mockExecute.mockResolvedValue(undefined);
+    mockExecute.mockReturnValue("snapshot-update");
 
     const result = await updateDefaultCurrencyAction({ currency: "USD" });
     expect(result).toEqual({

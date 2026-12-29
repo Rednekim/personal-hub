@@ -31,14 +31,13 @@ const putAttachmentObjectMock = vi.fn();
 const batchMock = vi.fn();
 const deleteAttachmentObjectMock = vi.fn();
 
+const { getLocaleMock } = vi.hoisted(() => ({ getLocaleMock: vi.fn(async () => "en") }));
+
 vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
 
-vi.mock("@/server/i18n", () => ({
-  getServerLocale: async () => "en",
-}));
-
+vi.mock("@/server/i18n", () => ({ getServerLocale: getLocaleMock }));
 vi.mock("next/cache", () => ({
   revalidatePath: revalidatePathMock,
 }));

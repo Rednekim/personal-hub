@@ -1,11 +1,16 @@
+"use client";
+
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocale } from "@/lib/i18n/context";
 
 /** Fixed-height Suspense fallback matching the Reminders hub layout. */
 export function RemindersSkeleton() {
+  const { t } = useLocale();
+
   return (
     <output
       aria-busy="true"
-      aria-label="Loading reminders workspace"
+      aria-label={t.reminders.loadingWorkspace}
       className="block space-y-4 sm:space-y-5"
     >
       <div className="flex items-center justify-between gap-3">

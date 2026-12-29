@@ -1,12 +1,15 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { getDictionary } from "@/lib/i18n";
 import {
   type ActionResult,
   extractZodFieldErrors,
+  errorText,
   requireActionSession,
 } from "@/server/action-utils";
 import { db } from "@/server/db";
@@ -16,6 +19,7 @@ import {
   resolveFxSnapshots,
   resolveSingleFxSnapshot,
 } from "@/server/fx/frankfurter";
+import { getServerLocale } from "@/server/i18n";
 import { logger } from "@/server/logger";
 
 import { MAX_STATEMENT_BYTES } from "./constants";
@@ -24,6 +28,7 @@ import {
   type CreateManualExpenseInput,
   createManualExpenseSchema,
   deleteExpenseSchema,
+  importIdSchema,
   type UpdateExpenseInput,
   updateExpenseSchema,
 } from "./schemas";
@@ -32,11 +37,15 @@ import { prepareStatementImport } from "./service";
 export type { ActionResult };
 
 export interface ImportOutcome {
+  /** Lets the user undo this import. */
+  importId: string;
   filename: string;
   fileType: "csv" | "pdf";
   totalRows: number;
   insertedRows: number;
   duplicateRows: number;
+  /** Left out because the amount is too large to store. */
+  oversizedRows: number;
   latestMonth: string | null;
 }
 
@@ -51,13 +60,25 @@ async function getUserDefaultCurrency(userId: string): Promise<string> {
   return normalizeCurrency(rows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
 }
 
+/** The schema's messages are error keys. Zod's own messages get the general one. */
+async function translateFieldErrors(error: z.ZodError): Promise<Record<string, string>> {
+  const { errors } = getDictionary(await getServerLocale());
+  const messages: Partial<Record<string, string>> = errors;
+  return Object.fromEntries(
+    Object.entries(extractZodFieldErrors(error)).map(([field, key]) => [
+      field,
+      messages[key] ?? errors.checkExpense,
+    ]),
+  );
+}
+
 async function persistStatementImport(
   userId: string,
   filename: string,
   bytes: Uint8Array,
 ): Promise<ActionResult<ImportOutcome>> {
   const userDefaultCurrency = await getUserDefaultCurrency(userId);
-  const { fileType, rows } = await prepareStatementImport({
+  const { fileType, rows, oversizedRows } = await prepareStatementImport({
     userId,
     filename,
     bytes,
@@ -69,11 +90,11 @@ async function persistStatementImport(
       userId,
       filename,
       fileType,
+      oversizedRows,
     });
     return {
       ok: false,
-      error:
-        "No transaction rows were detected in this file. Check that it contains date, description, and amount columns.",
+      error: await errorText(oversizedRows > 0 ? "amountsTooLarge" : "noTransactions"),
     };
   }
 
@@ -102,40 +123,48 @@ async function persistStatementImport(
     };
   });
 
-  await db.insert(expenseImport).values({
-    id: importId,
-    userId,
-    filename,
-    fileType,
-    totalRows: rows.length,
-    insertedRows: 0,
-    duplicateRows: 0,
-  });
+  const rowChunks = Array.from(
+    { length: Math.ceil(importValues.length / INSERT_CHUNK_SIZE) },
+    (_, index) => importValues.slice(index * INSERT_CHUNK_SIZE, (index + 1) * INSERT_CHUNK_SIZE),
+  );
+  const ownsImport = and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId));
+  const linkedRows = sql`(select count(*)::int from ${expense} where ${expense.importId} = ${importId})`;
 
-  let insertedRows = 0;
-  for (let i = 0; i < importValues.length; i += INSERT_CHUNK_SIZE) {
-    const chunk = importValues.slice(i, i + INSERT_CHUNK_SIZE);
-    const inserted = await db
-      .insert(expense)
-      .values(chunk)
-      .onConflictDoNothing({
-        target: [expense.userId, expense.dedupeHash],
-      })
-      .returning({ id: expense.id });
-    insertedRows += inserted.length;
+  // One batch is one Neon transaction, so a failed block leaves nothing behind.
+  const results = await db.batch([
+    db.insert(expenseImport).values({
+      id: importId,
+      userId,
+      filename,
+      fileType,
+      totalRows: rows.length,
+      insertedRows: 0,
+      duplicateRows: 0,
+    }),
+    ...rowChunks.map((chunk) =>
+      db
+        .insert(expense)
+        .values(chunk)
+        .onConflictDoNothing({ target: [expense.userId, expense.dedupeHash] }),
+    ),
+    db
+      .update(expenseImport)
+      .set({ insertedRows: linkedRows, duplicateRows: sql`${rows.length}::int - ${linkedRows}` })
+      .where(ownsImport)
+      .returning({
+        insertedRows: expenseImport.insertedRows,
+        duplicateRows: expenseImport.duplicateRows,
+      }),
+  ]);
+  // The counts come from the last statement; the batch type does not keep its position.
+  const [counts] = results.at(-1) as { insertedRows: number; duplicateRows: number }[];
+  if (!counts) {
+    throw new Error("The import record was not saved.");
   }
+  const { insertedRows, duplicateRows } = counts;
 
-  const duplicateRows = rows.length - insertedRows;
   const latestMonth =
     rows.map((row) => row.monthKey).toSorted((a, b) => b.localeCompare(a))[0] ?? null;
-
-  await db
-    .update(expenseImport)
-    .set({
-      insertedRows,
-      duplicateRows,
-    })
-    .where(and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId)));
 
   logger.info("expenses.statement_imported", {
     userId,
@@ -144,17 +173,20 @@ async function persistStatementImport(
     totalRows: rows.length,
     insertedRows,
     duplicateRows,
+    oversizedRows,
   });
 
   revalidatePath("/expenses");
   return {
     ok: true,
     data: {
+      importId,
       filename,
       fileType,
       totalRows: rows.length,
       insertedRows,
       duplicateRows,
+      oversizedRows,
       latestMonth,
     },
   };
@@ -165,30 +197,75 @@ export async function importStatementAction(
   formData: FormData,
 ): Promise<ActionResult<ImportOutcome>> {
   try {
-    const authResult = await requireActionSession("Sign in to import statements.");
+    const authResult = await requireActionSession("signInToImport");
     if (!authResult.ok) {
       return authResult;
     }
 
     const file = formData.get("file");
     if (!(file instanceof File)) {
-      return { ok: false, error: "Choose a CSV or PDF file to upload." };
+      return { ok: false, error: await errorText("chooseStatement") };
     }
 
     if (file.size === 0 || file.size > MAX_STATEMENT_BYTES) {
-      return { ok: false, error: "Statement file must be between 1 byte and 10 MB." };
+      return { ok: false, error: await errorText("statementSize") };
     }
 
     const lowerName = file.name.toLowerCase();
     if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".pdf") && !lowerName.endsWith(".txt")) {
-      return { ok: false, error: "Only .csv and .pdf statement files are supported." };
+      return { ok: false, error: await errorText("statementType") };
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     return await persistStatementImport(authResult.session.user.id, file.name, bytes);
   } catch (error) {
     logger.error("expenses.import_failed", { error });
-    return { ok: false, error: "Could not process the uploaded statement." };
+    return { ok: false, error: await errorText("importFailed") };
+  }
+}
+
+/** Deletes a statement import and the expenses it added that are still there. */
+export async function undoImportAction(input: {
+  id: string;
+}): Promise<ActionResult<{ deletedExpenses: number }>> {
+  try {
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
+    }
+
+    const parsed = importIdSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: await errorText("importNotFound") };
+    }
+    const userId = authResult.session.user.id;
+    const importId = parsed.data.id;
+
+    // Expenses first: deleting the import record clears their `importId`.
+    const [removedExpenses, removedImports] = await db.batch([
+      db
+        .delete(expense)
+        .where(and(eq(expense.importId, importId), eq(expense.userId, userId)))
+        .returning({ id: expense.id }),
+      db
+        .delete(expenseImport)
+        .where(and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId)))
+        .returning({ id: expenseImport.id }),
+    ]);
+    if (removedImports.length === 0) {
+      return { ok: false, error: await errorText("importNotFound") };
+    }
+
+    logger.info("expenses.import_undone", {
+      userId,
+      importId,
+      deletedExpenses: removedExpenses.length,
+    });
+    revalidatePath("/expenses");
+    return { ok: true, data: { deletedExpenses: removedExpenses.length } };
+  } catch (error) {
+    logger.error("expenses.import_undo_failed", { error });
+    return { ok: false, error: await errorText("undoImportFailed") };
   }
 }
 
@@ -204,15 +281,14 @@ export async function createManualExpenseAction(
 
     const parsed = createManualExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      const fieldErrors = extractZodFieldErrors(parsed.error);
-      const firstMessage =
-        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      const fieldErrors = await translateFieldErrors(parsed.error);
+      const firstMessage = Object.values(fieldErrors)[0] ?? (await errorText("checkExpense"));
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
     const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
+      const msg = await errorText("unclearAmount");
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
@@ -260,7 +336,7 @@ export async function createManualExpenseAction(
     return { ok: true, data: { id, monthKey } };
   } catch (error) {
     logger.error("expenses.manual_create_failed", { error });
-    return { ok: false, error: "Could not save the expense." };
+    return { ok: false, error: await errorText("saveExpenseFailed") };
   }
 }
 
@@ -276,15 +352,14 @@ export async function updateExpenseAction(
 
     const parsed = updateExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      const fieldErrors = extractZodFieldErrors(parsed.error);
-      const firstMessage =
-        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      const fieldErrors = await translateFieldErrors(parsed.error);
+      const firstMessage = Object.values(fieldErrors)[0] ?? (await errorText("checkExpense"));
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
     const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
+      const msg = await errorText("unclearAmount");
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
@@ -306,7 +381,7 @@ export async function updateExpenseAction(
 
     const existing = existingRows[0];
     if (!existing) {
-      return { ok: false, error: "Expense not found." };
+      return { ok: false, error: await errorText("expenseNotFound") };
     }
 
     const userDefaultCurrency = await getUserDefaultCurrency(userId);
@@ -363,7 +438,7 @@ export async function updateExpenseAction(
     return { ok: true, data: { id: parsed.data.id, monthKey } };
   } catch (error) {
     logger.error("expenses.update_failed", { error });
-    return { ok: false, error: "Could not update the expense." };
+    return { ok: false, error: await errorText("updateExpenseFailed") };
   }
 }
 
@@ -379,7 +454,7 @@ export async function deleteExpenseAction(input: {
 
     const parsed = deleteExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid expense ID." };
+      return { ok: false, error: await errorText("invalidExpenseId") };
     }
 
     await db
@@ -390,6 +465,6 @@ export async function deleteExpenseAction(input: {
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("expenses.delete_failed", { error });
-    return { ok: false, error: "Could not delete expense." };
+    return { ok: false, error: await errorText("deleteExpenseFailed") };
   }
 }

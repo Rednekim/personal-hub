@@ -85,9 +85,12 @@ export async function getExpensesPageData(
         insertedRows: expenseImport.insertedRows,
         duplicateRows: expenseImport.duplicateRows,
         createdAt: expenseImport.createdAt,
+        currentExpenses: count(expense.id),
       })
       .from(expenseImport)
+      .leftJoin(expense, eq(expense.importId, expenseImport.id))
       .where(eq(expenseImport.userId, userId))
+      .groupBy(expenseImport.id)
       .orderBy(desc(expenseImport.createdAt))
       .limit(6),
   ]);

@@ -14,7 +14,8 @@ export interface PickerFieldPreset {
   value: string;
 }
 
-export interface PickerFieldProps extends VariantProps<typeof inputVariants> {
+export interface PickerFieldProps
+  extends VariantProps<typeof inputVariants>, Pick<React.AriaAttributes, "aria-describedby"> {
   open: boolean;
   onOpenChange: (nextOpen: boolean) => void;
   modal?: boolean;
@@ -63,8 +64,10 @@ export function PickerField({
   className,
   contentClassName,
   children,
+  "aria-describedby": describedBy,
 }: PickerFieldProps) {
   const valueId = useId();
+  const descriptionIds = [ariaLabel ? undefined : valueId, describedBy].filter(Boolean).join(" ");
 
   return (
     <Popover open={open} onOpenChange={onOpenChange} modal={modal}>
@@ -74,7 +77,7 @@ export function PickerField({
           type="button"
           disabled={disabled}
           aria-label={ariaLabel ? `${ariaLabel}: ${displayLabel}` : undefined}
-          aria-describedby={ariaLabel ? undefined : valueId}
+          aria-describedby={descriptionIds || undefined}
           className={cn(
             inputVariants({ shape, controlSize }),
             "tabular-nums inline-flex items-center justify-between gap-2 text-left font-normal",

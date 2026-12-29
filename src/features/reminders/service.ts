@@ -1,5 +1,6 @@
 import { resolveIntlLocale } from "@/lib/format";
 import { DEFAULT_LOCALE, getDictionary, normalizeLocale } from "@/lib/i18n";
+import type { ErrorKey } from "@/server/action-utils";
 import { logger } from "@/server/logger";
 import type { EmailAttachment } from "@/server/notifications/email";
 import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
@@ -23,10 +24,14 @@ const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 /** Used until the owner has saved a reminder, which records their own timezone. */
 const DEFAULT_TIME_ZONE = "Europe/Rome";
 
+/** Rejected reminder input. The action translates `key` for the user. */
 export class ReminderValidationError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly key: ErrorKey;
+
+  constructor(key: ErrorKey) {
+    super(key);
     this.name = "ReminderValidationError";
+    this.key = key;
   }
 }
 
@@ -44,14 +49,16 @@ export interface PreparedReminderPlan {
 export function prepareReminderPlan(rawInput: CreateReminderInput): PreparedReminderPlan {
   const parsed = createReminderInputSchema.safeParse(rawInput);
   if (!parsed.success) {
+    // The only custom schema message is an error key. The rest are Zod's own English.
+    const message = parsed.error.issues[0]?.message;
     throw new ReminderValidationError(
-      parsed.error.issues[0]?.message ?? "Invalid reminder details.",
+      message === "oneOffSingleAlert" ? message : "invalidReminder",
     );
   }
 
   const dueAt = new Date(`${parsed.data.dueDate}T${parsed.data.dueTime}:00.000Z`);
   if (Number.isNaN(dueAt.getTime())) {
-    throw new ReminderValidationError("Due date and time are invalid.");
+    throw new ReminderValidationError("invalidDueDate");
   }
 
   const alerts = buildScheduledAlerts(dueAt, parsed.data.alerts);
@@ -98,12 +105,10 @@ export function validateAttachmentMetadata(params: {
 }): { filename: string; contentType: AttachmentMime; sizeBytes: number } {
   const cleanName = params.filename.trim() || "attachment";
   if (!isAttachmentMime(params.contentType)) {
-    throw new ReminderValidationError(
-      "Unsupported file type. Upload a JPEG, PNG, WebP image or a PDF document.",
-    );
+    throw new ReminderValidationError("attachmentType");
   }
   if (params.sizeBytes <= 0 || params.sizeBytes > MAX_ATTACHMENT_BYTES) {
-    throw new ReminderValidationError("Attachment must be between 1 byte and 10 MB.");
+    throw new ReminderValidationError("attachmentSize");
   }
 
   return {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
+import { useSheetGuard } from "@/components/ui/sheet";
 import {
   createManualExpenseAction,
   deleteExpenseAction,
@@ -73,6 +74,24 @@ export function ExpenseSheet({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDeleteArmed, setConfirmDeleteArmed] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const inputSnapshot = JSON.stringify([
+    amount,
+    currency,
+    merchant,
+    category,
+    occurredDate,
+    description,
+  ]);
+  const [initialSnapshot] = useState(inputSnapshot);
+  const requestClose = useSheetGuard(inputSnapshot !== initialSnapshot);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (mode === "create") {
+      amountRef.current?.focus();
+    }
+  }, [mode]);
 
   const currencyOptions = Array.from(
     new Set([
@@ -111,10 +130,12 @@ export function ExpenseSheet({
           : await createManualExpenseAction(payload);
 
       if (!result.ok) {
-        setError(result.error);
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors);
-        }
+        // An error under its field is not repeated at the foot of the form.
+        const shownAtField = ["amount", "merchant", "occurredDate"].some(
+          (field) => result.fieldErrors?.[field],
+        );
+        setError(shownAtField ? null : result.error);
+        setFieldErrors(result.fieldErrors ?? {});
         return;
       }
 
@@ -161,6 +182,7 @@ export function ExpenseSheet({
             className="sm:col-span-2"
           >
             <Input
+              ref={amountRef}
               id="expense-sheet-amount"
               type="text"
               inputMode="decimal"
@@ -174,7 +196,6 @@ export function ExpenseSheet({
                 }
               }}
               placeholder={t.expenses.amountPlaceholder}
-              aria-invalid={Boolean(fieldErrors.amount)}
               className="tabular-nums w-full font-display text-lg font-semibold"
             />
           </FormField>
@@ -216,7 +237,6 @@ export function ExpenseSheet({
               }
             }}
             placeholder={t.expenses.fieldMerchantPlaceholder}
-            aria-invalid={Boolean(fieldErrors.merchant)}
             className="w-full"
           />
         </FormField>
@@ -307,11 +327,13 @@ export function ExpenseSheet({
             busy={isDeleting}
             onCancel={() => setConfirmDeleteArmed(false)}
             onConfirm={handleConfirmDelete}
+            returnFocusRef={deleteButtonRef}
           />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {mode === "edit" && expense ? (
               <Button
+                ref={deleteButtonRef}
                 type="button"
                 variant="destructiveOutline"
                 touch
@@ -331,7 +353,7 @@ export function ExpenseSheet({
                 variant="outline"
                 touch
                 disabled={isSubmitting}
-                onClick={onCancel}
+                onClick={() => requestClose(onCancel)}
               >
                 {t.expenses.cancel}
               </Button>

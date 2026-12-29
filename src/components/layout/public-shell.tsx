@@ -28,7 +28,7 @@ export function PublicShell({ locale, children }: PublicShellProps) {
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-4 sm:px-8">
           <BrandMark href="/" />
           <nav
-            aria-label="Public navigation"
+            aria-label={t.nav.publicNavLabel}
             className="flex shrink-0 items-center gap-2.5 text-[14px] sm:gap-5 sm:text-[15px]"
           >
             <Link

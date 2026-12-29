@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import { totpCodeSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
 
@@ -65,7 +66,7 @@ export function TwoFactorCard({
     setBusy(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.security.twoFactorError);
+      setError(authErrorMessage(result.error, t.errors, t.security.twoFactorError));
       return;
     }
 
@@ -100,7 +101,7 @@ export function TwoFactorCard({
     setBusy(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.twoFactor.verifyFailed);
+      setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
       return;
     }
 
@@ -125,7 +126,7 @@ export function TwoFactorCard({
     setBusy(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.security.twoFactorError);
+      setError(authErrorMessage(result.error, t.errors, t.security.twoFactorError));
       return;
     }
 
@@ -150,7 +151,7 @@ export function TwoFactorCard({
     setBusy(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.security.twoFactorError);
+      setError(authErrorMessage(result.error, t.errors, t.security.twoFactorError));
       return;
     }
 

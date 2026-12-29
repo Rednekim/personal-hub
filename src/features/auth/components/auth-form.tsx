@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import { useLocale } from "@/lib/i18n/context";
 
 interface AuthFormProps {
@@ -86,7 +87,7 @@ export function AuthForm({
       const parsed = schemas.signUpSchema.safeParse({ name, email, password });
       if (!parsed.success) {
         setPending(false);
-        setError(parsed.error.issues[0]?.message ?? t.auth.invalidSignUp);
+        setError(t.auth.invalidSignUp);
         return;
       }
 
@@ -100,7 +101,7 @@ export function AuthForm({
       resetCaptcha();
 
       if (result.error) {
-        setError(result.error.message ?? t.auth.couldNotCreate);
+        setError(authErrorMessage(result.error, t.errors, t.auth.couldNotCreate));
         return;
       }
 
@@ -113,7 +114,7 @@ export function AuthForm({
     const parsed = schemas.signInSchema.safeParse({ email, password });
     if (!parsed.success) {
       setPending(false);
-      setError(parsed.error.issues[0]?.message ?? t.auth.invalidCredentials);
+      setError(t.auth.invalidCredentials);
       return;
     }
 
@@ -126,7 +127,7 @@ export function AuthForm({
     resetCaptcha();
 
     if (result.error) {
-      setError(result.error.message ?? t.auth.couldNotSignIn);
+      setError(authErrorMessage(result.error, t.errors, t.auth.couldNotSignIn));
       return;
     }
 
@@ -154,7 +155,7 @@ export function AuthForm({
     });
     if (result.error) {
       setPending(false);
-      setError(result.error.message ?? t.auth.couldNotGoogle);
+      setError(authErrorMessage(result.error, t.errors, t.auth.couldNotGoogle));
     }
   }
 

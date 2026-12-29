@@ -33,6 +33,8 @@ export interface ExpenseImportRecord {
   totalRows: number;
   insertedRows: number;
   duplicateRows: number;
+  /** Expenses from this import that still exist, which is what undoing it deletes. */
+  currentExpenses: number;
   createdAt: string;
 }
 
