@@ -9,6 +9,16 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import type {
+  AlertOffsetUnit,
+  ExpenseCategory,
+  NotificationChannel,
+  NotificationStatus,
+  ReminderKind,
+  ReminderStatus,
+  StatementFileType,
+} from "@/lib/stored-values";
+
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -111,7 +121,7 @@ export const expenseImport = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     filename: text("filename").notNull(),
-    fileType: text("file_type").notNull(),
+    fileType: text("file_type").$type<StatementFileType>().notNull(),
     totalRows: integer("total_rows").notNull(),
     insertedRows: integer("inserted_rows").notNull(),
     duplicateRows: integer("duplicate_rows").notNull(),
@@ -132,7 +142,7 @@ export const expense = pgTable(
     monthKey: text("month_key").notNull(),
     merchant: text("merchant").notNull(),
     description: text("description").notNull(),
-    category: text("category").notNull(),
+    category: text("category").$type<ExpenseCategory>().notNull(),
     amountCents: integer("amount_cents").notNull(),
     currency: text("currency").notNull().default("EUR"),
     convertedAmountCents: integer("converted_amount_cents"),
@@ -160,9 +170,9 @@ export const reminder = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     notes: text("notes").notNull().default(""),
-    kind: text("kind").notNull(),
+    kind: text("kind").$type<ReminderKind>().notNull(),
     dueAt: timestamp("due_at").notNull(),
-    status: text("status").notNull().default("active"),
+    status: text("status").$type<ReminderStatus>().notNull().default("active"),
     notifyEmail: boolean("notify_email").notNull().default(true),
     notifyPush: boolean("notify_push").notNull().default(true),
     completedAt: timestamp("completed_at"),
@@ -188,7 +198,7 @@ export const reminderAlert = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     offsetValue: integer("offset_value").notNull(),
-    offsetUnit: text("offset_unit").notNull(),
+    offsetUnit: text("offset_unit").$type<AlertOffsetUnit>().notNull(),
     label: text("label").notNull(),
     triggerAt: timestamp("trigger_at").notNull(),
     sentAt: timestamp("sent_at"),
@@ -248,9 +258,9 @@ export const notificationLog = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     reminderId: text("reminder_id").references(() => reminder.id, { onDelete: "set null" }),
     alertId: text("alert_id").references(() => reminderAlert.id, { onDelete: "set null" }),
-    channel: text("channel").notNull(),
+    channel: text("channel").$type<NotificationChannel>().notNull(),
     mode: text("mode").notNull(),
-    status: text("status").notNull(),
+    status: text("status").$type<NotificationStatus>().notNull(),
     recipient: text("recipient").notNull(),
     subject: text("subject").notNull(),
     bodyPreview: text("body_preview").notNull(),

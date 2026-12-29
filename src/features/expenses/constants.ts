@@ -1,17 +1,4 @@
-export const EXPENSE_CATEGORIES = [
-  "Groceries",
-  "Housing",
-  "Transport",
-  "Dining",
-  "Utilities",
-  "Health",
-  "Subscriptions",
-  "Shopping",
-  "Travel",
-  "Other",
-] as const;
-
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/stored-values";
 
 export const EXPENSE_GROUP_BY = ["week", "month"] as const;
 export const EXPENSE_BREAKDOWN_BY = ["category", "merchant"] as const;

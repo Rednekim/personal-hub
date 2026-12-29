@@ -5,7 +5,7 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 
-import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort } from "./schemas";
+import type { ExpenseBreakdownBy, ExpenseCategory, ExpenseGroupBy, ExpenseSort } from "./schemas";
 import {
   buildBreakdown,
   buildMonthlyPeriodSeriesFromAggregates,
@@ -60,7 +60,7 @@ export async function getExpensesPageData(
     sort: ExpenseSort;
     groupBy: ExpenseGroupBy;
     breakdownBy: ExpenseBreakdownBy;
-    category?: string;
+    category?: ExpenseCategory;
     merchant?: string;
     q?: string;
   },
