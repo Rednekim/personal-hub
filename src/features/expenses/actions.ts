@@ -4,7 +4,6 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
-import { env } from "@/lib/env";
 import {
   type ActionResult,
   extractZodFieldErrors,
@@ -14,12 +13,12 @@ import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 import {
   type FxSnapshot,
-  MAX_SAFE_INT32_CENTS,
   resolveFxSnapshots,
   resolveSingleFxSnapshot,
 } from "@/server/fx/frankfurter";
 import { logger } from "@/server/logger";
 
+import { parseAmountCents } from "./lib/amount";
 import {
   type CreateManualExpenseInput,
   createManualExpenseSchema,
@@ -42,21 +41,6 @@ export interface ImportOutcome {
 
 const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
 const INSERT_CHUNK_SIZE = 300;
-
-/** Parses a single manual amount string strictly, rejecting ambiguous multi-separator inputs. */
-function parseStrictAmountCents(raw: string): number | null {
-  const cleaned = raw.trim().replace(/['\u2019\s]/g, "");
-  if (!/^\d+(?:[.,]\d{1,2})?$/.test(cleaned)) {
-    return null;
-  }
-  const normalized = cleaned.replace(",", ".");
-  const value = Number(normalized);
-  if (!Number.isFinite(value) || value <= 0) {
-    return null;
-  }
-  const cents = Math.round(value * 100);
-  return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_SAFE_INT32_CENTS ? cents : null;
-}
 
 async function getUserDefaultCurrency(userId: string): Promise<string> {
   const rows = await db
@@ -85,7 +69,6 @@ async function persistStatementImport(
       userId,
       filename,
       fileType,
-      aiParserConfigured: Boolean(env.AI_PARSER_API_KEY),
     });
     return {
       ok: false,
@@ -227,12 +210,9 @@ export async function createManualExpenseAction(
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
-    const parsedCents =
-      typeof parsed.data.amount === "number"
-        ? parseStrictAmountCents(parsed.data.amount.toFixed(2))
-        : parseStrictAmountCents(parsed.data.amount);
+    const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a valid positive amount (max 2 decimals).";
+      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
@@ -302,12 +282,9 @@ export async function updateExpenseAction(
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
-    const parsedCents =
-      typeof parsed.data.amount === "number"
-        ? parseStrictAmountCents(parsed.data.amount.toFixed(2))
-        : parseStrictAmountCents(parsed.data.amount);
+    const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a valid positive amount (max 2 decimals).";
+      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 

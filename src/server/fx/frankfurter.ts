@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
-import { normalizeCurrency } from "@/lib/currency";
+import { MAX_SAFE_INT32_CENTS, normalizeCurrency } from "@/lib/currency";
 import { db } from "@/server/db";
 import { exchangeRate } from "@/server/db/schema";
 import { logger } from "@/server/logger";
@@ -12,9 +12,6 @@ const RANGE_LOOKBACK_DAYS = 10;
 const UPSERT_CHUNK_SIZE = 100;
 const FALLBACK_CONCURRENCY = 4;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Maximum positive integer value accepted by PostgreSQL signed 32-bit INTEGER columns. */
-export const MAX_SAFE_INT32_CENTS = 2_147_483_647;
 
 export interface FxRateResult {
   rate: string;

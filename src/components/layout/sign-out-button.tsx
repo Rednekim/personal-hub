@@ -12,10 +12,16 @@ import { cn } from "@/lib/utils";
 interface SignOutButtonProps {
   variant?: "sidebar" | "outline";
   className?: string;
+  /** Where to go once signed out. */
+  redirectTo?: string;
 }
 
-/** Signs the current user out via Better Auth and returns to the landing page. */
-export function SignOutButton({ variant = "outline", className }: SignOutButtonProps) {
+/** Signs the current user out via Better Auth and navigates to `redirectTo`, by default the landing page. */
+export function SignOutButton({
+  variant = "outline",
+  className,
+  redirectTo = "/",
+}: SignOutButtonProps) {
   const router = useRouter();
   const { t } = useLocale();
   const [signingOut, setSigningOut] = useState(false);
@@ -35,7 +41,7 @@ export function SignOutButton({ variant = "outline", className }: SignOutButtonP
         toast.error(t.nav.signOutError);
         return;
       }
-      router.push("/");
+      router.push(redirectTo);
       router.refresh();
     } catch {
       toast.error(t.nav.signOutError);

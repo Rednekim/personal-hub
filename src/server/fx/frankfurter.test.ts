@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { MAX_SAFE_INT32_CENTS } from "@/lib/currency";
+
 vi.mock("@/server/db", () => ({
   db: {},
 }));
@@ -10,7 +12,6 @@ import {
   getHistoricalRate,
   getHistoricalRatesRange,
   getLatestRates,
-  MAX_SAFE_INT32_CENTS,
   resolveFxSnapshots,
   resolveRateFromRange,
   resolveSingleFxSnapshot,

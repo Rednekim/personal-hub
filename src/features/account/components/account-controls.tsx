@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { SignOutButton } from "@/components/layout/sign-out-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormError, FormField } from "@/components/ui/form-field";
@@ -17,6 +18,7 @@ export function AccountControls() {
   const { t } = useLocale();
   const [confirmation, setConfirmation] = useState("");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [busy, setBusy] = useState<"export" | "delete" | null>(null);
 
   async function handleExport() {
@@ -55,6 +57,7 @@ export function AccountControls() {
       return;
     }
     setDeleteError(null);
+    setNeedsSignIn(false);
 
     if (confirmation !== "DELETE") {
       setDeleteError(t.account.deleteErrorConfirm);
@@ -65,7 +68,12 @@ export function AccountControls() {
     try {
       const result = await deleteAccount({ confirmation: "DELETE" });
       if (!result.ok) {
-        setDeleteError(result.error);
+        if (result.code === "SESSION_NOT_FRESH") {
+          setNeedsSignIn(true);
+          setDeleteError(t.account.deleteNeedsSignIn);
+        } else {
+          setDeleteError(result.error);
+        }
         return;
       }
 
@@ -130,6 +138,11 @@ export function AccountControls() {
               </div>
             </FormField>
             <FormError message={deleteError} />
+            {needsSignIn ? (
+              <SignOutButton
+                redirectTo={`/account?next=${encodeURIComponent("/account?tab=data")}`}
+              />
+            ) : null}
           </form>
         </CardContent>
       </Card>

@@ -375,7 +375,6 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               key={sheetKey}
               mode={sheetMode}
               expense={sheet.kind === "edit" ? sheet.expense : null}
-              activeMonth={data.activeMonth}
               defaultCurrency={data.defaultCurrency}
               onCancel={() => setSheet({ kind: "closed" })}
               onSaved={handleSheetSaved}

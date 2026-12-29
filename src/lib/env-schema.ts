@@ -14,7 +14,6 @@ export const serverEnvSchema = {
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   VAPID_SUBJECT: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(1).optional(),
-  AI_PARSER_API_KEY: z.string().min(1).optional(),
   SENTRY_AUTH_TOKEN: z.string().min(1).optional(),
   SENTRY_ORG: z.string().min(1).optional(),
   SENTRY_PROJECT: z.string().min(1).optional(),

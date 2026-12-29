@@ -52,4 +52,43 @@ describe("structured JSON logger", () => {
       message: "connection timeout",
     });
   });
+
+  it("drops query parameters and keeps the database cause", () => {
+    const errorSink = vi.fn();
+    const logger = createLogger({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: errorSink });
+    const cause = Object.assign(new Error('relation "expense" does not exist'), { code: "42P01" });
+
+    logger.error("db.query_failed", {
+      error: new Error("Failed query: insert into expense\nparams: SAMPLE MERCHANT,4210", {
+        cause,
+      }),
+    });
+
+    const line = errorSink.mock.calls[0]?.[0] ?? "";
+    expect(line).not.toContain("SAMPLE MERCHANT");
+    expect(JSON.parse(line).error).toEqual({
+      name: "Error",
+      message: "Failed query: insert into expense",
+      cause: { name: "Error", message: 'relation "expense" does not exist', code: "42P01" },
+    });
+  });
+
+  it("captures logged errors without parameters, and nothing otherwise", () => {
+    const captureError = vi.fn();
+    const logger = createLogger(
+      { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      captureError,
+    );
+
+    logger.error("no.error", { userId: "user_1" });
+    expect(captureError).not.toHaveBeenCalled();
+
+    logger.error("db.query_failed", { error: new Error("Failed query\nparams: SAMPLE MERCHANT") });
+
+    const [error, event] = captureError.mock.calls[0] ?? [];
+    expect(event).toBe("db.query_failed");
+    expect(error.message).toBe("Failed query");
+    expect(error.stack).toContain("Failed query");
+    expect(error.stack).not.toContain("SAMPLE MERCHANT");
+  });
 });

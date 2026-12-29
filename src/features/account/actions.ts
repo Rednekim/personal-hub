@@ -1,5 +1,6 @@
 "use server";
 
+import { APIError } from "better-auth/api";
 import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
@@ -278,6 +279,14 @@ export async function deleteAccount(
   } catch (error) {
     if (error instanceof AccountError) {
       return { ok: false, error: error.message };
+    }
+    // Better Auth deletes a passwordless request only from a session younger than a day.
+    if (error instanceof APIError && error.body?.code === "SESSION_EXPIRED") {
+      return {
+        ok: false,
+        error: "Sign in again to delete your account.",
+        code: "SESSION_NOT_FRESH",
+      };
     }
     logger.error("account.delete_failed", { error });
     return { ok: false, error: "Could not delete account." };

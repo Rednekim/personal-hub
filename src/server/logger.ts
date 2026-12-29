@@ -1,3 +1,7 @@
+import * as Sentry from "@sentry/nextjs";
+
+import { cleanErrorMessage } from "@/lib/error-message";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export type LogContext = Record<string, unknown>;
@@ -18,7 +22,9 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
+      message: cleanErrorMessage(value.message),
+      code: "code" in value ? value.code : undefined,
+      cause: value.cause === undefined ? undefined : sanitizeValue(value.cause, depth + 1),
     };
   }
   if (Array.isArray(value)) {
@@ -34,6 +40,31 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   return value;
 }
 
+/** Copies an error without query parameters, so it can leave the app. */
+function toReportableError(error: Error, depth = 0): Error {
+  const message = cleanErrorMessage(error.message);
+  const cause =
+    depth < 8 && error.cause instanceof Error
+      ? toReportableError(error.cause, depth + 1)
+      : undefined;
+  const clean = new Error(message, { cause });
+  clean.name = error.name;
+  // A stack starts with the message, so the raw one must be replaced there too.
+  clean.stack = error.stack?.includes(error.message)
+    ? error.stack.replace(error.message, () => message)
+    : `${error.name}: ${message}`;
+  if ("code" in error) {
+    Object.assign(clean, { code: error.code });
+  }
+  return clean;
+}
+
+export type CaptureError = (error: Error, message: string) => void;
+
+const reportToSentry: CaptureError = (error, message) => {
+  Sentry.captureException(error, { extra: { event: message } });
+};
+
 const defaultSink: LogSink = {
   debug: (line) => console.debug(line),
   info: (line) => console.log(line),
@@ -48,8 +79,14 @@ export interface StructuredLogger {
   error: (message: string, context?: LogContext) => void;
 }
 
-/** Creates a single-line JSON logger with recursive redaction of sensitive keys. */
-export function createLogger(sink: LogSink = defaultSink): StructuredLogger {
+/**
+ * Creates a single-line JSON logger with recursive redaction of sensitive keys.
+ * Errors passed to `error` are also handed to `captureError`, cleaned.
+ */
+export function createLogger(
+  sink: LogSink = defaultSink,
+  captureError: CaptureError = reportToSentry,
+): StructuredLogger {
   const emit = (level: LogLevel, message: string, context?: LogContext): void => {
     const sanitizedContext =
       context !== undefined ? (sanitizeValue(context) as Record<string, unknown>) : {};
@@ -66,7 +103,14 @@ export function createLogger(sink: LogSink = defaultSink): StructuredLogger {
     debug: (message, context) => emit("debug", message, context),
     info: (message, context) => emit("info", message, context),
     warn: (message, context) => emit("warn", message, context),
-    error: (message, context) => emit("error", message, context),
+    error: (message, context) => {
+      emit("error", message, context);
+      for (const value of Object.values(context ?? {})) {
+        if (value instanceof Error) {
+          captureError(toReportableError(value), message);
+        }
+      }
+    },
   };
 }
 

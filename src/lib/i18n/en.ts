@@ -231,6 +231,7 @@ export const enDictionary = {
     deletingButton: "Deleting...",
     deleteErrorConfirm: 'Type "DELETE" to confirm permanent account removal.',
     deleteError: "Could not delete account.",
+    deleteNeedsSignIn: "For your security, sign out and back in before deleting your account.",
     accountDeleted: "Account deleted.",
   },
   categories: {
@@ -261,6 +262,7 @@ export const enDictionary = {
     fieldDescription: "Description (optional)",
     fieldDescriptionPlaceholder: "Extra note or receipt reference",
     fieldCategory: "Category",
+    amountPlaceholder: "0.00",
     fieldAmount: "Amount",
     fieldCurrency: "Currency",
     fxRateApplied: "Historical FX snapshot",

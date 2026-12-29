@@ -74,10 +74,7 @@ export const createManualExpenseSchema = z.object({
     .max(300, "Description must be 300 characters or fewer.")
     .optional(),
   category: expenseCategorySchema,
-  amount: z.union([
-    z.number().positive("Enter a valid positive amount."),
-    z.string().trim().min(1, "Enter an amount."),
-  ]),
+  amount: z.string().trim().min(1, "Enter an amount."),
   currency: z
     .string()
     .trim()

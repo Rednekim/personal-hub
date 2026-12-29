@@ -69,19 +69,15 @@ describe("POST /api/cron/reminders", () => {
     expect(mockDispatchPendingDueAlerts).toHaveBeenCalledTimes(1);
   });
 
-  it("warns in production when CRON_SECRET is unset and still dispatches", async () => {
+  it("refuses to run in production when CRON_SECRET is unset", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    mockDispatchPendingDueAlerts.mockResolvedValueOnce({
-      processed: 0,
-      emailCount: 0,
-      pushCount: 0,
-    });
 
     try {
       const response = await POST(
         new Request("https://hub.example.ch/api/cron/reminders", { method: "POST" }),
       );
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(503);
+      expect(mockDispatchPendingDueAlerts).not.toHaveBeenCalled();
       expect(mockLogger.warn).toHaveBeenCalledWith("cron.reminders_missing_secret");
     } finally {
       vi.unstubAllEnvs();

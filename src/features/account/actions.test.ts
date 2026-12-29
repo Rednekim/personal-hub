@@ -1,3 +1,4 @@
+import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -9,6 +10,8 @@ const {
   mockUpdateSet,
   mockResolveFxSnapshots,
   mockLogger,
+  mockDeleteUser,
+  mockDeleteAttachment,
 } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
   mockHeaders: vi.fn(),
@@ -17,6 +20,8 @@ const {
   mockExecute: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockResolveFxSnapshots: vi.fn(),
+  mockDeleteUser: vi.fn(),
+  mockDeleteAttachment: vi.fn(),
   mockLogger: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -31,7 +36,7 @@ vi.mock("@/server/auth", () => ({
   auth: {
     api: {
       getSession: mockGetSession,
-      deleteUser: vi.fn(),
+      deleteUser: mockDeleteUser,
     },
   },
   getServerSession: mockGetSession,
@@ -61,9 +66,9 @@ vi.mock("@/server/fx/frankfurter", () => ({
 }));
 
 vi.mock("@/server/logger", () => ({ logger: mockLogger }));
-vi.mock("@/server/storage/attachments", () => ({ deleteAttachmentObject: vi.fn() }));
+vi.mock("@/server/storage/attachments", () => ({ deleteAttachmentObject: mockDeleteAttachment }));
 
-import { updateDefaultCurrencyAction } from "./actions";
+import { deleteAccount, updateDefaultCurrencyAction } from "./actions";
 
 describe("updateDefaultCurrencyAction", () => {
   beforeEach(() => {
@@ -156,5 +161,37 @@ describe("updateDefaultCurrencyAction", () => {
     });
     expect(mockExecute).toHaveBeenCalledTimes(1);
     expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ defaultCurrency: "USD" }));
+  });
+});
+
+describe("deleteAccount", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSelectRows.length = 0;
+    mockSelectRows.push([{ storageKey: "user-1/receipt.pdf" }]);
+    mockHeaders.mockResolvedValue(new Headers());
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+  });
+
+  it("asks for a new sign-in on an old session and keeps the files", async () => {
+    mockDeleteUser.mockRejectedValueOnce(
+      new APIError("BAD_REQUEST", { code: "SESSION_EXPIRED", message: "Session expired." }),
+    );
+
+    const result = await deleteAccount({ confirmation: "DELETE" });
+
+    expect(result).toMatchObject({ ok: false, code: "SESSION_NOT_FRESH" });
+    expect(mockDeleteAttachment).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("returns the general message for any other failure", async () => {
+    mockDeleteUser.mockRejectedValueOnce(new Error("database down"));
+
+    expect(await deleteAccount({ confirmation: "DELETE" })).toEqual({
+      ok: false,
+      error: "Could not delete account.",
+    });
+    expect(mockDeleteAttachment).not.toHaveBeenCalled();
   });
 });
