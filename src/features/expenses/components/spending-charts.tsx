@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CHART_TONAL_VARS, getCategoryLabel } from "@/features/expenses/lib/display";
@@ -294,15 +295,17 @@ export function SpendingCharts({
             </ul>
 
             {breakdown.length > 7 ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={() => setShowAllBreakdown((prev) => !prev)}
-                className="inline-flex min-h-11 items-center text-[13px] font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground md:min-h-8"
+                className="min-h-11 text-foreground underline hover:text-muted-foreground md:min-h-8"
               >
                 {showAllBreakdown
                   ? t.expenses.showTop7
                   : `${t.expenses.showAll} ${breakdown.length}`}
-              </button>
+              </Button>
             ) : null}
           </div>
         )}

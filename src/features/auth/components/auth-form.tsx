@@ -260,35 +260,39 @@ export function AuthForm({
           </form>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
+            <Button
               type="button"
+              variant="linkMuted"
+              size="inline"
               onClick={() => {
                 setError(null);
                 setShowRecoveryHelp(false);
                 setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
               }}
-              className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:min-h-0"
+              className="min-h-11 font-normal sm:min-h-0"
             >
               {mode === "sign-in" ? t.auth.needAccount : t.auth.haveAccount}
-            </button>
+            </Button>
 
             {mode === "sign-in" ? (
-              <button
+              <Button
                 type="button"
+                variant="linkMuted"
+                size="inline"
                 aria-expanded={showRecoveryHelp}
                 aria-controls="auth-recovery-help"
                 onClick={() => setShowRecoveryHelp((current) => !current)}
-                className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:min-h-0"
+                className="min-h-11 font-normal sm:min-h-0"
               >
                 {t.auth.forgotPassword}
-              </button>
+              </Button>
             ) : null}
           </div>
 
           {mode === "sign-in" && showRecoveryHelp ? (
             <p
               id="auth-recovery-help"
-              className="rounded-[var(--radius-sm)] border border-border bg-muted/50 px-3.5 py-2.5 text-[13px] text-muted-foreground"
+              className="rounded-sm border border-border bg-muted/50 px-3.5 py-2.5 text-[13px] text-muted-foreground"
             >
               {googleEnabled ? t.auth.recoveryHelpWithGoogle : t.auth.recoveryHelpLocal}
             </p>

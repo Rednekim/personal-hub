@@ -83,13 +83,15 @@ export function ReminderWeekStrip({
             ) : null}
 
             {showReset ? (
-              <button
+              <Button
                 type="button"
+                variant="linkMuted"
+                size="inline"
                 onClick={onReset}
-                className="inline-flex min-h-11 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
+                className="min-h-11 px-1.5 text-[12.5px] underline sm:min-h-7"
               >
                 {t.reminders.showAllDays}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -132,7 +134,7 @@ export function ReminderWeekStrip({
                 .join(", ")}
               onClick={() => onSelectDay(isSelected ? null : day.isoDate)}
               className={cn(
-                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-1.5",
+                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-sm px-1 py-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-1.5",
                 isSelected
                   ? "bg-primary text-primary-foreground"
                   : isHydrated && day.isToday

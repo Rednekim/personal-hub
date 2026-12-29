@@ -11,9 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import { CollapsibleStrip } from "@/components/ui/collapsible-strip";
-import { FormError } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toggleReminderStatusAction } from "@/features/reminders/actions";
+import type { ReminderStatus } from "@/features/reminders/constants";
 import {
   buildWeekStripDays,
   getWeekOffsetOfDay,
@@ -54,6 +54,12 @@ const NotificationCenter = dynamic(
 interface RemindersWorkspaceProps {
   data: RemindersPageData;
   initialNowMs: number;
+}
+
+/** A status change made here. `saved` means the server accepted it but its data is still loading. */
+interface StatusChange {
+  status: ReminderStatus;
+  saved: boolean;
 }
 
 /** Changes the view params in place. Next.js passes them to `useSearchParams` without a request. */
@@ -114,15 +120,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   );
   const [sheet, setSheet] = useState<RemindersSheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [optimisticStatuses, setOptimisticStatuses] = useState<
-    Record<string, "active" | "completed">
-  >({});
-  const nowMs = useNow(initialNowMs, () => {
-    // Drop local overrides so changes made on another device can show.
-    setOptimisticStatuses({});
-    router.refresh();
-  });
+  const nowMs = useNow(initialNowMs, () => router.refresh());
 
   // Not on each keystroke: Safari throws after 100 history writes in 10 seconds.
   useEffect(() => {
@@ -147,9 +145,20 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     }
   }
 
+  // Status changes that `data` does not include yet. Plain state and not `useOptimistic`, whose
+  // transition would hold back filter clicks and navigation until the server action ends.
+  const [statusChanges, setStatusChanges] = useState<Record<string, StatusChange>>({});
+  const [prevData, setPrevData] = useState(data);
+  if (prevData !== data) {
+    setPrevData(data);
+    // Dropping a saved change any earlier would show the old status until this data arrived.
+    setStatusChanges((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([, change]) => !change.saved)),
+    );
+  }
   const reminders: ReminderView[] = data.reminders.map((item) => {
-    const override = optimisticStatuses[item.id];
-    return override ? { ...item, status: override } : item;
+    const change = statusChanges[item.id];
+    return change ? { ...item, status: change.status } : item;
   });
 
   const activeReminders = reminders.filter((item) => item.status === "active");
@@ -235,75 +244,51 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
 
-  async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
-    const appliedStatus = previousStatus === "completed" ? "active" : "completed";
-    setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: previousStatus }));
+  async function changeStatus(id: string, status: ReminderStatus, failedMessage: string) {
+    const change: StatusChange = { status, saved: false };
+    setStatusChanges((prev) => ({ ...prev, [id]: change }));
+
+    let error: string | null = null;
     try {
-      const result = await toggleReminderStatusAction({
-        id: reminderId,
-        status: previousStatus,
-      });
+      const result = await toggleReminderStatusAction({ id, status });
       if (!result.ok) {
-        setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
-        setError(result.error);
-        toast.error(result.error);
+        error = result.error;
       }
     } catch {
-      setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
-      const message = t.reminders.undoStatusError;
-      setError(message);
-      toast.error(message);
+      error = failedMessage;
     }
+
+    if (error) {
+      toast.error(error);
+    }
+    setStatusChanges((prev) => {
+      // A newer change to the same reminder stays.
+      if (prev[id] !== change) {
+        return prev;
+      }
+      const { [id]: _, ...others } = prev;
+      return error ? others : { ...others, [id]: { status, saved: true } };
+    });
   }
 
-  function showStatusToast(
-    reminderId: string,
-    title: string,
-    previousStatus: "active" | "completed",
-    appliedStatus: "active" | "completed",
-  ) {
+  function showStatusToast(item: ReminderView, appliedStatus: ReminderStatus) {
     const label =
       appliedStatus === "completed" ? t.reminders.markedDoneToast : t.reminders.reopenedToast;
-    toast.success(`${label}: ${title}`, {
+    toast.success(`${label}: ${item.title}`, {
       duration: 5500,
       action: {
         label: t.reminders.undo,
         onClick: () => {
-          void revertStatus(reminderId, previousStatus);
+          void changeStatus(item.id, item.status, t.reminders.undoStatusError);
         },
       },
     });
   }
 
-  async function handleQuickToggleStatus(item: ReminderView) {
-    const previousStatus = item.status;
-    const nextStatus = previousStatus === "completed" ? "active" : "completed";
-
-    setError(null);
-    setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-    showStatusToast(item.id, item.title, previousStatus, nextStatus);
-
-    try {
-      const result = await toggleReminderStatusAction({ id: item.id, status: nextStatus });
-      if (!result.ok) {
-        setOptimisticStatuses((prev) => {
-          const next = { ...prev };
-          delete next[item.id];
-          return next;
-        });
-        setError(result.error);
-        toast.error(result.error);
-      }
-    } catch {
-      setOptimisticStatuses((prev) => {
-        const next = { ...prev };
-        delete next[item.id];
-        return next;
-      });
-      const message = t.reminders.updateStatusError;
-      setError(message);
-      toast.error(message);
-    }
+  function handleQuickToggleStatus(item: ReminderView) {
+    const nextStatus = item.status === "completed" ? "active" : "completed";
+    showStatusToast(item, nextStatus);
+    void changeStatus(item.id, nextStatus, t.reminders.updateStatusError);
   }
 
   const deviceUnit =
@@ -348,8 +333,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         ) : null}
       </div>
 
-      <FormError message={error} />
-
       {showDeliverySetupNotice ? (
         <div
           className={cn(
@@ -382,7 +365,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         <RemindersEmptyState
           onCreateBlank={() => setSheet({ kind: "create" })}
           onSelectPreset={(preset) => setSheet({ kind: "create", draft: preset })}
-          onError={setError}
         />
       ) : (
         <>
@@ -487,10 +469,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         deliveryCapabilities={data.deliveryCapabilities}
         pushSubscriptionCount={data.pushSubscriptionCount}
         onSheetChange={setSheet}
-        onStatusChanged={(item, nextStatus) => {
-          setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-          showStatusToast(item.id, item.title, item.status, nextStatus);
-        }}
+        onStatusChanged={showStatusToast}
       />
     </div>
   );

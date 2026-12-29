@@ -35,7 +35,4 @@ export const totpCodeSchema = z
   .trim()
   .regex(/^\d{6}$/, "Enter a 6-digit verification code.");
 
-export type SignInInput = z.infer<typeof signInSchema>;
-export type SignUpInput = z.infer<typeof signUpSchema>;
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
-export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

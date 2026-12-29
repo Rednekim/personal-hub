@@ -25,7 +25,6 @@ export interface WeekStripDay {
   hasDue: boolean;
   hasAlert: boolean;
   hasUrgentDue: boolean;
-  matchingCount: number;
 }
 
 export interface WeekStripModel {
@@ -189,7 +188,6 @@ export function buildWeekStripDays(params: {
     const isoDate = toLocalIsoDate(dayDate);
     const dueIds = dueMap.get(isoDate);
     const alertIds = alertMap.get(isoDate);
-    const combined = new Set<string>([...(dueIds ?? []), ...(alertIds ?? [])]);
 
     const hasDue = (dueIds?.size ?? 0) > 0;
     const hasAlert = (alertIds?.size ?? 0) > 0;
@@ -205,7 +203,6 @@ export function buildWeekStripDays(params: {
       hasDue,
       hasAlert,
       hasUrgentDue: urgentDueDays.has(isoDate),
-      matchingCount: combined.size,
     });
   }
 

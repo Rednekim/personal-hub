@@ -21,6 +21,7 @@ import type { NotificationLogView } from "@/features/reminders/queries";
 import { decodeBase64Url } from "@/lib/base64url";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { useInlineError } from "@/lib/use-inline-error";
 import { cn } from "@/lib/utils";
 
 interface NotificationCenterProps {
@@ -44,7 +45,7 @@ export function NotificationCenter({
   const [busy, setBusy] = useState(false);
   const [currentDeviceRegistered, setCurrentDeviceRegistered] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useInlineError();
 
   const deviceUnit =
     pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;
@@ -53,10 +54,6 @@ export function NotificationCenter({
     let cancelled = false;
 
     async function checkCurrentDevice() {
-      if (typeof window === "undefined") {
-        return;
-      }
-
       if ("serviceWorker" in navigator && "PushManager" in window && capabilities.vapidPublicKey) {
         try {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -101,7 +98,6 @@ export function NotificationCenter({
     const result = await savePushSubscriptionAction(payload);
     if (!result.ok) {
       setError(result.error);
-      toast.error(result.error);
       return;
     }
     setCurrentDeviceRegistered(true);
@@ -126,20 +122,11 @@ export function NotificationCenter({
     setBusy(true);
 
     try {
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "default"
-      ) {
+      if ("Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
       }
 
-      if (
-        typeof window !== "undefined" &&
-        "serviceWorker" in navigator &&
-        "PushManager" in window &&
-        capabilities.vapidPublicKey
-      ) {
+      if ("serviceWorker" in navigator && "PushManager" in window && capabilities.vapidPublicKey) {
         const reg = await navigator.serviceWorker.ready;
         const appServerKey = decodeBase64Url(capabilities.vapidPublicKey);
         const existingSub = await reg.pushManager.getSubscription();
@@ -166,14 +153,13 @@ export function NotificationCenter({
             endpoint: buildPreviewPushEndpoint(deviceId),
             p256dh: "local-preview-p256dh",
             auth: "local-preview-auth",
-            userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
+            userAgent: navigator.userAgent,
           },
           t.reminders.pushPreviewSaved,
         );
       }
     } catch {
       setError(t.reminders.pushFailed);
-      toast.error(t.reminders.pushFailed);
     } finally {
       setBusy(false);
     }
@@ -188,15 +174,12 @@ export function NotificationCenter({
       const result = await dispatchDueRemindersAction();
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
 
       const { processed, failed, emailCount, pushCount } = result.data;
       if (failed > 0) {
-        const failedMessage = `${t.reminders.alertsNotDelivered}: ${failed}`;
-        setError(failedMessage);
-        toast.error(failedMessage);
+        setError(`${t.reminders.alertsNotDelivered}: ${failed}`);
       }
       if (processed > 0 || failed === 0) {
         const message =
@@ -207,9 +190,7 @@ export function NotificationCenter({
         toast.success(message);
       }
     } catch {
-      const message = t.reminders.dispatchAlertsError;
-      setError(message);
-      toast.error(message);
+      setError(t.reminders.dispatchAlertsError);
     } finally {
       setBusy(false);
     }

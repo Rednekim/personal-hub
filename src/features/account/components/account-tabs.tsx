@@ -4,17 +4,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type * as React from "react";
 
 import { type UnderlineTabItem, UnderlineTabs } from "@/components/ui/underline-tabs";
-import { type AccountTab, resolveAccountTab } from "@/features/account/lib/tabs";
+import { ACCOUNT_TABS, type AccountTab, resolveAccountTab } from "@/features/account/lib/tabs";
 import { useLocale } from "@/lib/i18n/context";
 
-interface AccountTabsProps {
-  preferences: React.ReactNode;
-  security: React.ReactNode;
-  data: React.ReactNode;
-}
+type AccountTabsProps = Record<AccountTab, React.ReactNode>;
 
 /** Underline tab switcher for /account synced to `?tab=`, mounting only the active tab panel. */
-export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
+export function AccountTabs(panels: AccountTabsProps) {
   const { t } = useLocale();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -52,38 +48,19 @@ export function AccountTabs({ preferences, security, data }: AccountTabsProps) {
         onSelect={selectTab}
       />
 
-      <div
-        id="account-panel-preferences"
-        role="tabpanel"
-        aria-labelledby="account-tab-preferences"
-        tabIndex={0}
-        hidden={activeTab !== "preferences"}
-        className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {activeTab === "preferences" ? preferences : null}
-      </div>
-
-      <div
-        id="account-panel-security"
-        role="tabpanel"
-        aria-labelledby="account-tab-security"
-        tabIndex={0}
-        hidden={activeTab !== "security"}
-        className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {activeTab === "security" ? security : null}
-      </div>
-
-      <div
-        id="account-panel-data"
-        role="tabpanel"
-        aria-labelledby="account-tab-data"
-        tabIndex={0}
-        hidden={activeTab !== "data"}
-        className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {activeTab === "data" ? data : null}
-      </div>
+      {ACCOUNT_TABS.map((tab) => (
+        <div
+          key={tab}
+          id={`account-panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`account-tab-${tab}`}
+          tabIndex={0}
+          hidden={activeTab !== tab}
+          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {activeTab === tab ? panels[tab] : null}
+        </div>
+      ))}
     </div>
   );
 }

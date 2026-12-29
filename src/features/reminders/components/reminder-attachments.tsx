@@ -45,9 +45,7 @@ export function ReminderAttachments({
     onStatusMessage(null);
 
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      const message = `${file.name} ${t.reminders.fileTooLarge}`;
-      onError(message);
-      toast.error(message);
+      onError(`${file.name} ${t.reminders.fileTooLarge}`);
       event.target.value = "";
       return;
     }
@@ -66,7 +64,6 @@ export function ReminderAttachments({
 
       if (!result.ok) {
         onError(result.error);
-        toast.error(result.error);
         return;
       }
 
@@ -74,9 +71,7 @@ export function ReminderAttachments({
       onStatusMessage(attachedMsg);
       toast.success(attachedMsg);
     } catch {
-      const message = t.reminders.uploadAttachmentError;
-      onError(message);
-      toast.error(message);
+      onError(t.reminders.uploadAttachmentError);
     } finally {
       onBusyChange(false);
     }
@@ -90,14 +85,11 @@ export function ReminderAttachments({
       const result = await deleteAttachmentAction({ id: attachmentId });
       if (!result.ok) {
         onError(result.error);
-        toast.error(result.error);
         return;
       }
       toast.success(t.reminders.toastAttachmentRemoved);
     } catch {
-      const message = t.reminders.deleteAttachmentError;
-      onError(message);
-      toast.error(message);
+      onError(t.reminders.deleteAttachmentError);
     } finally {
       onBusyChange(false);
     }
@@ -170,15 +162,17 @@ export function ReminderAttachments({
                     </span>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="inline"
                     aria-label={`${t.reminders.removeAttachment} ${att.filename}`}
                     disabled={busy}
                     onClick={() => setConfirmingId(att.id)}
-                    className="min-h-11 min-w-11 shrink-0 rounded-full px-2 text-[13px] text-destructive underline-offset-4 hover:underline disabled:opacity-50"
+                    className="min-h-11 min-w-11 shrink-0 px-2 font-normal text-destructive"
                   >
                     {t.reminders.removeAttachment}
-                  </button>
+                  </Button>
                 </div>
 
                 {confirmingId === att.id ? (
@@ -247,7 +241,7 @@ export function ReminderAttachments({
                 </div>
 
                 {isPreviewOpen && isImage ? (
-                  <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background p-2">
+                  <div className="overflow-hidden rounded-md border border-border bg-background p-2">
                     <Image
                       src={fileUrl}
                       alt={att.filename}
@@ -260,7 +254,7 @@ export function ReminderAttachments({
                 ) : null}
 
                 {isPreviewOpen && isPdf ? (
-                  <div className="hidden overflow-hidden rounded-[var(--radius)] border border-border bg-background sm:block">
+                  <div className="hidden overflow-hidden rounded-md border border-border bg-background sm:block">
                     {/* oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium blocks its built-in PDF viewer inside sandboxed iframes; src is a same-origin authenticated PDF with nosniff. */}
                     <iframe
                       src={pdfEmbedUrl}

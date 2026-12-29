@@ -20,7 +20,7 @@ export function ExpensesSkeleton() {
         </div>
       </div>
 
-      <Skeleton className="h-[88px] w-full rounded-[var(--radius)]" />
+      <Skeleton className="h-[88px] w-full rounded-md" />
 
       <div className="flex gap-6 border-b border-border pb-2.5">
         <Skeleton className="h-6 w-28" />
@@ -40,7 +40,7 @@ export function ExpensesSkeleton() {
         </div>
       </div>
 
-      <Skeleton className="h-[380px] w-full rounded-[var(--radius)]" />
+      <Skeleton className="h-[380px] w-full rounded-md" />
     </output>
   );
 }

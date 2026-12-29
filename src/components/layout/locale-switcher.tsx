@@ -39,9 +39,7 @@ export function LocaleSwitcher({ compact = false, className }: LocaleSwitcherPro
         return;
       }
 
-      if (typeof document !== "undefined") {
-        document.documentElement.lang = nextLocale;
-      }
+      document.documentElement.lang = nextLocale;
 
       startTransition(() => {
         router.refresh();

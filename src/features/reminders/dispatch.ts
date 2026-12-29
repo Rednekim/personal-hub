@@ -15,7 +15,6 @@ import { type EmailAttachment, sendReminderEmail } from "@/server/notifications/
 import { sendTickleWebPush } from "@/server/notifications/web-push";
 import { getAttachmentObject } from "@/server/storage/attachments";
 
-import { isAlertOffsetUnit } from "./constants";
 import {
   deliverReminderNotification,
   deviceEndpoints,
@@ -264,7 +263,7 @@ export async function dispatchPendingDueAlerts(options?: {
     const attachmentMeta = metaByReminder.get(row.reminderId);
     return {
       ...row,
-      alert: { offsetValue, offsetUnit: isAlertOffsetUnit(offsetUnit) ? offsetUnit : "days" },
+      alert: { offsetValue, offsetUnit },
       firstFailedAt: firstFailedAt.get(row.alertId),
       notifyEmail: row.notifyEmail && !delivered.has(`${row.alertId}:email`),
       notifyPush: row.notifyPush && !delivered.has(`${row.alertId}:push`),

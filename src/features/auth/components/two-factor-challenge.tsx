@@ -38,43 +38,20 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
     setError(null);
     const submittedCode = code.trim();
 
-    if (useBackup) {
-      if (!BACKUP_CODE.test(submittedCode)) {
-        setError(t.twoFactor.invalidBackupCode);
-        return;
-      }
-
-      setPending(true);
-      const result = await authClient.twoFactor.verifyBackupCode({
-        code: submittedCode,
-        trustDevice,
-      });
-      setPending(false);
-
-      if (result.error) {
-        setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
-        return;
-      }
-
-      router.push(redirectTo);
-      router.refresh();
-      return;
-    }
-
-    if (!TOTP_CODE.test(submittedCode)) {
-      setError(t.twoFactor.invalidTotpCode);
+    if (!(useBackup ? BACKUP_CODE : TOTP_CODE).test(submittedCode)) {
+      setError(useBackup ? t.twoFactor.invalidBackupCode : t.twoFactor.invalidTotpCode);
       return;
     }
 
     setPending(true);
-    const result = await authClient.twoFactor.verifyTotp({
-      code: submittedCode,
-      trustDevice,
-    });
+    const payload = { code: submittedCode, trustDevice };
+    const { error: verifyError } = useBackup
+      ? await authClient.twoFactor.verifyBackupCode(payload)
+      : await authClient.twoFactor.verifyTotp(payload);
     setPending(false);
 
-    if (result.error) {
-      setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
+    if (verifyError) {
+      setError(authErrorMessage(verifyError, t.errors, t.twoFactor.verifyFailed));
       return;
     }
 
@@ -120,18 +97,20 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
         {pending ? t.auth.working : t.twoFactor.verifyButton}
       </Button>
 
-      <button
+      <Button
         type="button"
+        variant="linkMuted"
+        size="inline"
         onClick={() => {
           setError(null);
           setCode("");
           setUseBackup((current) => !current);
           codeRef.current?.focus();
         }}
-        className="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="font-normal"
       >
         {useBackup ? t.twoFactor.useTotpInstead : t.twoFactor.useBackupInstead}
-      </button>
+      </Button>
     </form>
   );
 }

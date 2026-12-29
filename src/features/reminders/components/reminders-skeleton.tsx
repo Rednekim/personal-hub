@@ -21,7 +21,7 @@ export function RemindersSkeleton() {
         <Skeleton className="hidden h-9 w-36 rounded-full lg:block" />
       </div>
 
-      <Skeleton className="h-[108px] w-full rounded-[var(--radius)]" />
+      <Skeleton className="h-[108px] w-full rounded-md" />
 
       <div className="flex flex-wrap gap-2">
         <Skeleton className="h-9 w-24 rounded-full" />
@@ -36,10 +36,10 @@ export function RemindersSkeleton() {
 
       <div className="space-y-3">
         <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-[220px] w-full rounded-[var(--radius)]" />
+        <Skeleton className="h-[220px] w-full rounded-md" />
       </div>
 
-      <Skeleton className="h-[46px] w-full rounded-[var(--radius)]" />
+      <Skeleton className="h-[46px] w-full rounded-md" />
     </output>
   );
 }

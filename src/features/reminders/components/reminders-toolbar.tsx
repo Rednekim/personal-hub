@@ -1,11 +1,10 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
+import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import { useLocale } from "@/lib/i18n/context";
@@ -37,6 +36,11 @@ export function RemindersToolbar({
   onToggleMobileSearch,
 }: RemindersToolbarProps) {
   const { t } = useLocale();
+
+  function clearSearch(inputRef: React.RefObject<HTMLInputElement | null>) {
+    onSearchQueryChange("");
+    inputRef.current?.focus();
+  }
 
   return (
     <div className="space-y-2.5">
@@ -72,55 +76,32 @@ export function RemindersToolbar({
           <Search className="h-4 w-4" aria-hidden="true" />
         </Button>
 
-        <div className="relative hidden w-56 sm:block">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            ref={searchInputRef}
-            type="search"
-            shape="pill"
-            value={searchQuery}
-            onChange={(event) => onSearchQueryChange(event.target.value)}
-            onBlur={onSearchBlur}
-            placeholder={t.reminders.searchPlaceholder}
-            aria-label={t.reminders.searchPlaceholder}
-            className="w-full pl-9 pr-9 text-[13px]"
-          />
-          {searchQuery ? null : <SearchShortcutHint className="right-3" />}
-        </div>
+        <SearchField
+          ref={searchInputRef}
+          value={searchQuery}
+          onValueChange={onSearchQueryChange}
+          onClear={() => clearSearch(searchInputRef)}
+          onBlur={onSearchBlur}
+          label={t.reminders.searchPlaceholder}
+          clearLabel={t.reminders.clearSearch}
+          className="hidden w-56 sm:block"
+          inputClassName="text-[13px]"
+        />
       </div>
 
       {mobileSearchOpen || searchQuery ? (
-        <div className="relative sm:hidden">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            ref={mobileSearchInputRef}
-            type="search"
-            shape="pill"
-            controlSize="lg"
-            value={searchQuery}
-            onChange={(event) => onSearchQueryChange(event.target.value)}
-            onBlur={onSearchBlur}
-            placeholder={t.reminders.searchPlaceholder}
-            aria-label={t.reminders.searchPlaceholder}
-            className="w-full pl-9 pr-10 text-[14px]"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              aria-label={t.reminders.clearSearch}
-              onClick={() => onSearchQueryChange("")}
-              className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full before:absolute before:-inset-1.5 before:content-[''] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
+        <SearchField
+          ref={mobileSearchInputRef}
+          controlSize="lg"
+          value={searchQuery}
+          onValueChange={onSearchQueryChange}
+          onClear={() => clearSearch(mobileSearchInputRef)}
+          onBlur={onSearchBlur}
+          label={t.reminders.searchPlaceholder}
+          clearLabel={t.reminders.clearSearch}
+          className="sm:hidden"
+          inputClassName="text-[14px]"
+        />
       ) : null}
     </div>
   );

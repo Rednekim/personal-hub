@@ -20,3 +20,9 @@ export function isSupportedCurrency(value: string): value is SupportedCurrency {
 
 /** Largest cent amount that fits the integer database columns. */
 export const MAX_SAFE_INT32_CENTS = 2_147_483_647;
+
+/** Converts cents with a stored rate. Returns null when the result does not fit the column. */
+export function convertCents(amountCents: number, rate: string): number | null {
+  const converted = Math.round(amountCents * Number(rate));
+  return Math.abs(converted) <= MAX_SAFE_INT32_CENTS ? converted : null;
+}

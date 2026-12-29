@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,7 @@ import type {
 } from "@/features/expenses/types";
 import { useLocale } from "@/lib/i18n/context";
 
+import { FilterPill } from "./filter-pill";
 import { RecentImportsList } from "./recent-imports-list";
 import { SpendingCharts } from "./spending-charts";
 
@@ -55,50 +55,33 @@ export function ExpensesAnalyticsPanel({
   return (
     <>
       {isFiltered ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-4 py-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-[13px]">
           <span className="font-medium text-muted-foreground">{t.expenses.filterExpenses}:</span>
           {activeFilters.category ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onUpdateParams({ category: undefined })}
-              className="min-h-9 border border-border px-3 text-[13px] md:min-h-8"
+            <FilterPill
+              onRemove={() => onUpdateParams({ category: undefined })}
+              className="min-h-9"
             >
-              <span>
-                {t.expenses.categoryLabel}: {getCategoryLabel(activeFilters.category, t.categories)}
-              </span>
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
+              {t.expenses.categoryLabel}: {getCategoryLabel(activeFilters.category, t.categories)}
+            </FilterPill>
           ) : null}
           {activeFilters.merchant ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onUpdateParams({ merchant: undefined })}
-              className="min-h-9 border border-border px-3 text-[13px] md:min-h-8"
+            <FilterPill
+              onRemove={() => onUpdateParams({ merchant: undefined })}
+              className="min-h-9"
             >
-              <span>
-                {t.expenses.merchantLabel}: {activeFilters.merchant}
-              </span>
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
+              {t.expenses.merchantLabel}: {activeFilters.merchant}
+            </FilterPill>
           ) : null}
           {activeFilters.q ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onUpdateParams({ q: undefined })}
-              className="min-h-9 border border-border px-3 text-[13px] md:min-h-8"
-            >
-              <span>&quot;{activeFilters.q}&quot;</span>
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
+            <FilterPill onRemove={() => onUpdateParams({ q: undefined })} className="min-h-9">
+              &quot;{activeFilters.q}&quot;
+            </FilterPill>
           ) : null}
-          <button
+          <Button
             type="button"
+            variant="linkMuted"
+            size="inline"
             onClick={() =>
               onUpdateParams({
                 category: undefined,
@@ -106,10 +89,10 @@ export function ExpensesAnalyticsPanel({
                 q: undefined,
               })
             }
-            className="ml-auto inline-flex min-h-9 items-center px-2 font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground md:min-h-8"
+            className="ml-auto min-h-9 px-2 underline md:min-h-8"
           >
             {t.expenses.resetFilters}
-          </button>
+          </Button>
         </div>
       ) : null}
 

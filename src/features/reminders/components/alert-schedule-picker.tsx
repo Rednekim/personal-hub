@@ -396,7 +396,7 @@ export function AlertSchedulePicker({
               return (
                 <li
                   key={`${spec.offsetValue}:${spec.offsetUnit}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-muted/65 px-3 py-2 text-[13px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-muted/65 px-3 py-2 text-[13px]"
                 >
                   <div className="flex items-center gap-2">
                     <span

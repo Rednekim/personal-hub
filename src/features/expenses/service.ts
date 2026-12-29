@@ -13,7 +13,6 @@ import type {
   CategoryCount,
   CurrencySummary,
   ExpenseBreakdownBy,
-  ExpenseGroupBy,
   ExpenseImportRecord,
   ExpenseRecord,
   ExpenseSort,
@@ -267,93 +266,54 @@ export function computeCategoryCounts(expenses: ExpenseRecord[]): CategoryCount[
     .map(([category, count]) => ({ category, count }));
 }
 
-/** Groups expenses into weekly buckets within the active month or monthly buckets across time. */
-export function buildPeriodSeries(params: {
+/** Groups the expenses of the active month into weekly buckets. */
+export function buildWeeklyPeriodSeries(params: {
   allExpenses: ExpenseRecord[];
   activeMonth: string;
-  groupBy: ExpenseGroupBy;
   primaryCurrency: string;
   locale?: AppLocale;
 }): PeriodBucket[] {
-  const { allExpenses, activeMonth, groupBy, primaryCurrency, locale = DEFAULT_LOCALE } = params;
+  const { allExpenses, activeMonth, primaryCurrency, locale = DEFAULT_LOCALE } = params;
 
-  if (groupBy === "week") {
-    const totalDays = daysInMonth(activeMonth);
-    const { daysRangePrefix: dayPrefix, weekShortPrefix: weekPrefix } =
-      getDictionary(locale).expenses;
-    const definitions = [
-      { key: "w1", label: `${dayPrefix} 1-7`, shortLabel: `${weekPrefix}1`, start: 1, end: 7 },
-      { key: "w2", label: `${dayPrefix} 8-14`, shortLabel: `${weekPrefix}2`, start: 8, end: 14 },
-      { key: "w3", label: `${dayPrefix} 15-21`, shortLabel: `${weekPrefix}3`, start: 15, end: 21 },
-      { key: "w4", label: `${dayPrefix} 22-28`, shortLabel: `${weekPrefix}4`, start: 22, end: 28 },
-      ...(totalDays > 28
-        ? [
-            {
-              key: "w5",
-              label: `${dayPrefix} 29-${totalDays}`,
-              shortLabel: `${weekPrefix}5`,
-              start: 29,
-              end: totalDays,
-            },
-          ]
-        : []),
-    ];
+  const totalDays = daysInMonth(activeMonth);
+  const { daysRangePrefix: dayPrefix, weekShortPrefix: weekPrefix } =
+    getDictionary(locale).expenses;
+  const definitions = [
+    { key: "w1", label: `${dayPrefix} 1-7`, shortLabel: `${weekPrefix}1`, start: 1, end: 7 },
+    { key: "w2", label: `${dayPrefix} 8-14`, shortLabel: `${weekPrefix}2`, start: 8, end: 14 },
+    { key: "w3", label: `${dayPrefix} 15-21`, shortLabel: `${weekPrefix}3`, start: 15, end: 21 },
+    { key: "w4", label: `${dayPrefix} 22-28`, shortLabel: `${weekPrefix}4`, start: 22, end: 28 },
+    ...(totalDays > 28
+      ? [
+          {
+            key: "w5",
+            label: `${dayPrefix} 29-${totalDays}`,
+            shortLabel: `${weekPrefix}5`,
+            start: 29,
+            end: totalDays,
+          },
+        ]
+      : []),
+  ];
 
-    const monthExpenses = allExpenses.filter(
-      (item) => item.monthKey === activeMonth && getEffectiveAmount(item, primaryCurrency) !== null,
-    );
+  const monthExpenses = allExpenses.filter(
+    (item) => item.monthKey === activeMonth && getEffectiveAmount(item, primaryCurrency) !== null,
+  );
 
-    const buckets = definitions.map((def) => {
-      const matching = monthExpenses.filter((item) => {
-        const day = Number(item.occurredDate.slice(8, 10));
-        return day >= def.start && day <= def.end;
-      });
-      return {
-        key: def.key,
-        label: def.label,
-        shortLabel: def.shortLabel,
-        totalCents: matching.reduce(
-          (acc, row) => acc + (getEffectiveAmount(row, primaryCurrency) ?? 0),
-          0,
-        ),
-        count: matching.length,
-        currency: primaryCurrency,
-        isPeak: false,
-      };
+  const buckets = definitions.map((def) => {
+    const matching = monthExpenses.filter((item) => {
+      const day = Number(item.occurredDate.slice(8, 10));
+      return day >= def.start && day <= def.end;
     });
-
-    return markPeakBucket(buckets);
-  }
-
-  const totalsByMonth = new Map<string, { totalCents: number; count: number }>();
-  for (const item of allExpenses) {
-    const effective = getEffectiveAmount(item, primaryCurrency);
-    if (effective === null) {
-      continue;
-    }
-    const existing = totalsByMonth.get(item.monthKey) ?? { totalCents: 0, count: 0 };
-    existing.totalCents += effective;
-    existing.count += 1;
-    totalsByMonth.set(item.monthKey, existing);
-  }
-
-  if (!totalsByMonth.has(activeMonth)) {
-    totalsByMonth.set(activeMonth, { totalCents: 0, count: 0 });
-  }
-
-  const sortedKeys = Array.from(totalsByMonth.keys()).toSorted((a, b) => a.localeCompare(b));
-  const visibleKeys = sortedKeys.slice(-6);
-
-  const buckets = visibleKeys.map((monthKey) => {
-    const entry = totalsByMonth.get(monthKey) ?? { totalCents: 0, count: 0 };
-    const fullLabel = formatMonthLabel(monthKey, locale);
-    const shortLabel = fullLabel.split(" ")[0] ?? monthKey;
     return {
-      key: monthKey,
-      label: fullLabel,
-      shortLabel,
-      totalCents: entry.totalCents,
-      count: entry.count,
+      key: def.key,
+      label: def.label,
+      shortLabel: def.shortLabel,
+      totalCents: matching.reduce(
+        (acc, row) => acc + (getEffectiveAmount(row, primaryCurrency) ?? 0),
+        0,
+      ),
+      count: matching.length,
       currency: primaryCurrency,
       isPeak: false,
     };

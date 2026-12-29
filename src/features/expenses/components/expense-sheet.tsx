@@ -266,7 +266,6 @@ export function ExpenseSheet({
             <DatePicker
               id="expense-sheet-date"
               controlSize="lg"
-              required
               modal
               value={occurredDate}
               onChange={(nextDate) => {
@@ -301,7 +300,7 @@ export function ExpenseSheet({
         expense &&
         typeof expense.convertedAmountCents === "number" &&
         expense.convertedCurrency ? (
-          <div className="rounded-[var(--radius-sm)] border border-border bg-background px-3.5 py-2.5 text-[13px]">
+          <div className="rounded-sm border border-border bg-background px-3.5 py-2.5 text-[13px]">
             <p className="font-medium text-foreground">{t.expenses.fxRateApplied}</p>
             <p className="tabular-nums mt-0.5 text-muted-foreground">
               {formatMoney(expense.convertedAmountCents, expense.convertedCurrency, locale)} (

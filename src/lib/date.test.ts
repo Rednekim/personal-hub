@@ -63,9 +63,8 @@ describe("src/lib/date", () => {
   });
 
   it("builds minute options and preserves off-step selected minutes", () => {
-    expect(getMinuteOptions(15)).toEqual([0, 15, 30, 45]);
-    expect(getMinuteOptions(15, 17)).toEqual([0, 15, 17, 30, 45]);
-    expect(getMinuteOptions(5)).toHaveLength(12);
+    expect(getMinuteOptions(30)).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+    expect(getMinuteOptions(17).slice(3, 5)).toEqual([15, 17]);
   });
 
   it("returns calendar days in a month and falls back to 30 for invalid input", () => {

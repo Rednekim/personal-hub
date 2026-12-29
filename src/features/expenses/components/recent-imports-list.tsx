@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
 import { formatUtcDate } from "@/lib/format";
@@ -85,15 +86,17 @@ export function RecentImportsList({
             +{item.insertedRows} {t.expenses.added}, {item.duplicateRows} {t.expenses.skipped} ·{" "}
             {formatUtcDate(item.createdAt, locale)}
           </span>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="inline"
             aria-label={`${t.expenses.undoImport} ${item.filename}`}
             disabled={busy}
             onClick={() => setConfirmingId(item.id)}
-            className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground disabled:opacity-50 sm:min-h-8"
+            className="min-h-11 shrink-0 text-foreground underline hover:text-muted-foreground sm:min-h-8"
           >
             {t.expenses.undoImport}
-          </button>
+          </Button>
           {confirmingId === item.id ? (
             <ConfirmDeleteBanner
               className="basis-full"

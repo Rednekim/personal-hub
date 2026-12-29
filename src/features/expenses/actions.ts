@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 
-import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { convertCents, DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
 import { getDictionary } from "@/lib/i18n";
 import {
   type ActionResult,
@@ -368,9 +368,7 @@ export async function updateExpenseAction(
       .select({
         id: expense.id,
         occurredDate: expense.occurredDate,
-        amountCents: expense.amountCents,
         currency: expense.currency,
-        convertedAmountCents: expense.convertedAmountCents,
         convertedCurrency: expense.convertedCurrency,
         fxRate: expense.fxRate,
         fxRateDate: expense.fxRateDate,
@@ -391,24 +389,27 @@ export async function updateExpenseAction(
     const merchant = parsed.data.merchant.trim();
     const description = parsed.data.description?.trim() || merchant;
 
-    const needsFxRefresh =
-      existing.occurredDate !== occurredDate ||
-      existing.amountCents !== parsedCents ||
-      normalizeCurrency(existing.currency) !== expenseCurrency ||
-      existing.convertedCurrency !== userDefaultCurrency ||
-      existing.convertedAmountCents === null;
+    // The rate depends on the date and the currencies only. Keeping it when they stay the same
+    // means that a rate outage cannot empty the conversion of an edited expense.
+    const keepsRate =
+      existing.occurredDate === occurredDate &&
+      normalizeCurrency(existing.currency) === expenseCurrency &&
+      existing.convertedCurrency === userDefaultCurrency;
+    const reconvertedCents =
+      keepsRate && existing.fxRate ? convertCents(parsedCents, existing.fxRate) : null;
 
-    const fx: FxSnapshot = needsFxRefresh
-      ? await resolveSingleFxSnapshot(
-          { occurredDate, amountCents: parsedCents, currency: expenseCurrency },
-          userDefaultCurrency,
-        )
-      : {
-          convertedAmountCents: existing.convertedAmountCents,
-          convertedCurrency: existing.convertedCurrency,
-          fxRate: existing.fxRate,
-          fxRateDate: existing.fxRateDate,
-        };
+    const fx: FxSnapshot =
+      reconvertedCents === null
+        ? await resolveSingleFxSnapshot(
+            { occurredDate, amountCents: parsedCents, currency: expenseCurrency },
+            userDefaultCurrency,
+          )
+        : {
+            convertedAmountCents: reconvertedCents,
+            convertedCurrency: existing.convertedCurrency,
+            fxRate: existing.fxRate,
+            fxRateDate: existing.fxRateDate,
+          };
 
     await db
       .update(expense)
@@ -431,7 +432,7 @@ export async function updateExpenseAction(
       userId,
       expenseId: parsed.data.id,
       currency: expenseCurrency,
-      fxRefreshed: needsFxRefresh,
+      fxRefreshed: reconvertedCents === null,
     });
 
     revalidatePath("/expenses");

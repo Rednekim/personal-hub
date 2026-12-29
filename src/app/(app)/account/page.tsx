@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -12,6 +11,7 @@ import { AccountControls } from "@/features/account/components/account-controls"
 import { AccountSummarySkeleton } from "@/features/account/components/account-summary-skeleton";
 import { AccountTabs } from "@/features/account/components/account-tabs";
 import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
+import { getSignInProviders } from "@/features/account/queries";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { SecurityControlsLazy } from "@/features/auth/components/security-controls-lazy";
 import { resolveSignedOutSubtitle } from "@/features/auth/lib/redirect-context";
@@ -19,12 +19,7 @@ import { normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
 import { type AppLocale, getDictionary } from "@/lib/i18n";
 import { resolveSafeRedirect } from "@/lib/redirect";
-import {
-  auth,
-  getServerSession,
-  isGoogleAuthConfigured,
-  isTurnstileConfigured,
-} from "@/server/auth";
+import { getServerSession, isGoogleAuthConfigured, isTurnstileConfigured } from "@/server/auth";
 import { getServerLocale } from "@/server/i18n";
 
 export const dynamic = "force-dynamic";
@@ -100,10 +95,9 @@ async function AccountContent({
     );
   }
 
-  const requestHeaders = await headers();
-  const accounts = await auth.api.listUserAccounts({ headers: requestHeaders });
-  const hasPassword = accounts.some((acc) => acc.providerId === "credential");
-  const hasGoogle = accounts.some((acc) => acc.providerId === "google");
+  const providers = await getSignInProviders(session.user.id);
+  const hasPassword = providers.includes("credential");
+  const hasGoogle = providers.includes("google");
   const twoFactorEnabled = Boolean(
     (session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled,
   );

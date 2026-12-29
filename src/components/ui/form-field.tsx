@@ -40,13 +40,22 @@ export interface FormErrorProps {
   className?: string;
 }
 
-/** Accessible inline alert message for form and action errors. */
+/** Defined once, so React calls it when an error appears and not on every render. */
+function scrollIntoViewIfHidden(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
+/** Accessible inline message for form and action errors. Scrolls to itself when it appears. */
 export function FormError({ message, className }: FormErrorProps) {
   if (!message) {
     return null;
   }
   return (
-    <p role="alert" className={cn("text-[13.5px] font-medium text-destructive", className)}>
+    <p
+      ref={scrollIntoViewIfHidden}
+      role="alert"
+      className={cn("text-[13.5px] font-medium text-destructive", className)}
+    >
       {message}
     </p>
   );

@@ -25,19 +25,3 @@ export const clientEnvSchema = {
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
 } as const;
-
-const fullEnvSchema = z.object({
-  ...serverEnvSchema,
-  ...clientEnvSchema,
-});
-
-export type AppEnv = z.infer<typeof fullEnvSchema>;
-
-/** Validates an explicit environment object against the server and client schemas. */
-export function validateEnvInput(rawEnv: Record<string, string | undefined>): AppEnv {
-  const normalized: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(rawEnv)) {
-    normalized[key] = value === "" ? undefined : value;
-  }
-  return fullEnvSchema.parse(normalized);
-}

@@ -26,15 +26,12 @@ export interface DatePickerPreset {
 }
 
 export interface DatePickerProps
-  extends VariantProps<typeof inputVariants>, Pick<React.AriaAttributes, "aria-describedby"> {
+  extends
+    Pick<VariantProps<typeof inputVariants>, "controlSize">,
+    Pick<React.AriaAttributes, "aria-describedby"> {
   id?: string;
-  name?: string;
   value: string;
   onChange: (nextIsoDate: string) => void;
-  required?: boolean;
-  disabled?: boolean;
-  placeholder?: string;
-  ariaLabel?: string;
   presets?: readonly DatePickerPreset[];
   modal?: boolean;
   align?: "start" | "center" | "end";
@@ -44,15 +41,9 @@ export interface DatePickerProps
 /** Shared controlled YYYY-MM-DD date picker backed by Radix Popover and react-day-picker. */
 export function DatePicker({
   id,
-  name,
   value,
   onChange,
-  shape,
   controlSize,
-  required = true,
-  disabled = false,
-  placeholder,
-  ariaLabel,
   presets,
   modal = false,
   align = "start",
@@ -72,9 +63,7 @@ export function DatePicker({
     };
   });
 
-  const formattedLabel = selectedDate
-    ? formatIsoDate(value, locale)
-    : (placeholder ?? t.datePicker.placeholder);
+  const formattedLabel = selectedDate ? formatIsoDate(value, locale) : t.datePicker.placeholder;
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
@@ -84,14 +73,10 @@ export function DatePicker({
   }
 
   function handleSelect(nextDate: Date | undefined) {
-    if (!nextDate) {
-      if (!required) {
-        onChange("");
-      }
-      setOpen(false);
-      return;
+    // Selecting the current date again reports no date and only closes the popover.
+    if (nextDate) {
+      onChange(toLocalIsoDate(nextDate));
     }
-    onChange(toLocalIsoDate(nextDate));
     setOpen(false);
   }
 
@@ -107,16 +92,12 @@ export function DatePicker({
       modal={modal}
       align={align}
       id={id}
-      name={name}
       value={value}
-      disabled={disabled}
       hasValue={Boolean(selectedDate)}
       displayLabel={formattedLabel}
       suppressHydrationWarning
-      ariaLabel={ariaLabel}
       aria-describedby={describedBy}
-      popoverAriaLabel={ariaLabel ?? t.datePicker.placeholder}
-      shape={shape}
+      popoverAriaLabel={t.datePicker.placeholder}
       controlSize={controlSize}
       icon={<CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       presets={presets}

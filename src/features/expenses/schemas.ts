@@ -47,12 +47,10 @@ export const expenseFilterSchema = z.object({
   sort: expenseSortSchema.default("date_desc"),
   groupBy: expenseGroupBySchema.default("week"),
   breakdownBy: expenseBreakdownBySchema.default("category"),
-  category: z.string().optional(),
+  category: expenseCategorySchema.optional(),
   merchant: z.string().optional(),
   q: z.string().optional(),
 });
-
-export type ExpenseFilters = z.infer<typeof expenseFilterSchema>;
 
 export const deleteExpenseSchema = z.object({
   id: z.string().min(1),

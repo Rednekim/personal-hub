@@ -1,13 +1,11 @@
 interface BentoHubIconProps {
-  /** Pixel width and height for non-CSS contexts. */
-  size?: number;
   className?: string;
 }
 
 /** Modular bento hub SVG emblem used by BrandMark. */
-export function BentoHubIcon({ size, className }: BentoHubIconProps) {
+export function BentoHubIcon({ className }: BentoHubIconProps) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 512 512" className={className}>
+    <svg aria-hidden="true" viewBox="0 0 512 512" className={className}>
       <rect width="512" height="512" rx="112" fill="#20201E" />
       <rect x="110" y="110" width="136" height="166" rx="24" fill="#F2EBDD" />
       <rect x="144" y="165" width="68" height="56" rx="12" fill="#20201E" />

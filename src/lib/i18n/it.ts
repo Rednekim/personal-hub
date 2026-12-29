@@ -13,7 +13,6 @@ export const itDictionary: Dictionary = {
     expenses: "Spese",
     reminders: "Promemoria",
     account: "Account",
-    privacy: "Privacy",
     openHub: "Apri area",
     skipToContent: "Vai al contenuto principale",
     signOut: "Esci",
@@ -128,7 +127,6 @@ export const itDictionary: Dictionary = {
   },
   security: {
     loadingSettings: "Caricamento delle impostazioni di sicurezza",
-    title: "Sicurezza",
     description: "Aggiornare la password disconnette automaticamente tutti gli altri dispositivi.",
     passwordTitle: "Cambia password",
     currentPassword: "Password attuale",
@@ -143,7 +141,6 @@ export const itDictionary: Dictionary = {
       "Aggiungi una password per accedere anche con email e attivare l'autenticazione a due fattori.",
     setPasswordButton: "Imposta password",
     passwordSet: "Password impostata. Ora puoi accedere anche con email e password.",
-    passwordSetError: "Impossibile impostare la password.",
     connectedAccountsTitle: "Metodi di accesso collegati",
     connectedAccountsDescription:
       "Collega Google per accedere a questo account sia con Google sia con email e password.",
@@ -650,6 +647,8 @@ export const itDictionary: Dictionary = {
     accountNotFound: "Account utente non trovato.",
     invalidCurrency: "Codice valuta non valido.",
     currencyFailed: "Impossibile aggiornare la valuta predefinita.",
+    currencyRatesUnavailable:
+      "I tassi di cambio non sono disponibili al momento. La valuta non è stata modificata. Riprova più tardi.",
     confirmationMismatch: 'La conferma deve essere "DELETE".',
     deleteNeedsSignIn: "Accedi di nuovo per eliminare l'account.",
     deleteAccountFailed: "Impossibile eliminare l'account.",

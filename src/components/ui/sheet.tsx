@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
-import { isToastTarget, useReturnFocus } from "@/components/ui/overlay";
+import { backdropClass, isToastTarget, useReturnFocus } from "@/components/ui/overlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/lib/i18n/context";
 import { useCloseWatcher } from "@/lib/use-close-watcher";
@@ -52,7 +52,7 @@ export function useSheetGuard(isDirty: boolean): SheetGuard["requestClose"] {
 export function SheetContent(props: SheetContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/30 backdrop-blur-[1px] transition-opacity duration-150 dark:bg-black/60" />
+      <DialogPrimitive.Overlay className={backdropClass} />
       <SheetPanel {...props} />
     </DialogPrimitive.Portal>
   );
