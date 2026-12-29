@@ -92,11 +92,6 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
     const subject = env.VAPID_SUBJECT ?? "mailto:hello@personalhub.local";
     const jwt = await createVapidJwt(audience, subject, publicKey, privateKey);
 
-    const signal =
-      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(PUSH_FETCH_TIMEOUT_MS)
-        : undefined;
-
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -104,7 +99,7 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
         Urgency: "normal",
         Authorization: `vapid t=${jwt}, k=${publicKey}`,
       },
-      ...(signal ? { signal } : {}),
+      signal: AbortSignal.timeout(PUSH_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {

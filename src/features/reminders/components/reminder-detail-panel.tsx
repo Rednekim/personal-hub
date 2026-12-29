@@ -116,26 +116,19 @@ export function ReminderDetailPanel({
         return;
       }
 
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted"
-      ) {
+      if ("Notification" in window && Notification.permission === "granted") {
+        const title = `PersonalHub: ${reminder.title}`;
+        const body = `${t.reminders.duePrefix} ${localDue.dateLabel} · ${localDue.timeLabel}`;
         try {
           if ("serviceWorker" in navigator) {
             const registration = await navigator.serviceWorker.ready;
-            const localDue = formatLocalDateTime(reminder.dueAt, locale);
-            await registration.showNotification(`PersonalHub: ${reminder.title}`, {
-              body: `${t.reminders.duePrefix} ${localDue.dateLabel} · ${localDue.timeLabel}`,
+            await registration.showNotification(title, {
+              body,
               icon: "/icons/icon-192.png",
               data: { url: "/reminders" },
             });
           } else {
-            const localDue = formatLocalDateTime(reminder.dueAt, locale);
-            const fallbackNotification = new Notification(`PersonalHub: ${reminder.title}`, {
-              body: `${t.reminders.duePrefix} ${localDue.dateLabel} · ${localDue.timeLabel}`,
-            });
-            void fallbackNotification;
+            void new Notification(title, { body });
           }
         } catch {
           // Notification display fallback is already recorded in the in-app delivery log.

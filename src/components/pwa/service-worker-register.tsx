@@ -5,7 +5,7 @@ import { useEffect } from "react";
 /** Registers the PWA service worker when supported by the browser. */
 export function ServiceWorkerRegister() {
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (!("serviceWorker" in navigator)) {
       return;
     }
 

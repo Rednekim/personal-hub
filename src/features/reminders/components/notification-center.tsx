@@ -53,10 +53,6 @@ export function NotificationCenter({
     let cancelled = false;
 
     async function checkCurrentDevice() {
-      if (typeof window === "undefined") {
-        return;
-      }
-
       if ("serviceWorker" in navigator && "PushManager" in window && capabilities.vapidPublicKey) {
         try {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -126,20 +122,11 @@ export function NotificationCenter({
     setBusy(true);
 
     try {
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "default"
-      ) {
+      if ("Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
       }
 
-      if (
-        typeof window !== "undefined" &&
-        "serviceWorker" in navigator &&
-        "PushManager" in window &&
-        capabilities.vapidPublicKey
-      ) {
+      if ("serviceWorker" in navigator && "PushManager" in window && capabilities.vapidPublicKey) {
         const reg = await navigator.serviceWorker.ready;
         const appServerKey = decodeBase64Url(capabilities.vapidPublicKey);
         const existingSub = await reg.pushManager.getSubscription();
@@ -166,7 +153,7 @@ export function NotificationCenter({
             endpoint: buildPreviewPushEndpoint(deviceId),
             p256dh: "local-preview-p256dh",
             auth: "local-preview-auth",
-            userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "local-browser",
+            userAgent: navigator.userAgent,
           },
           t.reminders.pushPreviewSaved,
         );

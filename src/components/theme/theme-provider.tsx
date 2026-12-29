@@ -42,16 +42,13 @@ function readStoredTheme(): ThemeMode {
 }
 
 function readPrefersDark(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (typeof window.matchMedia !== "function") {
     return false;
   }
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 function applyThemeToDocument(resolvedTheme: ResolvedTheme): void {
-  if (typeof document === "undefined") {
-    return;
-  }
   const root = document.documentElement;
   const isDark = resolvedTheme === "dark";
   root.classList.toggle("dark", isDark);
@@ -100,12 +97,6 @@ function subscribe(listener: () => void): () => void {
   const isFirstSubscriber = listeners.size === 0;
   listeners.add(listener);
 
-  if (typeof window === "undefined") {
-    return () => {
-      listeners.delete(listener);
-    };
-  }
-
   if (isFirstSubscriber) {
     activeMediaQuery =
       typeof window.matchMedia === "function"
@@ -126,7 +117,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (typeof window.matchMedia !== "function") {
     return false;
   }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -150,7 +141,6 @@ function updateThemePreference(mode: ThemeMode): void {
 
   if (
     prevResolved !== resolvedTheme &&
-    typeof document !== "undefined" &&
     typeof document.startViewTransition === "function" &&
     !prefersReducedMotion()
   ) {
