@@ -206,7 +206,7 @@ describe("expenses actions", () => {
 
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
 
-    for (const badAmount of ["0", "-5.00", "1,234.56", "21474837.00", "abc"]) {
+    for (const badAmount of ["0", "-5.00", "1.234", "21474837.00", "abc"]) {
       const res = await createManualExpenseAction({
         occurredDate: "2026-12-10",
         merchant: "Coop",

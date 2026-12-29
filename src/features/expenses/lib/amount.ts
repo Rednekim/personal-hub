@@ -1,4 +1,4 @@
-import { MAX_SAFE_INT32_CENTS } from "@/server/fx/frankfurter";
+import { MAX_SAFE_INT32_CENTS } from "@/lib/currency";
 
 const WHOLE = /^\d+$/;
 const ONE_SEPARATOR = /^\d+[.,]\d{1,2}$/;

@@ -17,3 +17,6 @@ export function normalizeCurrency(value: string | null | undefined): string {
 export function isSupportedCurrency(value: string): value is SupportedCurrency {
   return (SUPPORTED_CURRENCIES as readonly string[]).includes(value.toUpperCase());
 }
+
+/** Largest cent amount that fits the integer database columns. */
+export const MAX_SAFE_INT32_CENTS = 2_147_483_647;
