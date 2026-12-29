@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -14,6 +14,7 @@ import { CollapsibleStrip } from "@/components/ui/collapsible-strip";
 import { FormError } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toggleReminderStatusAction } from "@/features/reminders/actions";
+import type { ReminderStatus } from "@/features/reminders/constants";
 import {
   buildWeekStripDays,
   getWeekOffsetOfDay,
@@ -115,14 +116,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const [sheet, setSheet] = useState<RemindersSheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [optimisticStatuses, setOptimisticStatuses] = useState<
-    Record<string, "active" | "completed">
-  >({});
-  const nowMs = useNow(initialNowMs, () => {
-    // Drop local overrides so changes made on another device can show.
-    setOptimisticStatuses({});
-    router.refresh();
-  });
+  const nowMs = useNow(initialNowMs, () => router.refresh());
 
   // Not on each keystroke: Safari throws after 100 history writes in 10 seconds.
   useEffect(() => {
@@ -147,10 +141,12 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     }
   }
 
-  const reminders: ReminderView[] = data.reminders.map((item) => {
-    const override = optimisticStatuses[item.id];
-    return override ? { ...item, status: override } : item;
-  });
+  // Shows a new status until the server action ends. Then the reloaded data takes over.
+  const [reminders, showStatus] = useOptimistic(
+    data.reminders,
+    (current: ReminderView[], change: { id: string; status: ReminderStatus }) =>
+      current.map((item) => (item.id === change.id ? { ...item, status: change.status } : item)),
+  );
 
   const activeReminders = reminders.filter((item) => item.status === "active");
   const completedReminders = reminders.filter((item) => item.status === "completed");
@@ -235,75 +231,36 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
 
-  async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
-    const appliedStatus = previousStatus === "completed" ? "active" : "completed";
-    setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: previousStatus }));
-    try {
-      const result = await toggleReminderStatusAction({
-        id: reminderId,
-        status: previousStatus,
-      });
-      if (!result.ok) {
-        setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
-        setError(result.error);
-        toast.error(result.error);
+  function changeStatus(id: string, status: ReminderStatus, failedMessage: string) {
+    startTransition(async () => {
+      showStatus({ id, status });
+      try {
+        const result = await toggleReminderStatusAction({ id, status });
+        if (!result.ok) {
+          toast.error(result.error);
+        }
+      } catch {
+        toast.error(failedMessage);
       }
-    } catch {
-      setOptimisticStatuses((prev) => ({ ...prev, [reminderId]: appliedStatus }));
-      const message = t.reminders.undoStatusError;
-      setError(message);
-      toast.error(message);
-    }
+    });
   }
 
-  function showStatusToast(
-    reminderId: string,
-    title: string,
-    previousStatus: "active" | "completed",
-    appliedStatus: "active" | "completed",
-  ) {
+  function showStatusToast(item: ReminderView, appliedStatus: ReminderStatus) {
     const label =
       appliedStatus === "completed" ? t.reminders.markedDoneToast : t.reminders.reopenedToast;
-    toast.success(`${label}: ${title}`, {
+    toast.success(`${label}: ${item.title}`, {
       duration: 5500,
       action: {
         label: t.reminders.undo,
-        onClick: () => {
-          void revertStatus(reminderId, previousStatus);
-        },
+        onClick: () => changeStatus(item.id, item.status, t.reminders.undoStatusError),
       },
     });
   }
 
-  async function handleQuickToggleStatus(item: ReminderView) {
-    const previousStatus = item.status;
-    const nextStatus = previousStatus === "completed" ? "active" : "completed";
-
-    setError(null);
-    setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-    showStatusToast(item.id, item.title, previousStatus, nextStatus);
-
-    try {
-      const result = await toggleReminderStatusAction({ id: item.id, status: nextStatus });
-      if (!result.ok) {
-        setOptimisticStatuses((prev) => {
-          const next = { ...prev };
-          delete next[item.id];
-          return next;
-        });
-        setError(result.error);
-        toast.error(result.error);
-      }
-    } catch {
-      setOptimisticStatuses((prev) => {
-        const next = { ...prev };
-        delete next[item.id];
-        return next;
-      });
-      const message = t.reminders.updateStatusError;
-      setError(message);
-      toast.error(message);
-    }
+  function handleQuickToggleStatus(item: ReminderView) {
+    const nextStatus = item.status === "completed" ? "active" : "completed";
+    showStatusToast(item, nextStatus);
+    changeStatus(item.id, nextStatus, t.reminders.updateStatusError);
   }
 
   const deviceUnit =
@@ -487,10 +444,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         deliveryCapabilities={data.deliveryCapabilities}
         pushSubscriptionCount={data.pushSubscriptionCount}
         onSheetChange={setSheet}
-        onStatusChanged={(item, nextStatus) => {
-          setOptimisticStatuses((prev) => ({ ...prev, [item.id]: nextStatus }));
-          showStatusToast(item.id, item.title, item.status, nextStatus);
-        }}
+        onStatusChanged={showStatusToast}
       />
     </div>
   );
