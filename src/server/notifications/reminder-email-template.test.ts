@@ -5,6 +5,7 @@ import { renderReminderEmail } from "./reminder-email-template";
 describe("renderReminderEmail", () => {
   it("renders branded HTML and plain text with logo, notes, attachments, and CTA", () => {
     const { html, text } = renderReminderEmail({
+      locale: "en",
       title: "Electricity bill",
       dueDate: "2026-12-22",
       alertLabel: "2 days before",
@@ -35,6 +36,7 @@ describe("renderReminderEmail", () => {
 
   it("escapes HTML in user-provided fields and omits optional blocks when absent", () => {
     const { html, text } = renderReminderEmail({
+      locale: "en",
       title: '<script>alert("x")</script>',
       dueDate: "2026-12-22",
       alertLabel: "Test alert",
@@ -47,6 +49,6 @@ describe("renderReminderEmail", () => {
     expect(html).not.toContain("javascript:alert(1)");
     expect(html).not.toContain("Open reminders");
     expect(html).not.toContain("Attached (");
-    expect(text).toContain('Test alert: <script>alert("x")</script> (Test alert)');
+    expect(text).toContain('Test alert: <script>alert("x")</script>');
   });
 });

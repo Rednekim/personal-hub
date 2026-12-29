@@ -1,4 +1,7 @@
+import { type AppLocale, getDictionary } from "@/lib/i18n";
+
 export interface ReminderEmailTemplateInput {
+  locale: AppLocale;
   title: string;
   dueDate: string;
   alertLabel: string;
@@ -48,6 +51,7 @@ function normalizeHttpOrigin(appUrl?: string): string | null {
  * Warm Ivory / Ink Black / Rush Red design tokens.
  */
 export function renderReminderEmail(input: ReminderEmailTemplateInput): RenderedReminderEmail {
+  const copy = getDictionary(input.locale).reminderEmail;
   const origin = normalizeHttpOrigin(input.appUrl);
   const logoUrl = origin ? `${origin}/icons/icon-192.png` : null;
   const remindersUrl = origin ? `${origin}/reminders` : null;
@@ -60,7 +64,9 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
   const safeAlertLabel = escapeHtml(input.alertLabel);
   const safeNotesHtml = trimmedNotes ? escapeHtml(trimmedNotes).replace(/\r?\n/g, "<br />") : "";
 
-  const preheader = escapeHtml(`${input.title} is due ${input.dueDate} (${input.alertLabel}).`);
+  const preheader = escapeHtml(
+    `${input.title} · ${copy.dueDate}: ${input.dueDate} (${input.alertLabel})`,
+  );
 
   const logoCell = logoUrl
     ? `<td style="width:40px;padding-right:12px;vertical-align:middle;">
@@ -74,7 +80,7 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
     ? `<tr>
         <td style="padding:16px 0 0 0;">
           <div style="background-color:#F2EBDD;border:1px solid #D5CBB8;border-radius:6px;padding:14px 16px;font-family:${FONT_STACK};font-size:15px;line-height:1.5;color:#20201E;">
-            <div style="font-size:13px;font-weight:600;color:#5C5952;margin-bottom:6px;">Notes</div>
+            <div style="font-size:13px;font-weight:600;color:#5C5952;margin-bottom:6px;">${escapeHtml(copy.notes)}</div>
             <div>${safeNotesHtml}</div>
           </div>
         </td>
@@ -84,13 +90,13 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
   const attachmentItemsHtml = [
     attached.length > 0
       ? `<div style="margin-bottom:${skipped.length > 0 ? "8px" : "0"};">
-          <strong style="color:#20201E;">Attached (${attached.length}):</strong>
+          <strong style="color:#20201E;">${escapeHtml(copy.attached)} (${attached.length}):</strong>
           <span style="color:#5C5952;"> ${attached.map(escapeHtml).join(", ")}</span>
         </div>`
       : "",
     skipped.length > 0
       ? `<div>
-          <strong style="color:#20201E;">View in app (size limit):</strong>
+          <strong style="color:#20201E;">${escapeHtml(copy.viewInApp)}:</strong>
           <span style="color:#5C5952;"> ${skipped.map(escapeHtml).join(", ")}</span>
         </div>`
       : "",
@@ -112,18 +118,18 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
     ? `<tr>
         <td style="padding:24px 0 0 0;">
           <a href="${escapeHtml(remindersUrl)}" style="display:inline-block;background-color:#20201E;color:#F2EBDD;font-family:${FONT_STACK};font-size:15px;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:6px;">
-            Open reminders
+            ${escapeHtml(copy.openReminders)}
           </a>
         </td>
       </tr>`
     : "";
 
   const testBanner = input.isTest
-    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;background-color:#E7DEC9;border:1px solid #D5CBB8;border-radius:4px;font-size:12px;font-weight:600;color:#20201E;">Test</span>`
+    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;background-color:#E7DEC9;border:1px solid #D5CBB8;border-radius:4px;font-size:12px;font-weight:600;color:#20201E;">${escapeHtml(copy.testBadge)}</span>`
     : "";
 
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${input.locale}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -165,7 +171,7 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
                     <td style="border-top:1px solid #D5CBB8;padding:16px 0 0 0;">
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
-                          <td style="font-family:${FONT_STACK};font-size:13px;color:#5C5952;width:96px;padding:0 8px 0 0;">Due date</td>
+                          <td style="font-family:${FONT_STACK};font-size:13px;color:#5C5952;width:96px;padding:0 8px 0 0;">${escapeHtml(copy.dueDate)}</td>
                           <td style="font-family:${FONT_STACK};font-size:15px;font-weight:600;color:#20201E;font-variant-numeric:tabular-nums;">${safeDueDate}</td>
                         </tr>
                       </table>
@@ -179,7 +185,7 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
             </tr>
             <tr>
               <td style="padding:16px 4px 0 4px;font-family:${FONT_STACK};font-size:13px;line-height:1.4;color:#5C5952;">
-                Sent by PersonalHub reminder alerts.
+                ${escapeHtml(copy.sentBy)}
               </td>
             </tr>
           </table>
@@ -191,21 +197,21 @@ export function renderReminderEmail(input: ReminderEmailTemplateInput): Rendered
 
   const textLines: string[] = [
     input.isTest
-      ? `Test alert: ${input.title} (${input.alertLabel})`
-      : `Reminder: ${input.title} (${input.alertLabel})`,
-    `Due date: ${input.dueDate}`,
+      ? `${copy.testAlert}: ${input.title}`
+      : `${copy.reminder}: ${input.title} (${input.alertLabel})`,
+    `${copy.dueDate}: ${input.dueDate}`,
   ];
   if (trimmedNotes) {
-    textLines.push("", `Notes: ${trimmedNotes}`);
+    textLines.push("", `${copy.notes}: ${trimmedNotes}`);
   }
   if (attached.length > 0) {
-    textLines.push("", `Attached (${attached.length}): ${attached.join(", ")}`);
+    textLines.push("", `${copy.attached} (${attached.length}): ${attached.join(", ")}`);
   }
   if (skipped.length > 0) {
-    textLines.push(`View in app (size limit): ${skipped.join(", ")}`);
+    textLines.push(`${copy.viewInApp}: ${skipped.join(", ")}`);
   }
   if (remindersUrl) {
-    textLines.push("", `Open reminders: ${remindersUrl}`);
+    textLines.push("", `${copy.openReminders}: ${remindersUrl}`);
   }
 
   return {
