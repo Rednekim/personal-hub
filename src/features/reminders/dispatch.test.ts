@@ -229,7 +229,7 @@ describe("reminders dispatch", () => {
     expect(mockSendReminderEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "user@example.ch",
-        subject: "Reminder: Rent payment (1 day before)",
+        subject: expect.stringMatching(/^Reminder: Rent payment · .+ \(1 day before\)$/),
         idempotencyKey: "reminder-alert/alert-1",
         attachments: [
           {
@@ -352,7 +352,7 @@ describe("reminders dispatch", () => {
     expect(mockSendReminderEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "user@example.ch",
-        subject: "Test alert: Insurance renewal",
+        subject: expect.stringMatching(/^Test alert: Insurance renewal · /),
         attachments: [
           {
             filename: "policy.png",

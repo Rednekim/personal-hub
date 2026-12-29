@@ -408,6 +408,7 @@ export const enDictionary = {
     reopen: "Reopen",
     markDone: "Mark done",
     advanceAlertsHeading: "Advance alerts",
+    noScheduledAlerts: "No alerts scheduled.",
     channelsPrefix: "Channels:",
     channelsNone: "None",
     sentPrefix: "Sent",

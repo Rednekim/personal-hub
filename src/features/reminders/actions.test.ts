@@ -186,6 +186,19 @@ describe("reminders actions", () => {
     expect(batchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects an edit that would leave a future reminder without an alert", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    selectWhereResult.mockReturnValueOnce([]).mockReturnValueOnce([keptAlert]);
+    const { updateReminderAction } = await import("./actions");
+    const formData = editForm("Passport");
+    // Moved to tomorrow, so the alert two days before has passed.
+    formData.set("dueDate", "2026-12-29");
+
+    expect(await updateReminderAction(formData)).toMatchObject({ ok: false });
+    expect(batchMock).not.toHaveBeenCalled();
+  });
+
   it("allows a title edit after every alert went out", async () => {
     getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
     vi.setSystemTime(new Date("2027-02-20T00:00:00.000Z"));

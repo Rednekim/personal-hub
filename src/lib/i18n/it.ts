@@ -410,6 +410,7 @@ export const itDictionary: Dictionary = {
     reopen: "Riapri",
     markDone: "Segna completato",
     advanceAlertsHeading: "Avvisi anticipati",
+    noScheduledAlerts: "Nessun avviso programmato.",
     channelsPrefix: "Canali:",
     channelsNone: "Nessuno",
     sentPrefix: "Inviato",

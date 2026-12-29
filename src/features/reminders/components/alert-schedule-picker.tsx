@@ -59,6 +59,7 @@ function isDeadlinePreset(alert: AlertOffsetInput): boolean {
 interface CustomOffsetInputsProps {
   inputId?: string;
   inputRef: React.Ref<HTMLInputElement>;
+  required?: boolean;
   draft: CustomAlertDraft;
   unitOrder: readonly AlertOffsetUnit[];
   onChange: (next: CustomAlertDraft) => void;
@@ -68,6 +69,7 @@ interface CustomOffsetInputsProps {
 function CustomOffsetInputs({
   inputId,
   inputRef,
+  required,
   draft,
   unitOrder,
   onChange,
@@ -86,6 +88,7 @@ function CustomOffsetInputs({
       <Input
         ref={inputRef}
         id={inputId}
+        required={required}
         aria-label={`${t.reminders.customTimingChip} value`}
         type="number"
         min={1}
@@ -180,7 +183,8 @@ export function AlertSchedulePicker({
       );
       return;
     }
-    if (deadlineAlerts.length >= 6) {
+    // An open custom row holds one of the six slots, so its value is never left out.
+    if (deadlineAlerts.length + (deadlineCustom ? 1 : 0) >= 6) {
       return;
     }
     onDeadlineAlertsChange([...deadlineAlerts, target]);
@@ -352,6 +356,7 @@ export function AlertSchedulePicker({
             <CustomOffsetInputs
               inputId="sheet-oneoff-value"
               inputRef={customInputRef}
+              required
               draft={oneOffCustom}
               unitOrder={["hours", "days", "weeks", "months"]}
               onChange={onOneOffCustomChange}

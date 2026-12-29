@@ -203,7 +203,7 @@ export function deviceEndpoints(endpoints: string[]): string[] {
   return endpoints.filter((endpoint) => !endpoint.startsWith(PUSH_PREVIEW_ENDPOINT_PREFIX));
 }
 
-/** Language, alert label and subject in the owner's language. Formats no date. */
+/** Language, alert label and undated subject. Formats no date, so the failure log can use it. */
 function describeAlert(item: ReminderDeliveryItem) {
   const locale = normalizeLocale(item.locale) ?? DEFAULT_LOCALE;
   const copy = getDictionary(locale).reminderEmail;
@@ -221,15 +221,18 @@ export async function deliverReminderNotification(
   item: ReminderDeliveryItem,
   deps: DeliveryDependencies,
 ): Promise<DeliveryResult> {
-  const { locale, copy, label, subject } = describeAlert(item);
+  const { locale, copy, label } = describeAlert(item);
   const due = new Intl.DateTimeFormat(resolveIntlLocale(locale), {
     timeZone: item.timeZone ?? DEFAULT_TIME_ZONE,
     dateStyle: "medium",
     timeStyle: "short",
   }).format(item.dueAt);
+  const subject = item.alert
+    ? `${copy.reminder}: ${item.reminderTitle} · ${due} (${label})`
+    : `${copy.testAlert}: ${item.reminderTitle} · ${due}`;
   const summary = item.alert
     ? `${item.reminderTitle} · ${copy.dueDate}: ${due} (${label})`
-    : `${subject} · ${copy.dueDate}: ${due}`;
+    : `${copy.testAlert}: ${item.reminderTitle} · ${copy.dueDate}: ${due}`;
   const bodyPreview = [summary, item.reminderNotes].filter(Boolean).join(" · ");
   const logBase = {
     userId: item.userId,

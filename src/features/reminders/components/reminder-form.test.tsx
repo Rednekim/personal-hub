@@ -79,3 +79,49 @@ describe("ReminderForm custom alert", () => {
     expect(sent?.get("alertsJson")).toBe(JSON.stringify([{ offsetValue: 5, offsetUnit: "hours" }]));
   });
 });
+
+describe("ReminderForm with a saved alert", () => {
+  it("shows a passed alert as sent, not as one that will not be sent", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const view = document.createElement("div");
+    const viewRoot = createRoot(view);
+    await act(async () => {
+      viewRoot.render(
+        <LocaleProvider locale="en" dictionary={enDictionary}>
+          <ReminderForm
+            mode="edit"
+            initialReminder={{
+              id: "rem-1",
+              title: "Pay rent",
+              notes: "",
+              kind: "one_off",
+              status: "active",
+              dueAt: "2020-01-10T08:00:00.000Z",
+              completedAt: null,
+              createdAt: "2019-12-01T08:00:00.000Z",
+              notifyEmail: true,
+              notifyPush: false,
+              alerts: [
+                {
+                  id: "alert-1",
+                  offsetValue: 1,
+                  offsetUnit: "days",
+                  label: "1 giorno prima",
+                  triggerAt: "2020-01-09T08:00:00.000Z",
+                  sentAt: "2020-01-09T08:05:00.000Z",
+                },
+              ],
+              attachments: [],
+            }}
+            onSuccess={() => {}}
+            onCancel={() => {}}
+          />
+        </LocaleProvider>,
+      );
+    });
+
+    expect(view.textContent).toContain(enDictionary.reminders.sentPrefix);
+    expect(view.textContent).not.toContain(enDictionary.reminders.pastAlertWarning);
+    act(() => viewRoot.unmount());
+  });
+});

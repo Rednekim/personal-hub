@@ -9,6 +9,20 @@ import {
   validateAttachmentMetadata,
 } from "./service";
 
+/** A reminder whose single alert has offset zero in the given unit. */
+function planAtOffsetZero(offsetUnit: "hours" | "days") {
+  return prepareReminderPlan({
+    title: "Pay rent",
+    notes: "",
+    kind: "one_off",
+    dueDate: "2027-01-10",
+    dueTime: "09:00",
+    alerts: [{ offsetValue: 0, offsetUnit }],
+    notifyEmail: true,
+    notifyPush: false,
+  });
+}
+
 /** The email for a rent reminder due at 23:30 UTC. */
 async function sendRentEmail(preferences: { timeZone: string | null; locale: string | null }) {
   const emails: Array<{ subject: string; text: string; html?: string }> = [];
@@ -68,6 +82,11 @@ describe("reminders domain service", () => {
 
     const clamped = computeAlertTriggerAt(new Date("2027-03-31T09:00:00.000Z"), 1, "months");
     expect(clamped.toISOString().slice(0, 10)).toBe("2027-02-28");
+  });
+
+  it("accepts an offset of zero only in hours", () => {
+    expect(planAtOffsetZero("hours").alerts).toHaveLength(1);
+    expect(() => planAtOffsetZero("days")).toThrow(ReminderValidationError);
   });
 
   it("enforces single alert for one-off reminders and validates image/PDF attachments", () => {
@@ -221,13 +240,15 @@ describe("reminders domain service", () => {
 
   it("writes one language, in the owner's local time, with Rome and Italian as the fallback", async () => {
     const italian = await sendRentEmail({ timeZone: null, locale: null });
-    expect(italian?.subject).toBe("Promemoria: Pay rent (All'ora di scadenza)");
+    expect(italian?.subject).toBe(
+      "Promemoria: Pay rent · 11 gen 2027, 00:30 (All'ora di scadenza)",
+    );
     expect(italian?.text).toContain("Scadenza: 11 gen 2027, 00:30");
     expect(italian?.html).toContain('<html lang="it">');
     expect(italian?.html).not.toMatch(/Due date|Sent by/);
 
     const english = await sendRentEmail({ timeZone: "America/New_York", locale: "en" });
-    expect(english?.subject).toBe("Reminder: Pay rent (At due time)");
+    expect(english?.subject).toBe("Reminder: Pay rent · 10 Jan 2027, 18:30 (At due time)");
     expect(english?.text).toContain("Due date: 10 Jan 2027, 18:30");
     expect(english?.html).toContain('<html lang="en">');
   });
