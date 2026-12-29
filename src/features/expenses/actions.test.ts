@@ -38,7 +38,7 @@ const {
 
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
-vi.mock("@/lib/env", () => ({ env: { AI_PARSER_API_KEY: undefined } }));
+vi.mock("@/lib/env", () => ({ env: {} }));
 
 vi.mock("@/server/auth", () => ({
   auth: { api: { getSession: mockGetSession } },
@@ -90,7 +90,6 @@ vi.mock("@/server/db", () => ({
 }));
 
 vi.mock("@/server/fx/frankfurter", () => ({
-  MAX_SAFE_INT32_CENTS: 2_147_483_647,
   resolveFxSnapshots: mockResolveFxSnapshots,
   resolveSingleFxSnapshot: mockResolveSingleFxSnapshot,
 }));

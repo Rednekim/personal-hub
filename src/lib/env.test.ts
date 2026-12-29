@@ -27,7 +27,6 @@ describe("environment validation", () => {
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
       VAPID_PUBLIC_KEY: "",
       VAPID_PRIVATE_KEY: "",
-      AI_PARSER_API_KEY: "",
       NEXT_PUBLIC_SENTRY_DSN: "",
       SENTRY_AUTH_TOKEN: "",
     });

@@ -13,9 +13,6 @@ const UPSERT_CHUNK_SIZE = 100;
 const FALLBACK_CONCURRENCY = 4;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Maximum positive integer value accepted by PostgreSQL signed 32-bit INTEGER columns. */
-export { MAX_SAFE_INT32_CENTS };
-
 export interface FxRateResult {
   rate: string;
   effectiveDate: string;

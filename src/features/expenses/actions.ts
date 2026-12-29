@@ -4,7 +4,6 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
-import { env } from "@/lib/env";
 import {
   type ActionResult,
   extractZodFieldErrors,
@@ -70,7 +69,6 @@ async function persistStatementImport(
       userId,
       filename,
       fileType,
-      aiParserConfigured: Boolean(env.AI_PARSER_API_KEY),
     });
     return {
       ok: false,
