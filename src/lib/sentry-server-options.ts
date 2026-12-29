@@ -25,6 +25,7 @@ export const sentryServerOptions = {
         exception.value = cleanErrorMessage(exception.value);
       }
     }
+    delete event.contexts?.culture;
     return event;
   },
   // Next.js copies a failed request's error message onto its span.
@@ -33,6 +34,9 @@ export const sentryServerOptions = {
     if (span.attributes && typeof status === "string") {
       span.attributes["sentry.status.message"] = cleanErrorMessage(status);
     }
+    // Set regardless of `dataCollection`: the browser and the visitor's time zone.
+    delete span.attributes?.["user_agent.original"];
+    delete span.attributes?.["culture.timezone"];
     return span;
   },
 };
