@@ -27,6 +27,7 @@ const selectMock = vi.fn(() => ({
   }),
 }));
 const putAttachmentObjectMock = vi.fn();
+const batchMock = vi.fn();
 const deleteAttachmentObjectMock = vi.fn();
 
 vi.mock("next/headers", () => ({
@@ -52,6 +53,7 @@ vi.mock("@/server/db", () => ({
     insert: insertMock,
     delete: deleteMock,
     update: updateMock,
+    batch: batchMock,
   },
 }));
 
@@ -239,6 +241,40 @@ describe("reminders actions", () => {
     goodUpdateForm.set("alertsJson", JSON.stringify([{ offsetValue: 2, offsetUnit: "days" }]));
 
     expect(await updateReminderAction(goodUpdateForm)).toEqual({
+      ok: true,
+      data: { id: "rem-1" },
+    });
+  });
+
+  it("removes the stored file when the reminder batch fails", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    batchMock.mockRejectedValueOnce(new Error("database unavailable"));
+    const { createReminderAction } = await import("./actions");
+
+    const formData = new FormData();
+    formData.set("title", "Passport renewal");
+    formData.set("kind", "one_off");
+    formData.set("dueDate", "2027-02-20");
+    formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
+    formData.set("attachment", new File(["%PDF"], "slip.pdf", { type: "application/pdf" }));
+
+    expect(await createReminderAction(formData)).toEqual({
+      ok: false,
+      error: "Could not save reminder.",
+    });
+    expect(batchMock.mock.calls[0]?.[0]).toHaveLength(3);
+    expect(deleteAttachmentObjectMock).toHaveBeenCalledWith(
+      putAttachmentObjectMock.mock.calls[0]?.[0],
+    );
+  });
+
+  it("still reports a deleted reminder when its file cannot be removed", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectWhereResult.mockReturnValueOnce([{ storageKey: "user-1/rem-1/a.pdf" }]);
+    deleteAttachmentObjectMock.mockRejectedValueOnce(new Error("storage unavailable"));
+    const { deleteReminderAction } = await import("./actions");
+
+    expect(await deleteReminderAction({ id: "rem-1" })).toEqual({
       ok: true,
       data: { id: "rem-1" },
     });

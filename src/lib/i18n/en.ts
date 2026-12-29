@@ -419,6 +419,7 @@ export const enDictionary = {
     download: "Download",
     fileTooLarge: "is larger than the 10 MB limit.",
     removeAttachment: "Remove",
+    confirmRemoveAttachmentPrompt: "Remove this file?",
     pdfPreviewHint: "Having trouble viewing this PDF?",
     openPrefix: "Open",
     deliveryTitle: "Email & push delivery",

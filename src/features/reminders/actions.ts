@@ -48,36 +48,32 @@ function parseReminderFormData(formData: FormData): PreparedReminderPlan {
   });
 }
 
-async function saveAttachmentForReminder(params: {
-  userId: string;
-  reminderId: string;
-  filename: string;
-  contentType: string;
-  bytes: Uint8Array;
-}): Promise<{ id: string; filename: string }> {
+/** Validates and stores a file, and returns its attachment row for the caller to insert. */
+async function storeAttachment(userId: string, reminderId: string, file: File) {
   const validated = validateAttachmentMetadata({
-    filename: params.filename,
-    contentType: params.contentType,
-    sizeBytes: params.bytes.byteLength,
+    filename: file.name,
+    contentType: file.type,
+    sizeBytes: file.size,
   });
+  const id = crypto.randomUUID();
+  const storageKey = `${userId}/${reminderId}/${id}.${ATTACHMENT_EXTENSIONS[validated.contentType]}`;
 
-  const attachmentId = crypto.randomUUID();
-  const extension = ATTACHMENT_EXTENSIONS[validated.contentType];
-  const storageKey = `${params.userId}/${params.reminderId}/${attachmentId}.${extension}`;
-
-  await putAttachmentObject(storageKey, params.bytes, validated.contentType);
-
-  await db.insert(reminderAttachment).values({
-    id: attachmentId,
-    reminderId: params.reminderId,
-    userId: params.userId,
+  await putAttachmentObject(
     storageKey,
-    filename: validated.filename,
-    contentType: validated.contentType,
-    sizeBytes: validated.sizeBytes,
-  });
+    new Uint8Array(await file.arrayBuffer()),
+    validated.contentType,
+  );
 
-  return { id: attachmentId, filename: validated.filename };
+  return { id, reminderId, userId, storageKey, ...validated };
+}
+
+/** Deletes a stored file whose row is gone or was never saved. A leftover file is only logged. */
+async function discardStoredFile(storageKey: string): Promise<void> {
+  try {
+    await deleteAttachmentObject(storageKey);
+  } catch (error) {
+    logger.error("reminders.attachment_file_delete_failed", { error, storageKey });
+  }
 }
 
 /** Creates a deadline or one-off reminder with scheduled alerts and optional initial attachment. */
@@ -94,83 +90,44 @@ export async function createReminderAction(
     const plan = parseReminderFormData(formData);
     const reminderId = crypto.randomUUID();
 
-    const attachmentFile = formData.get("attachment");
-    let preparedAttachment: {
-      id: string;
-      storageKey: string;
-      filename: string;
-      contentType: string;
-      sizeBytes: number;
-      bytes: Uint8Array;
-    } | null = null;
+    const file = formData.get("attachment");
+    const attachment =
+      file instanceof File && file.size > 0
+        ? await storeAttachment(userId, reminderId, file)
+        : null;
 
-    if (attachmentFile instanceof File && attachmentFile.size > 0) {
-      validateAttachmentMetadata({
-        filename: attachmentFile.name,
-        contentType: attachmentFile.type,
-        sizeBytes: attachmentFile.size,
-      });
-      const bytes = new Uint8Array(await attachmentFile.arrayBuffer());
-      const validated = validateAttachmentMetadata({
-        filename: attachmentFile.name,
-        contentType: attachmentFile.type,
-        sizeBytes: bytes.byteLength,
-      });
-      const attachmentId = crypto.randomUUID();
-      const extension = ATTACHMENT_EXTENSIONS[validated.contentType];
-      preparedAttachment = {
-        id: attachmentId,
-        storageKey: `${userId}/${reminderId}/${attachmentId}.${extension}`,
-        filename: validated.filename,
-        contentType: validated.contentType,
-        sizeBytes: validated.sizeBytes,
-        bytes,
-      };
-    }
-
-    await db.insert(reminder).values({
-      id: reminderId,
-      userId,
-      title: plan.title,
-      notes: plan.notes,
-      kind: plan.kind,
-      dueAt: plan.dueAt,
-      status: "active",
-      notifyEmail: plan.notifyEmail,
-      notifyPush: plan.notifyPush,
-    });
-
-    await Promise.all([
-      db.insert(reminderAlert).values(
-        plan.alerts.map((alert) => ({
-          id: crypto.randomUUID(),
-          reminderId,
+    // One batch is one Neon transaction, so a failed save leaves no half-created reminder.
+    try {
+      await db.batch([
+        db.insert(reminder).values({
+          id: reminderId,
           userId,
-          offsetValue: alert.offsetValue,
-          offsetUnit: alert.offsetUnit,
-          label: alert.label,
-          triggerAt: alert.triggerAt,
-        })),
-      ),
-      preparedAttachment
-        ? putAttachmentObject(
-            preparedAttachment.storageKey,
-            preparedAttachment.bytes,
-            preparedAttachment.contentType,
-          )
-        : Promise.resolve(),
-    ]);
-
-    if (preparedAttachment) {
-      await db.insert(reminderAttachment).values({
-        id: preparedAttachment.id,
-        reminderId,
-        userId,
-        storageKey: preparedAttachment.storageKey,
-        filename: preparedAttachment.filename,
-        contentType: preparedAttachment.contentType,
-        sizeBytes: preparedAttachment.sizeBytes,
-      });
+          title: plan.title,
+          notes: plan.notes,
+          kind: plan.kind,
+          dueAt: plan.dueAt,
+          status: "active",
+          notifyEmail: plan.notifyEmail,
+          notifyPush: plan.notifyPush,
+        }),
+        db.insert(reminderAlert).values(
+          plan.alerts.map((alert) => ({
+            id: crypto.randomUUID(),
+            reminderId,
+            userId,
+            offsetValue: alert.offsetValue,
+            offsetUnit: alert.offsetUnit,
+            label: alert.label,
+            triggerAt: alert.triggerAt,
+          })),
+        ),
+        ...(attachment ? [db.insert(reminderAttachment).values(attachment)] : []),
+      ]);
+    } catch (error) {
+      if (attachment) {
+        await discardStoredFile(attachment.storageKey);
+      }
+      throw error;
     }
 
     revalidatePath("/reminders");
@@ -307,11 +264,11 @@ export async function deleteReminderAction(input: {
         ),
       );
 
-    await Promise.all(attachments.map((att) => deleteAttachmentObject(att.storageKey)));
-
     await db
       .delete(reminder)
       .where(and(eq(reminder.id, parsed.data.id), eq(reminder.userId, userId)));
+
+    await Promise.all(attachments.map((att) => discardStoredFile(att.storageKey)));
 
     revalidatePath("/reminders");
     return { ok: true, data: { id: parsed.data.id } };
@@ -350,17 +307,16 @@ export async function uploadAttachmentAction(
       return { ok: false, error: "Reminder not found." };
     }
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const saved = await saveAttachmentForReminder({
-      userId,
-      reminderId,
-      filename: file.name,
-      contentType: file.type,
-      bytes,
-    });
+    const attachment = await storeAttachment(userId, reminderId, file);
+    try {
+      await db.insert(reminderAttachment).values(attachment);
+    } catch (error) {
+      await discardStoredFile(attachment.storageKey);
+      throw error;
+    }
 
     revalidatePath("/reminders");
-    return { ok: true, data: saved };
+    return { ok: true, data: { id: attachment.id, filename: attachment.filename } };
   } catch (error) {
     if (error instanceof ReminderValidationError) {
       return { ok: false, error: error.message };
@@ -400,7 +356,7 @@ export async function deleteAttachmentAction(input: {
       return { ok: false, error: "Attachment not found." };
     }
 
-    await deleteAttachmentObject(record.storageKey);
+    await discardStoredFile(record.storageKey);
 
     revalidatePath("/reminders");
     return { ok: true, data: { id: parsed.data.id } };

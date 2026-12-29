@@ -422,6 +422,7 @@ export const itDictionary: Dictionary = {
     download: "Scarica",
     fileTooLarge: "supera il limite di 10 MB.",
     removeAttachment: "Rimuovi",
+    confirmRemoveAttachmentPrompt: "Rimuovere questo file?",
     pdfPreviewHint: "Problemi a visualizzare questo PDF?",
     openPrefix: "Apri",
     deliveryTitle: "Invio email e push",

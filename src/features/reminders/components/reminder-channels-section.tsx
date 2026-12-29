@@ -128,6 +128,8 @@ export function ReminderChannelsSection({
               onSelectedFilenameChange(file?.name ?? null);
             }}
             className="sr-only"
+            aria-label={t.reminders.chooseFile}
+            tabIndex={-1}
           />
           {selectedFilename ? (
             <div className="flex min-h-11 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-background px-3.5 py-2 text-[13px]">
