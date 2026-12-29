@@ -11,6 +11,7 @@ import { cardSurfaceClass } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Sheet, SheetBodySkeleton, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import { type UnderlineTabItem, UnderlineTabs } from "@/components/ui/underline-tabs";
+import { resolveExpenseTab } from "@/features/expenses/lib/tabs";
 import type { ExpensesPageData } from "@/features/expenses/queries";
 import type { ExpenseRecord, ExpenseTab } from "@/features/expenses/types";
 import { formatMonthLabel } from "@/lib/format";
@@ -58,6 +59,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   const pendingParamsRef = useRef<URLSearchParams>(new URLSearchParams(searchParams.toString()));
   const pendingSearchFocusRef = useRef(false);
 
+  const activeTab = resolveExpenseTab(searchParams.get("tab"));
   const isZeroExpenses = !data.hasExpenses;
   const isFiltered = Boolean(activeFilters.category || activeFilters.merchant || activeFilters.q);
 
@@ -66,13 +68,14 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   }, [searchParams]);
 
   useEffect(() => {
-    if (data.activeTab === "transactions" && pendingSearchFocusRef.current) {
+    if (activeTab === "transactions" && pendingSearchFocusRef.current) {
       pendingSearchFocusRef.current = false;
       searchInputRef.current?.focus();
     }
-  }, [data.activeTab]);
+  }, [activeTab]);
 
-  function updateParams(updates: Record<string, string | undefined>) {
+  /** Merges `updates` into the params the URL is heading to and returns that URL. */
+  function nextUrl(updates: Record<string, string | undefined>): string {
     const params = new URLSearchParams(pendingParamsRef.current.toString());
     for (const [key, value] of Object.entries(updates)) {
       if (!value) {
@@ -83,22 +86,42 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
     }
     pendingParamsRef.current = params;
     const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }
+
+  function updateParams(updates: Record<string, string | undefined>) {
+    const url = nextUrl(updates);
     startTransition(() => {
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      router.replace(url, { scroll: false });
     });
+  }
+
+  /**
+   * Switching tab only changes what the client shows, so it skips the server. A history change
+   * would discard a pending navigation and leave old data under the new URL, so wait for it
+   * through the router instead.
+   */
+  function selectTab(nextTab: ExpenseTab) {
+    if (nextTab === resolveExpenseTab(pendingParamsRef.current.get("tab"))) {
+      return;
+    }
+    const url = nextUrl({ tab: nextTab === "transactions" ? undefined : nextTab });
+    if (isPending) {
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    } else {
+      window.history.pushState(null, "", url);
+    }
   }
 
   useWorkspaceShortcuts({
     disabled: importOpen || sheet.kind !== "closed",
     canSearch: !isZeroExpenses,
     onSearch: () => {
-      if (data.activeTab !== "transactions") {
+      if (activeTab !== "transactions") {
         pendingSearchFocusRef.current = true;
-        const params = new URLSearchParams(pendingParamsRef.current.toString());
-        params.delete("tab");
-        pendingParamsRef.current = params;
-        const qs = params.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+        selectTab("transactions");
       } else {
         searchInputRef.current?.focus();
       }
@@ -112,10 +135,6 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
     currentIdx >= 0 && currentIdx < data.availableMonths.length - 1
       ? data.availableMonths[currentIdx + 1]
       : undefined;
-
-  function selectTab(nextTab: ExpenseTab) {
-    updateParams({ tab: nextTab === "transactions" ? undefined : nextTab });
-  }
 
   function handleSheetSaved(savedMonthKey: string) {
     setSheet({ kind: "closed" });
@@ -288,7 +307,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             <UnderlineTabs
               idPrefix="expenses"
               ariaLabel={t.expenses.tabsAriaLabel}
-              activeTab={data.activeTab}
+              activeTab={activeTab}
               items={tabItems}
               onSelect={selectTab}
             />
@@ -297,7 +316,7 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               id="expenses-panel-transactions"
               role="tabpanel"
               aria-labelledby="expenses-tab-transactions"
-              hidden={data.activeTab !== "transactions"}
+              hidden={activeTab !== "transactions"}
               className="space-y-3"
             >
               <ExpensesFilters
@@ -323,10 +342,10 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
               id="expenses-panel-analytics"
               role="tabpanel"
               aria-labelledby="expenses-tab-analytics"
-              hidden={data.activeTab !== "analytics"}
+              hidden={activeTab !== "analytics"}
               className="space-y-4"
             >
-              {data.activeTab === "analytics" ? (
+              {activeTab === "analytics" ? (
                 <ExpensesAnalyticsPanel
                   activeMonth={data.activeMonth}
                   groupBy={data.groupBy}

@@ -50,7 +50,6 @@ describe("getExpensesPageData", () => {
     );
 
     const data = await getExpensesPageData("user-1", {
-      tab: "transactions",
       sort: "date_desc",
       groupBy: "week",
       breakdownBy: "category",
@@ -108,7 +107,6 @@ describe("getExpensesPageData", () => {
 
     const data = await getExpensesPageData("user-1", {
       month: "2026-12",
-      tab: "transactions",
       sort: "date_desc",
       groupBy: "week",
       breakdownBy: "category",
@@ -189,7 +187,6 @@ describe("getExpensesPageData", () => {
       "user-1",
       {
         month: "2026-12",
-        tab: "analytics",
         sort: "date_desc",
         groupBy: "month",
         breakdownBy: "category",

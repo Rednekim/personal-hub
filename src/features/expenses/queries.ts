@@ -5,7 +5,7 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import { db } from "@/server/db";
 import { expense, expenseImport, user } from "@/server/db/schema";
 
-import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort, ExpenseTab } from "./schemas";
+import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort } from "./schemas";
 import {
   buildBreakdown,
   buildMonthlyPeriodSeriesFromAggregates,
@@ -29,7 +29,6 @@ export interface ExpensesPageData {
   activeMonth: string;
   isLatestActiveFallback: boolean;
   availableMonths: string[];
-  activeTab: ExpenseTab;
   sort: ExpenseSort;
   groupBy: ExpenseGroupBy;
   breakdownBy: ExpenseBreakdownBy;
@@ -55,7 +54,6 @@ export async function getExpensesPageData(
   userId: string,
   filters: {
     month?: string;
-    tab: ExpenseTab;
     sort: ExpenseSort;
     groupBy: ExpenseGroupBy;
     breakdownBy: ExpenseBreakdownBy;
@@ -123,7 +121,6 @@ export async function getExpensesPageData(
       activeMonth,
       isLatestActiveFallback,
       availableMonths,
-      activeTab: filters.tab,
       sort: filters.sort,
       groupBy: filters.groupBy,
       breakdownBy: filters.breakdownBy,
@@ -284,7 +281,6 @@ export async function getExpensesPageData(
     activeMonth,
     isLatestActiveFallback,
     availableMonths,
-    activeTab: filters.tab,
     sort: filters.sort,
     groupBy: filters.groupBy,
     breakdownBy: filters.breakdownBy,

@@ -53,14 +53,7 @@ async function ExpensesContent({
     q: rawSearchParams.q || undefined,
   });
 
-  const filters = parsed.success
-    ? parsed.data
-    : {
-        tab: "transactions" as const,
-        sort: "date_desc" as const,
-        groupBy: "week" as const,
-        breakdownBy: "category" as const,
-      };
+  const filters = parsed.success ? parsed.data : expenseFilterSchema.parse({});
 
   const data = await getExpensesPageData(userId, filters, locale);
 
