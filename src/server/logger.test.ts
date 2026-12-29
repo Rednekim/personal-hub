@@ -52,4 +52,24 @@ describe("structured JSON logger", () => {
       message: "connection timeout",
     });
   });
+
+  it("drops query parameters and keeps the database cause", () => {
+    const errorSink = vi.fn();
+    const logger = createLogger({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: errorSink });
+    const cause = Object.assign(new Error('relation "expense" does not exist'), { code: "42P01" });
+
+    logger.error("db.query_failed", {
+      error: new Error("Failed query: insert into expense\nparams: SAMPLE MERCHANT,4210", {
+        cause,
+      }),
+    });
+
+    const line = errorSink.mock.calls[0]?.[0] ?? "";
+    expect(line).not.toContain("SAMPLE MERCHANT");
+    expect(JSON.parse(line).error).toEqual({
+      name: "Error",
+      message: "Failed query: insert into expense",
+      cause: { name: "Error", message: 'relation "expense" does not exist', code: "42P01" },
+    });
+  });
 });

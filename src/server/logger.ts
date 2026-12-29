@@ -11,6 +11,11 @@ export interface LogSink {
 
 const SENSITIVE_KEY_PATTERN = /password|secret|token|authorization|cookie|apikey|api_key/i;
 
+/** Drops the bound parameters that Drizzle appends to query error messages. */
+function cleanMessage(message: string): string {
+  return message.split("\nparams:")[0] ?? "";
+}
+
 function sanitizeValue(value: unknown, depth = 0): unknown {
   if (depth > 8) {
     return "[TRUNCATED]";
@@ -18,7 +23,9 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
+      message: cleanMessage(value.message),
+      code: "code" in value ? value.code : undefined,
+      cause: value.cause === undefined ? undefined : sanitizeValue(value.cause, depth + 1),
     };
   }
   if (Array.isArray(value)) {
