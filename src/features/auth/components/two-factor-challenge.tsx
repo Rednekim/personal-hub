@@ -7,8 +7,11 @@ import { Button } from "@/components/ui/button";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/features/auth/lib/auth-client";
-import { backupCodeSchema, totpCodeSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
+
+// Catch typos without loading Zod; Better Auth verifies the code on the server.
+const TOTP_CODE = /^\d{6}$/;
+const BACKUP_CODE = /^.{6,32}$/;
 
 interface TwoFactorChallengeProps {
   redirectTo?: string;
@@ -26,17 +29,17 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    const submittedCode = code.trim();
 
     if (useBackup) {
-      const parsed = backupCodeSchema.safeParse(code);
-      if (!parsed.success) {
+      if (!BACKUP_CODE.test(submittedCode)) {
         setError(t.twoFactor.invalidBackupCode);
         return;
       }
 
       setPending(true);
       const result = await authClient.twoFactor.verifyBackupCode({
-        code: parsed.data,
+        code: submittedCode,
         trustDevice,
       });
       setPending(false);
@@ -51,15 +54,14 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
       return;
     }
 
-    const parsed = totpCodeSchema.safeParse(code);
-    if (!parsed.success) {
+    if (!TOTP_CODE.test(submittedCode)) {
       setError(t.twoFactor.invalidTotpCode);
       return;
     }
 
     setPending(true);
     const result = await authClient.twoFactor.verifyTotp({
-      code: parsed.data,
+      code: submittedCode,
       trustDevice,
     });
     setPending(false);
