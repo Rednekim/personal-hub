@@ -11,6 +11,7 @@ export async function POST(request: Request): Promise<Response> {
     }
   } else if (process.env.NODE_ENV === "production") {
     logger.warn("cron.reminders_missing_secret");
+    return Response.json({ error: "Cron secret is not configured" }, { status: 503 });
   }
 
   const summary = await dispatchPendingDueAlerts();
