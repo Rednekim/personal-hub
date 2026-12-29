@@ -52,8 +52,6 @@ export const expenseFilterSchema = z.object({
   q: z.string().optional(),
 });
 
-export type ExpenseFilters = z.infer<typeof expenseFilterSchema>;
-
 export const deleteExpenseSchema = z.object({
   id: z.string().min(1),
 });

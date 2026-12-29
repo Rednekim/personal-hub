@@ -9,7 +9,7 @@ import type { ExpenseBreakdownBy, ExpenseGroupBy, ExpenseSort } from "./schemas"
 import {
   buildBreakdown,
   buildMonthlyPeriodSeriesFromAggregates,
-  buildPeriodSeries,
+  buildWeeklyPeriodSeries,
   type CategoryCount,
   computeCategoryCounts,
   computeCurrencySummary,
@@ -20,6 +20,7 @@ import {
   getPreviousMonthKey,
   type MonthDelta,
   type MonthlyExpenseAggregateRow,
+  type PeriodBucket,
   resolveActiveMonth,
   sortExpensesList,
 } from "./service";
@@ -40,7 +41,7 @@ export interface ExpensesPageData {
   monthSummary: ReturnType<typeof computeCurrencySummary>;
   summary: ReturnType<typeof computeCurrencySummary>;
   monthDelta: MonthDelta | null;
-  periodSeries: ReturnType<typeof buildPeriodSeries>;
+  periodSeries: PeriodBucket[];
   breakdown: ReturnType<typeof buildBreakdown>;
   filteredBreakdown: ReturnType<typeof buildBreakdown>;
   categoryBreakdown: ReturnType<typeof buildBreakdown>;
@@ -133,13 +134,20 @@ export async function getExpensesPageData(
       monthSummary: emptySummary,
       summary: emptySummary,
       monthDelta: null,
-      periodSeries: buildPeriodSeries({
-        allExpenses: [],
-        activeMonth,
-        groupBy: filters.groupBy,
-        primaryCurrency: emptySummary.primaryCurrency,
-        locale,
-      }),
+      periodSeries:
+        filters.groupBy === "month"
+          ? buildMonthlyPeriodSeriesFromAggregates({
+              aggregates: [],
+              activeMonth,
+              primaryCurrency: emptySummary.primaryCurrency,
+              locale,
+            })
+          : buildWeeklyPeriodSeries({
+              allExpenses: [],
+              activeMonth,
+              primaryCurrency: emptySummary.primaryCurrency,
+              locale,
+            }),
       breakdown: [],
       filteredBreakdown: [],
       categoryBreakdown: [],
@@ -263,10 +271,9 @@ export async function getExpensesPageData(
           primaryCurrency: summary.primaryCurrency,
           locale,
         })
-      : buildPeriodSeries({
+      : buildWeeklyPeriodSeries({
           allExpenses: monthFilteredRaw,
           activeMonth,
-          groupBy: "week",
           primaryCurrency: summary.primaryCurrency,
           locale,
         });

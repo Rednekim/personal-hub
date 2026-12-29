@@ -6,7 +6,8 @@ import { parsePdfExpenseStatement } from "./lib/pdf-parser";
 import { createManualExpenseSchema, updateExpenseSchema } from "./schemas";
 import {
   buildBreakdown,
-  buildPeriodSeries,
+  buildMonthlyPeriodSeriesFromAggregates,
+  buildWeeklyPeriodSeries,
   computeCategoryCounts,
   computeCurrencySummary,
   computeMonthOverMonthDelta,
@@ -200,10 +201,9 @@ describe("expenses domain service", () => {
     expect(summary.primaryTotalCents).toBe(176400);
     expect(summary.secondaryTotals).toEqual([{ currency: "EUR", totalCents: 1600 }]);
 
-    const weekly = buildPeriodSeries({
+    const weekly = buildWeeklyPeriodSeries({
       allExpenses: records,
       activeMonth: "2026-11",
-      groupBy: "week",
       primaryCurrency: "CHF",
     });
     expect(weekly).toHaveLength(5);
@@ -305,20 +305,51 @@ describe("expenses domain service", () => {
       expect(getEffectiveAmount(unconvertedJpy, "EUR")).toBeNull();
     }
 
-    const monthly = buildPeriodSeries({
-      allExpenses: records,
-      activeMonth: "2026-12",
-      groupBy: "month",
-      primaryCurrency: "EUR",
-      locale: "it",
-    });
-    expect(monthly.map((b) => b.key)).toEqual(["2026-11", "2026-12"]);
-    expect(monthly[0]?.totalCents).toBe(24500);
-    expect(monthly[0]?.isPeak).toBe(true);
-
     expect(filterExpensesList(records, { q: "coop" })).toHaveLength(1);
     expect(filterExpensesList(records, { merchant: "Migros" })).toHaveLength(1);
     expect(filterExpensesList(records, { category: "Dining" })).toHaveLength(1);
+  });
+
+  it("sums monthly aggregates in the default currency and keeps an empty active month", () => {
+    const monthly = buildMonthlyPeriodSeriesFromAggregates({
+      aggregates: [
+        {
+          monthKey: "2026-11",
+          currency: "CHF",
+          convertedCurrency: "EUR",
+          amountCentsSum: "20000",
+          convertedAmountCentsSum: "19500",
+          convertedCount: "2",
+          rowCount: "2",
+        },
+        {
+          monthKey: "2026-11",
+          currency: "EUR",
+          convertedCurrency: null,
+          amountCentsSum: "5000",
+          convertedAmountCentsSum: "0",
+          convertedCount: "0",
+          rowCount: "1",
+        },
+        {
+          monthKey: "2026-11",
+          currency: "JPY",
+          convertedCurrency: null,
+          amountCentsSum: "1200",
+          convertedAmountCentsSum: "0",
+          convertedCount: "0",
+          rowCount: "1",
+        },
+      ],
+      activeMonth: "2026-12",
+      primaryCurrency: "EUR",
+      locale: "it",
+    });
+
+    expect(monthly).toMatchObject([
+      { key: "2026-11", totalCents: 24_500, count: 3, isPeak: true },
+      { key: "2026-12", totalCents: 0, count: 0, isPeak: false },
+    ]);
   });
 
   it("validates calendar dates and inputs in createManualExpenseSchema", () => {

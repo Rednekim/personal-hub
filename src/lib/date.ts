@@ -84,23 +84,10 @@ export function formatTimeParts(hours: number, minutes: number): string {
   return `${pad2(hours)}:${pad2(minutes)}`;
 }
 
-/**
- * Returns sorted minute options at the given step interval (0..59),
- * preserving an existing off-step selected minute so edits never lose precision.
- */
-export function getMinuteOptions(step = 5, selectedMinute?: number): number[] {
-  const safeStep = step >= 1 && step <= 30 ? Math.floor(step) : 5;
-  const values: number[] = [];
-  for (let m = 0; m < 60; m += safeStep) {
-    values.push(m);
-  }
-  if (
-    selectedMinute !== undefined &&
-    Number.isInteger(selectedMinute) &&
-    selectedMinute >= 0 &&
-    selectedMinute <= 59 &&
-    !values.includes(selectedMinute)
-  ) {
+/** Returns 0 to 55 in steps of five, plus the selected minute when it falls between two steps. */
+export function getMinuteOptions(selectedMinute?: number): number[] {
+  const values = Array.from({ length: 12 }, (_, index) => index * 5);
+  if (selectedMinute !== undefined && !values.includes(selectedMinute)) {
     values.push(selectedMinute);
     values.sort((a, b) => a - b);
   }

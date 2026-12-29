@@ -350,7 +350,6 @@ export function ReminderForm({
               <DatePicker
                 id="sheet-reminder-date"
                 controlSize="lg"
-                required
                 modal
                 value={dueDate}
                 onChange={(nextDate) => {

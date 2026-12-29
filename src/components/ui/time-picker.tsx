@@ -12,16 +12,11 @@ import { cn } from "@/lib/utils";
 
 const HOURS_24 = Array.from({ length: 24 }, (_, hour) => hour);
 
-export interface TimePickerProps extends VariantProps<typeof inputVariants> {
+export interface TimePickerProps extends Pick<VariantProps<typeof inputVariants>, "controlSize"> {
   id?: string;
-  name?: string;
   value: string;
   onChange: (nextTime: string) => void;
-  disabled?: boolean;
-  placeholder?: string;
-  ariaLabel?: string;
   presets?: readonly string[];
-  minuteStep?: number;
   modal?: boolean;
   align?: "start" | "center" | "end";
   className?: string;
@@ -30,16 +25,10 @@ export interface TimePickerProps extends VariantProps<typeof inputVariants> {
 /** Shared controlled 24-hour HH:MM time picker backed by Radix Popover. */
 export function TimePicker({
   id,
-  name,
   value,
   onChange,
-  shape,
   controlSize,
-  disabled = false,
-  placeholder,
-  ariaLabel,
   presets,
-  minuteStep = 5,
   modal = false,
   align = "start",
   className,
@@ -52,10 +41,10 @@ export function TimePicker({
   const parsed = parseTimeParts(value);
   const selectedHour = parsed?.hours;
   const selectedMinute = parsed?.minutes;
-  const minuteOptions = getMinuteOptions(minuteStep, selectedMinute);
+  const minuteOptions = getMinuteOptions(selectedMinute);
   const formattedLabel = parsed
     ? formatTimeParts(parsed.hours, parsed.minutes)
-    : (placeholder ?? t.timePicker.placeholder);
+    : t.timePicker.placeholder;
 
   useEffect(() => {
     if (!open) {
@@ -105,14 +94,10 @@ export function TimePicker({
       modal={modal}
       align={align}
       id={id}
-      name={name}
       value={value}
-      disabled={disabled}
       hasValue={Boolean(parsed)}
       displayLabel={formattedLabel}
-      ariaLabel={ariaLabel}
-      popoverAriaLabel={ariaLabel ?? t.timePicker.placeholder}
-      shape={shape}
+      popoverAriaLabel={t.timePicker.placeholder}
       controlSize={controlSize}
       icon={<Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       presets={presetItems}

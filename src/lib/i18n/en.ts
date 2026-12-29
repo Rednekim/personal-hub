@@ -13,7 +13,6 @@ export const enDictionary = {
     expenses: "Expenses",
     reminders: "Reminders",
     account: "Account",
-    privacy: "Privacy",
     openHub: "Open hub",
     skipToContent: "Skip to main content",
     signOut: "Sign out",
@@ -127,7 +126,6 @@ export const enDictionary = {
   },
   security: {
     loadingSettings: "Loading security settings",
-    title: "Security",
     description: "Updating your password signs out all other devices.",
     passwordTitle: "Change password",
     currentPassword: "Current password",
@@ -142,7 +140,6 @@ export const enDictionary = {
       "Add a password so you can also sign in with your email and enable two-factor authentication.",
     setPasswordButton: "Set password",
     passwordSet: "Password set. You can now sign in with email and password too.",
-    passwordSetError: "Could not set password.",
     connectedAccountsTitle: "Connected sign-in methods",
     connectedAccountsDescription:
       "Link Google to access this account with either Google or your email and password.",

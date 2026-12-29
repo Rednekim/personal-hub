@@ -15,19 +15,18 @@ export interface PickerFieldPreset {
 }
 
 export interface PickerFieldProps
-  extends VariantProps<typeof inputVariants>, Pick<React.AriaAttributes, "aria-describedby"> {
+  extends
+    Pick<VariantProps<typeof inputVariants>, "controlSize">,
+    Pick<React.AriaAttributes, "aria-describedby"> {
   open: boolean;
   onOpenChange: (nextOpen: boolean) => void;
   modal?: boolean;
   align?: "start" | "center" | "end";
   id?: string;
-  name?: string;
   value: string;
-  disabled?: boolean;
   hasValue: boolean;
   displayLabel: string;
   suppressHydrationWarning?: boolean;
-  ariaLabel?: string;
   popoverAriaLabel: string;
   icon: React.ReactNode;
   presets?: readonly PickerFieldPreset[];
@@ -39,23 +38,19 @@ export interface PickerFieldProps
   children: React.ReactNode;
 }
 
-/** Shared Radix Popover trigger, hidden form input, Escape guard, and preset strip for DatePicker and TimePicker. */
+/** Shared Radix Popover trigger, Escape guard, and preset strip for DatePicker and TimePicker. */
 export function PickerField({
   open,
   onOpenChange,
   modal = false,
   align = "start",
   id,
-  name,
   value,
-  disabled = false,
   hasValue,
   displayLabel,
   suppressHydrationWarning = false,
-  ariaLabel,
   popoverAriaLabel,
   icon,
-  shape,
   controlSize,
   presets,
   presetsLayout = "wrap",
@@ -67,7 +62,6 @@ export function PickerField({
   "aria-describedby": describedBy,
 }: PickerFieldProps) {
   const valueId = useId();
-  const descriptionIds = [ariaLabel ? undefined : valueId, describedBy].filter(Boolean).join(" ");
 
   return (
     <Popover open={open} onOpenChange={onOpenChange} modal={modal}>
@@ -75,11 +69,9 @@ export function PickerField({
         <button
           id={id}
           type="button"
-          disabled={disabled}
-          aria-label={ariaLabel ? `${ariaLabel}: ${displayLabel}` : undefined}
-          aria-describedby={descriptionIds || undefined}
+          aria-describedby={describedBy ? `${valueId} ${describedBy}` : valueId}
           className={cn(
-            inputVariants({ shape, controlSize }),
+            inputVariants({ controlSize }),
             "tabular-nums inline-flex items-center justify-between gap-2 text-left font-normal",
             !hasValue && "text-muted-foreground",
             className,
@@ -95,8 +87,6 @@ export function PickerField({
           {icon}
         </button>
       </PopoverTrigger>
-
-      {name ? <input type="hidden" name={name} value={value} /> : null}
 
       <PopoverContent
         align={align}

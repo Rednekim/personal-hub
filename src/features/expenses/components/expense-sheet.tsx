@@ -266,7 +266,6 @@ export function ExpenseSheet({
             <DatePicker
               id="expense-sheet-date"
               controlSize="lg"
-              required
               modal
               value={occurredDate}
               onChange={(nextDate) => {
