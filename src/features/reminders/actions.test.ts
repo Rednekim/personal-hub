@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSessionMock = vi.fn();
@@ -10,16 +12,15 @@ const insertMock = vi.fn(() => ({ values: valuesMock }));
 const deleteReturningMock = vi.fn();
 const deleteWhereMock = vi.fn(() => ({ returning: deleteReturningMock }));
 const deleteMock = vi.fn(() => ({ where: deleteWhereMock }));
-const updateReturningMock = vi.fn();
-const updateWhereMock = vi.fn(() => ({ returning: updateReturningMock }));
+const updateWhereMock = vi.fn();
 const updateSetMock = vi.fn(() => ({ where: updateWhereMock }));
 const updateMock = vi.fn(() => ({ set: updateSetMock }));
 const selectLimitMock = vi.fn();
 const selectWhereResult = vi.fn();
 const selectMock = vi.fn(() => ({
   from: () => ({
-    where: () => {
-      const promise = Promise.resolve(selectWhereResult() ?? []);
+    where: (condition: unknown) => {
+      const promise = Promise.resolve(selectWhereResult(condition) ?? []);
       return Object.assign(promise, {
         limit: () => Promise.resolve(selectLimitMock() ?? []),
       });
@@ -27,6 +28,7 @@ const selectMock = vi.fn(() => ({
   }),
 }));
 const putAttachmentObjectMock = vi.fn();
+const batchMock = vi.fn();
 const deleteAttachmentObjectMock = vi.fn();
 
 vi.mock("next/headers", () => ({
@@ -52,6 +54,7 @@ vi.mock("@/server/db", () => ({
     insert: insertMock,
     delete: deleteMock,
     update: updateMock,
+    batch: batchMock,
   },
 }));
 
@@ -70,6 +73,24 @@ vi.mock("./dispatch", () => ({
   dispatchPendingDueAlerts: vi.fn(),
   dispatchTestNotificationForReminder: vi.fn(),
 }));
+
+function editForm(title: string) {
+  const formData = new FormData();
+  formData.set("id", "rem-1");
+  formData.set("title", title);
+  formData.set("kind", "deadline");
+  formData.set("dueDate", "2027-02-21");
+  formData.set("dueTime", "10:00");
+  formData.set("alertsJson", JSON.stringify([{ offsetValue: 2, offsetUnit: "days" }]));
+  return formData;
+}
+
+const keptAlert = {
+  id: "alert-kept",
+  offsetValue: 2,
+  offsetUnit: "days",
+  triggerAt: new Date("2027-02-19T10:00:00.000Z"),
+};
 
 describe("reminders actions", () => {
   beforeEach(() => {
@@ -205,12 +226,14 @@ describe("reminders actions", () => {
     createForm.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "months" }]));
     createForm.set(
       "attachment",
-      new File([new Uint8Array([37, 80, 68, 70])], "slip.pdf", { type: "application/pdf" }),
+      new File([new Uint8Array([37, 80, 68, 70])], "invoice..pdf", { type: "application/pdf" }),
     );
 
     const created = await createReminderAction(createForm);
     expect(created.ok).toBe(true);
     expect(putAttachmentObjectMock).toHaveBeenCalledTimes(1);
+    // Keys come from ids and the MIME type, so a name like "invoice..pdf" cannot break them.
+    expect(putAttachmentObjectMock.mock.calls[0]?.[0]).toMatch(/^user-1\/[\w-]+\/[\w-]+\.pdf$/);
     expect(revalidatePathMock).toHaveBeenCalledWith("/reminders");
 
     const badUpdateForm = new FormData();
@@ -225,7 +248,8 @@ describe("reminders actions", () => {
       error: "Invalid alert schedule payload.",
     });
 
-    updateReturningMock.mockResolvedValueOnce([{ id: "rem-1" }]);
+    // The first query checks ownership, the second reads the current alerts.
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
     const goodUpdateForm = new FormData();
     goodUpdateForm.set("id", "rem-1");
     goodUpdateForm.set("title", "Updated passport");
@@ -237,6 +261,86 @@ describe("reminders actions", () => {
     goodUpdateForm.set("alertsJson", JSON.stringify([{ offsetValue: 2, offsetUnit: "days" }]));
 
     expect(await updateReminderAction(goodUpdateForm)).toEqual({
+      ok: true,
+      data: { id: "rem-1" },
+    });
+  });
+
+  it("keeps every unchanged alert when only the title is edited", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    selectWhereResult.mockReturnValueOnce([]).mockReturnValueOnce([keptAlert]);
+    const { updateReminderAction } = await import("./actions");
+
+    expect(await updateReminderAction(editForm("Passport (typo fixed)"))).toMatchObject({
+      ok: true,
+    });
+    expect(batchMock.mock.calls[0]?.[0]).toHaveLength(1);
+    expect(deleteMock).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it("removes only the alerts that are no longer in the schedule", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    selectWhereResult
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([keptAlert, { ...keptAlert, id: "alert-old", offsetValue: 5 }]);
+    const { updateReminderAction } = await import("./actions");
+
+    await updateReminderAction(editForm("Passport"));
+
+    const condition = new PgDialect().sqlToQuery(
+      (deleteWhereMock.mock.calls[0] as unknown[])[0] as SQL,
+    );
+    expect(condition.params).toEqual(["alert-old"]);
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when the reminder belongs to someone else", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-2" } });
+    selectLimitMock.mockReturnValueOnce([]);
+    const { updateReminderAction } = await import("./actions");
+
+    expect(await updateReminderAction(editForm("Not mine"))).toEqual({
+      ok: false,
+      error: "Reminder not found.",
+    });
+    const condition = new PgDialect().sqlToQuery(selectWhereResult.mock.calls[0]?.[0] as SQL);
+    expect(condition.params).toEqual(["rem-1", "user-2"]);
+    expect(batchMock).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored file when the reminder batch fails", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    batchMock.mockRejectedValueOnce(new Error("database unavailable"));
+    const { createReminderAction } = await import("./actions");
+
+    const formData = new FormData();
+    formData.set("title", "Passport renewal");
+    formData.set("kind", "one_off");
+    formData.set("dueDate", "2027-02-20");
+    formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
+    formData.set("attachment", new File(["%PDF"], "slip.pdf", { type: "application/pdf" }));
+
+    expect(await createReminderAction(formData)).toEqual({
+      ok: false,
+      error: "Could not save reminder.",
+    });
+    expect(batchMock.mock.calls[0]?.[0]).toHaveLength(3);
+    expect(deleteAttachmentObjectMock).toHaveBeenCalledWith(
+      putAttachmentObjectMock.mock.calls[0]?.[0],
+    );
+  });
+
+  it("still reports a deleted reminder when its file cannot be removed", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectWhereResult.mockReturnValueOnce([{ storageKey: "user-1/rem-1/a.pdf" }]);
+    deleteAttachmentObjectMock.mockRejectedValueOnce(new Error("storage unavailable"));
+    const { deleteReminderAction } = await import("./actions");
+
+    expect(await deleteReminderAction({ id: "rem-1" })).toEqual({
       ok: true,
       data: { id: "rem-1" },
     });

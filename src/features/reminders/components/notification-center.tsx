@@ -192,12 +192,20 @@ export function NotificationCenter({
         return;
       }
 
-      const message =
-        result.data.processed === 0
-          ? t.reminders.noDuePending
-          : `${t.reminders.dispatchedPrefix} ${result.data.processed} ${t.reminders.dueAlertsLabel} (${result.data.emailCount} email, ${result.data.pushCount} push).`;
-      setFeedback(message);
-      toast.success(message);
+      const { processed, failed, emailCount, pushCount } = result.data;
+      if (failed > 0) {
+        const failedMessage = `${t.reminders.alertsNotDelivered}: ${failed}`;
+        setError(failedMessage);
+        toast.error(failedMessage);
+      }
+      if (processed > 0 || failed === 0) {
+        const message =
+          processed === 0
+            ? t.reminders.noDuePending
+            : `${t.reminders.dispatchedPrefix} ${processed} ${t.reminders.dueAlertsLabel} (${emailCount} email, ${pushCount} push).`;
+        setFeedback(message);
+        toast.success(message);
+      }
     } catch {
       const message = t.reminders.dispatchAlertsError;
       setError(message);
@@ -287,10 +295,7 @@ export function NotificationCenter({
                       )}
                       <span className="truncate font-medium text-foreground">{entry.subject}</span>
                     </div>
-                    <span
-                      suppressHydrationWarning
-                      className="tabular-nums shrink-0 text-[13px] text-muted-foreground"
-                    >
+                    <span className="tabular-nums shrink-0 text-[13px] text-muted-foreground">
                       {entry.channel.toUpperCase()} · {entry.mode} ({entry.status}) ·{" "}
                       {localCreated.dateLabel} {localCreated.timeLabel}
                     </span>

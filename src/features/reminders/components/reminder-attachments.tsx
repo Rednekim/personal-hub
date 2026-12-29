@@ -6,8 +6,9 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import { deleteAttachmentAction, uploadAttachmentAction } from "@/features/reminders/actions";
-import { ALLOWED_ATTACHMENT_MIMES } from "@/features/reminders/constants";
+import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "@/features/reminders/constants";
 import type { ReminderView } from "@/features/reminders/queries";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export function ReminderAttachments({
   const { t } = useLocale();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [openPreviews, setOpenPreviews] = useState<Record<string, boolean>>({});
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   async function handleAttachmentUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -41,6 +43,15 @@ export function ReminderAttachments({
     }
     onError(null);
     onStatusMessage(null);
+
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      const message = `${file.name} ${t.reminders.fileTooLarge}`;
+      onError(message);
+      toast.error(message);
+      event.target.value = "";
+      return;
+    }
+
     onBusyChange(true);
 
     try {
@@ -111,6 +122,8 @@ export function ReminderAttachments({
             disabled={busy}
             onChange={handleAttachmentUpload}
             className="sr-only"
+            aria-label={t.reminders.attachImageOrPdf}
+            tabIndex={-1}
           />
           <Button
             type="button"
@@ -161,12 +174,23 @@ export function ReminderAttachments({
                     type="button"
                     aria-label={`${t.reminders.removeAttachment} ${att.filename}`}
                     disabled={busy}
-                    onClick={() => handleDeleteAttachment(att.id)}
-                    className="min-h-8 shrink-0 rounded-full px-2 text-[13px] text-destructive underline-offset-4 hover:underline disabled:opacity-50"
+                    onClick={() => setConfirmingId(att.id)}
+                    className="min-h-11 min-w-11 shrink-0 rounded-full px-2 text-[13px] text-destructive underline-offset-4 hover:underline disabled:opacity-50"
                   >
                     {t.reminders.removeAttachment}
                   </button>
                 </div>
+
+                {confirmingId === att.id ? (
+                  <ConfirmDeleteBanner
+                    prompt={t.reminders.confirmRemoveAttachmentPrompt}
+                    cancelLabel={t.reminders.cancel}
+                    confirmLabel={t.reminders.removeAttachment}
+                    busy={busy}
+                    onCancel={() => setConfirmingId(null)}
+                    onConfirm={() => handleDeleteAttachment(att.id)}
+                  />
+                ) : null}
 
                 <div className="flex flex-wrap items-center gap-2 text-[13px]">
                   {isImage || isPdf ? (

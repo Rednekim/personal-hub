@@ -5,6 +5,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Attachments and statements allow 10 MB; the extra MB covers the multipart encoding.
+    serverActions: { bodySizeLimit: "11mb" },
+  },
 };
 
 initOpenNextCloudflareForDev();

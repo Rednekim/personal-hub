@@ -21,4 +21,19 @@ export const ALLOWED_ATTACHMENT_MIMES = [
   "application/pdf",
 ] as const;
 
+export type AttachmentMime = (typeof ALLOWED_ATTACHMENT_MIMES)[number];
+
+/** Type guard for validating an uploaded file's MIME type. */
+export function isAttachmentMime(value: string): value is AttachmentMime {
+  return (ALLOWED_ATTACHMENT_MIMES as readonly string[]).includes(value);
+}
+
+/** File extension used in storage keys, so keys never contain the user's file name. */
+export const ATTACHMENT_EXTENSIONS: Record<AttachmentMime, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;

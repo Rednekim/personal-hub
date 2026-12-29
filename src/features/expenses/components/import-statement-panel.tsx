@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-field";
 import { type ImportOutcome, importStatementAction } from "@/features/expenses/actions";
+import { MAX_STATEMENT_BYTES } from "@/features/expenses/constants";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,15 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
   async function processFile(file: File) {
     setError(null);
     setOutcome(null);
+
+    if (file.size > MAX_STATEMENT_BYTES) {
+      setError(`${file.name} ${t.expenses.fileTooLarge}`);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
     setBusy(true);
 
     try {

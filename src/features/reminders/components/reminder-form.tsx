@@ -357,6 +357,7 @@ export function ReminderForm({
           attachmentInputRef={attachmentInputRef}
           selectedFilename={selectedFilename}
           onSelectedFilenameChange={setSelectedFilename}
+          onFileError={setError}
         />
 
         <FormError message={error} />

@@ -1,11 +1,14 @@
+import { logger } from "@/server/logger";
 import type { EmailAttachment } from "@/server/notifications/email";
 import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
 
-import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "./constants";
+import { type AttachmentMime, isAttachmentMime, MAX_ATTACHMENT_BYTES } from "./constants";
 import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-schedule";
+import { PUSH_PREVIEW_ENDPOINT_PREFIX } from "./lib/push-device";
 import { type CreateReminderInput, createReminderInputSchema } from "./schemas";
 
-const DEFAULT_DISPATCH_CONCURRENCY = 5;
+/** An alert still failing this long after its first failed attempt is closed. */
+const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export class ReminderValidationError extends Error {
   constructor(message: string) {
@@ -55,10 +58,9 @@ export function validateAttachmentMetadata(params: {
   filename: string;
   contentType: string;
   sizeBytes: number;
-}): { filename: string; contentType: string; sizeBytes: number } {
+}): { filename: string; contentType: AttachmentMime; sizeBytes: number } {
   const cleanName = params.filename.trim() || "attachment";
-  const allowedSet = new Set<string>(ALLOWED_ATTACHMENT_MIMES);
-  if (!allowedSet.has(params.contentType)) {
+  if (!isAttachmentMime(params.contentType)) {
     throw new ReminderValidationError(
       "Unsupported file type. Upload a JPEG, PNG, WebP image or a PDF document.",
     );
@@ -104,13 +106,13 @@ export interface ReminderDeliveryItem {
   notifyPush: boolean;
   pushEndpoints: string[];
   isTest?: boolean;
-  attachments?: EmailAttachment[];
-  skippedAttachmentNames?: string[];
   loadAttachments?: () => Promise<LoadedEmailAttachments>;
 }
 
 export interface DueAlertRecord extends ReminderDeliveryItem {
   alertId: string;
+  /** When an earlier run first failed to deliver it. */
+  firstFailedAt?: Date;
 }
 
 export interface DeliveryDependencies {
@@ -125,20 +127,46 @@ export interface DeliveryDependencies {
   }) => Promise<{ mode: "live" | "preview"; status: "sent" | "logged" | "failed" }>;
   sendPush: (
     endpoint: string,
-  ) => Promise<{ mode: "live" | "preview"; status: "sent" | "logged" | "failed" }>;
-  recordLogs?: (entries: NotificationLogEntry[]) => Promise<void>;
-  recordLog?: (entry: NotificationLogEntry) => Promise<void>;
+  ) => Promise<{ mode: "live" | "preview"; status: "sent" | "logged" | "failed" | "gone" }>;
+}
+
+export interface DeliveryResult {
+  logs: NotificationLogEntry[];
+  /** Subscriptions the push service no longer knows. */
+  goneEndpoints: string[];
+  /** Successful sends only. */
+  emailCount: number;
+  pushCount: number;
+  /** True when no enabled channel needs another attempt. */
+  complete: boolean;
 }
 
 export interface DispatchDependencies extends DeliveryDependencies {
-  markAlertSent: (alertId: string, sentAt: Date) => Promise<void>;
+  /** Writes the log rows and, when sentAt is set, closes the alert, in one transaction. */
+  saveOutcome: (
+    alertId: string,
+    logs: NotificationLogEntry[],
+    sentAt: Date | null,
+  ) => Promise<void>;
 }
 
-/** Delivers a single reminder notification (scheduled or test) across enabled email and push channels. */
+export interface DispatchSummary {
+  processed: number;
+  failed: number;
+  emailCount: number;
+  pushCount: number;
+}
+
+/** Endpoints that reach a real browser, unlike the in-app preview placeholders. */
+export function deviceEndpoints(endpoints: string[]): string[] {
+  return endpoints.filter((endpoint) => !endpoint.startsWith(PUSH_PREVIEW_ENDPOINT_PREFIX));
+}
+
+/** Delivers one notification (scheduled or test) across its enabled channels. Saves nothing. */
 export async function deliverReminderNotification(
   item: ReminderDeliveryItem,
   deps: DeliveryDependencies,
-): Promise<{ emailCount: number; pushCount: number }> {
+): Promise<DeliveryResult> {
   const dueIso = item.dueAt.toISOString().slice(0, 10);
   const subject = item.isTest
     ? `Test alert: ${item.reminderTitle}`
@@ -150,19 +178,23 @@ export async function deliverReminderNotification(
     : `${item.reminderTitle} is due on ${dueIso} (${item.alertLabel}).${
         item.reminderNotes ? ` ${item.reminderNotes}` : ""
       }`;
-
-  const logEntries: NotificationLogEntry[] = [];
-  let emailCount = 0;
-  let pushCount = 0;
+  const logBase = {
+    userId: item.userId,
+    reminderId: item.reminderId,
+    alertId: item.alertId,
+    subject,
+    bodyPreview,
+  };
+  const result: DeliveryResult = {
+    logs: [],
+    goneEndpoints: [],
+    emailCount: 0,
+    pushCount: 0,
+    complete: true,
+  };
 
   if (item.notifyEmail) {
-    const loaded = item.loadAttachments
-      ? await item.loadAttachments()
-      : {
-          attachments: item.attachments,
-          skippedFilenames: item.skippedAttachmentNames,
-        };
-
+    const loaded = await item.loadAttachments?.();
     const rendered = renderReminderEmail({
       title: item.reminderTitle,
       dueDate: dueIso,
@@ -170,133 +202,168 @@ export async function deliverReminderNotification(
       notes: item.reminderNotes,
       appUrl: deps.appUrl,
       isTest: item.isTest,
-      attachedFilenames: loaded.attachments?.map((attachment) => attachment.filename),
-      skippedFilenames: loaded.skippedFilenames,
+      attachedFilenames: loaded?.attachments.map((attachment) => attachment.filename),
+      skippedFilenames: loaded?.skippedFilenames,
     });
 
-    const emailOutcome = await deps.sendEmail({
+    const outcome = await deps.sendEmail({
       to: item.userEmail,
       subject,
       text: rendered.text,
       html: rendered.html,
-      attachments: loaded.attachments,
+      attachments: loaded?.attachments,
       ...(item.alertId ? { idempotencyKey: `reminder-alert/${item.alertId}` } : {}),
     });
 
-    logEntries.push({
-      userId: item.userId,
-      reminderId: item.reminderId,
-      alertId: item.alertId,
+    result.logs.push({
+      ...logBase,
       channel: "email",
-      mode: emailOutcome.mode,
-      status: emailOutcome.status,
+      mode: outcome.mode,
+      status: outcome.status,
       recipient: item.userEmail,
-      subject,
-      bodyPreview,
     });
-    emailCount += 1;
+    if (outcome.status === "failed") {
+      result.complete = false;
+    } else {
+      result.emailCount = 1;
+    }
   }
 
   if (item.notifyPush) {
-    const endpoints =
+    // Preview placeholders never accept a push, so they only count when there is no real device.
+    const devices = deviceEndpoints(item.pushEndpoints);
+    const placeholders =
       item.pushEndpoints.length > 0 ? item.pushEndpoints : ["in-app://browser-push-preview"];
+    const targets = devices.length > 0 ? devices : placeholders;
 
-    const pushResults = await Promise.allSettled(
-      endpoints.map(async (endpoint) => {
-        const isSyntheticPreview = endpoint.startsWith("in-app://");
-        const pushOutcome = isSyntheticPreview
-          ? { mode: "preview" as const, status: "logged" as const }
-          : await deps.sendPush(endpoint);
-        return pushOutcome;
+    const outcomes = await Promise.all(
+      targets.map(async (endpoint) => {
+        if (devices.length === 0) {
+          return { endpoint, mode: "preview" as const, status: "logged" as const };
+        }
+        try {
+          return { endpoint, ...(await deps.sendPush(endpoint)) };
+        } catch {
+          return { endpoint, mode: "live" as const, status: "failed" as const };
+        }
       }),
     );
 
-    for (const [index, endpoint] of endpoints.entries()) {
-      const result = pushResults[index];
-      const isSyntheticPreview = endpoint.startsWith("in-app://");
-      const pushOutcome =
-        result?.status === "fulfilled"
-          ? result.value
-          : { mode: "live" as const, status: "failed" as const };
-
+    for (const { endpoint, mode, status } of outcomes) {
       let recipient = "Browser push preview";
-      if (!isSyntheticPreview) {
+      if (!endpoint.startsWith("in-app://")) {
         try {
           recipient = new URL(endpoint).host;
         } catch {
           recipient = "Unknown push host";
         }
       }
-
-      logEntries.push({
-        userId: item.userId,
-        reminderId: item.reminderId,
-        alertId: item.alertId,
-        channel: "push",
-        mode: pushOutcome.mode,
-        status: pushOutcome.status,
-        recipient,
-        subject,
-        bodyPreview,
-      });
-      pushCount += 1;
-    }
-  }
-
-  if (logEntries.length > 0) {
-    if (deps.recordLogs) {
-      await deps.recordLogs(logEntries);
-    } else if (deps.recordLog) {
-      for (const entry of logEntries) {
-        await deps.recordLog(entry);
+      if (status === "gone") {
+        result.goneEndpoints.push(endpoint);
+      } else if (status !== "failed") {
+        result.pushCount += 1;
       }
+      result.logs.push({
+        ...logBase,
+        channel: "push",
+        mode,
+        status: status === "gone" ? "failed" : status,
+        recipient,
+      });
+    }
+
+    // Done once one device accepted it, or when every device turned out to be gone.
+    if (result.pushCount === 0 && result.goneEndpoints.length < outcomes.length) {
+      result.complete = false;
     }
   }
 
-  return { emailCount, pushCount };
+  return result;
 }
 
-/** Dispatches a batch of due alerts with bounded concurrency and marks each alert sent immediately. */
+/** Log row for an alert whose delivery threw, so the next runs hold it back for a while. */
+function failedAttemptLog(item: DueAlertRecord): NotificationLogEntry {
+  return {
+    userId: item.userId,
+    reminderId: item.reminderId,
+    alertId: item.alertId,
+    channel: item.notifyEmail ? "email" : "push",
+    mode: "live",
+    status: "failed",
+    recipient: item.notifyEmail ? item.userEmail : "Unknown push host",
+    subject: `Reminder: ${item.reminderTitle} (${item.alertLabel})`,
+    bodyPreview: "Delivery stopped with an error.",
+  };
+}
+
+/**
+ * Delivers due alerts with bounded concurrency. One failing alert never stops the others.
+ * An alert is closed when every channel is done, or after 24 hours of failed attempts.
+ */
 export async function dispatchDueAlertsBatch(
   alerts: DueAlertRecord[],
   deps: DispatchDependencies,
-  now: Date = new Date(),
-  concurrency: number = DEFAULT_DISPATCH_CONCURRENCY,
-): Promise<{ processed: number; emailCount: number; pushCount: number }> {
-  if (alerts.length === 0) {
-    return { processed: 0, emailCount: 0, pushCount: 0 };
+  now: Date,
+  concurrency: number,
+): Promise<DispatchSummary & { goneEndpoints: string[] }> {
+  const summary = { processed: 0, failed: 0, emailCount: 0, pushCount: 0 };
+  const goneEndpoints = new Set<string>();
+  const gaveUpAlertIds: string[] = [];
+  const queue = alerts.values();
+
+  async function dispatchOne(item: DueAlertRecord): Promise<void> {
+    let result: DeliveryResult;
+    try {
+      result = await deliverReminderNotification(item, deps);
+    } catch (error) {
+      logger.error("reminders.alert_failed", { error, alertId: item.alertId });
+      result = {
+        logs: [failedAttemptLog(item)],
+        goneEndpoints: [],
+        emailCount: 0,
+        pushCount: 0,
+        complete: false,
+      };
+    }
+
+    for (const endpoint of result.goneEndpoints) {
+      goneEndpoints.add(endpoint);
+    }
+    summary.emailCount += result.emailCount;
+    summary.pushCount += result.pushCount;
+    summary[result.complete ? "processed" : "failed"] += 1;
+
+    const gaveUp =
+      !result.complete &&
+      item.firstFailedAt !== undefined &&
+      now.getTime() - item.firstFailedAt.getTime() > GIVE_UP_AFTER_MS;
+    if (gaveUp) {
+      gaveUpAlertIds.push(item.alertId);
+    }
+
+    try {
+      await deps.saveOutcome(item.alertId, result.logs, result.complete || gaveUp ? now : null);
+    } catch (error) {
+      // The next run tries again; the email idempotency key prevents a second email.
+      logger.error("reminders.alert_save_failed", { error, alertId: item.alertId });
+    }
   }
 
-  let processed = 0;
-  let emailCount = 0;
-  let pushCount = 0;
-  let cursor = 0;
-
-  const workerCount = Math.max(1, Math.min(concurrency, alerts.length));
-  const workerResults = await Promise.allSettled(
-    Array.from({ length: workerCount }, async () => {
-      while (cursor < alerts.length) {
-        const idx = cursor;
-        cursor += 1;
-        const item = alerts[idx];
-        if (!item) {
-          break;
-        }
-        const outcome = await deliverReminderNotification(item, deps);
-        await deps.markAlertSent(item.alertId, now);
-        processed += 1;
-        emailCount += outcome.emailCount;
-        pushCount += outcome.pushCount;
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, alerts.length) }, async () => {
+      for (const item of queue) {
+        await dispatchOne(item);
       }
     }),
   );
 
-  const firstFailure = workerResults.find(
-    (result): result is PromiseRejectedResult => result.status === "rejected",
-  );
-  if (firstFailure) {
-    throw firstFailure.reason;
+  // One report per run: each one is an outgoing request that the run's budget does not count.
+  if (gaveUpAlertIds.length > 0) {
+    logger.error("reminders.alert_gave_up", {
+      error: new Error("Reminder alerts were not delivered after 24 hours of retries."),
+      alertIds: gaveUpAlertIds,
+    });
   }
 
-  return { processed, emailCount, pushCount };
+  return { ...summary, goneEndpoints: [...goneEndpoints] };
 }

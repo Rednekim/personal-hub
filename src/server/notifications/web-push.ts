@@ -7,7 +7,8 @@ const vapidKeyCache = new Map<string, Promise<CryptoKey>>();
 
 export interface PushDeliveryOutcome {
   mode: "live" | "preview";
-  status: "sent" | "logged" | "failed";
+  /** "gone" means the subscription no longer exists and should be deleted. */
+  status: "sent" | "logged" | "failed" | "gone";
 }
 
 function getVapidSigningKey(
@@ -110,12 +111,13 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
       logger.warn("notifications.push_http_error", {
         status: response.status,
       });
-      return { mode: "live", status: "failed" };
+      const gone = response.status === 404 || response.status === 410;
+      return { mode: "live", status: gone ? "gone" : "failed" };
     }
 
     return { mode: "live", status: "sent" };
   } catch (error) {
-    logger.error("notifications.push_failed", { error });
+    logger.warn("notifications.push_failed", { error });
     return { mode: "live", status: "failed" };
   }
 }

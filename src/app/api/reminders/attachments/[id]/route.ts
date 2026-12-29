@@ -20,6 +20,16 @@ function etagMatches(ifNoneMatchHeader: string | null, currentEtag: string | und
   });
 }
 
+/** Builds a Content-Disposition value with an ASCII fallback and the UTF-8 name (RFC 6266). */
+function contentDisposition(type: "inline" | "attachment", filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
@@ -64,14 +74,13 @@ export async function GET(
 
   const url = new URL(request.url);
   const download = url.searchParams.get("download") === "1";
-  const safeName = record.filename.replace(/["\\\r\n]/g, "_");
   const disposition = download ? "attachment" : "inline";
 
   return new Response(stream.body, {
     status: 200,
     headers: {
       "Content-Type": record.contentType,
-      "Content-Disposition": `${disposition}; filename="${safeName}"`,
+      "Content-Disposition": contentDisposition(disposition, record.filename),
       "Content-Length": String(stream.size ?? record.sizeBytes),
       ...(stream.etag ? { ETag: stream.etag } : {}),
       "X-Content-Type-Options": "nosniff",

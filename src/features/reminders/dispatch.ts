@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 
 import { env } from "@/lib/env";
 import { db } from "@/server/db";
@@ -17,7 +17,9 @@ import { getAttachmentObject } from "@/server/storage/attachments";
 
 import {
   deliverReminderNotification,
+  deviceEndpoints,
   dispatchDueAlertsBatch,
+  type DispatchSummary,
   type DueAlertRecord,
   type NotificationLogEntry,
 } from "./service";
@@ -25,11 +27,23 @@ import {
 /** Cap total raw email attachment bytes to stay well below Resend's 40 MB encoded limit and Worker memory. */
 export const MAX_EMAIL_ATTACHMENTS_BYTES = 15 * 1024 * 1024;
 
-/** Maximum due alerts processed per cron tick to stay well within Worker CPU and memory budgets. */
-export const MAX_DUE_ALERTS_PER_RUN = 50;
+/** Maximum due alerts per cron tick, within Worker CPU and memory budgets. */
+export const MAX_DUE_ALERTS_PER_RUN = 10;
 
 /** Maximum concurrent reminder deliveries in flight at once. */
-export const DISPATCH_CONCURRENCY = 5;
+export const DISPATCH_CONCURRENCY = 2;
+
+/**
+ * Cloudflare Free allows 50 external requests per run. The rest of that is left for the
+ * session and page render when the run comes from the "Send due alerts now" button.
+ */
+const REQUEST_BUDGET_PER_RUN = 40;
+
+/** Four reads and one delete of gone devices. */
+const FIXED_REQUESTS_PER_RUN = 5;
+
+/** An alert with a failed attempt this recent waits, so it cannot crowd out newer ones. */
+const RETRY_DELAY_MS = 60 * 60 * 1000;
 
 interface AttachmentMetadataRow {
   storageKey: string;
@@ -56,7 +70,14 @@ export async function loadEmailAttachments(rows: AttachmentMetadataRow[]): Promi
     estimatedBytes += row.sizeBytes;
   }
 
-  const fetched = await Promise.all(eligibleRows.map((row) => getAttachmentObject(row.storageKey)));
+  const fetched = await Promise.all(
+    eligibleRows.map((row) =>
+      getAttachmentObject(row.storageKey).catch((error: unknown) => {
+        logger.warn("reminders.attachment_load_failed", { error });
+        return null;
+      }),
+    ),
+  );
 
   const attachments: EmailAttachment[] = [];
   let actualTotalBytes = 0;
@@ -78,37 +99,73 @@ export async function loadEmailAttachments(rows: AttachmentMetadataRow[]): Promi
   return { attachments, skippedFilenames };
 }
 
-async function recordNotificationLogs(entries: NotificationLogEntry[]): Promise<void> {
-  if (entries.length === 0) {
-    return;
-  }
-  await db.insert(notificationLog).values(
-    entries.map((entry) => ({
-      id: crypto.randomUUID(),
-      userId: entry.userId,
-      reminderId: entry.reminderId,
-      alertId: entry.alertId,
-      channel: entry.channel,
-      mode: entry.mode,
-      status: entry.status,
-      recipient: entry.recipient,
-      subject: entry.subject,
-      bodyPreview: entry.bodyPreview,
-    })),
-  );
+function insertNotificationLogs(entries: NotificationLogEntry[]) {
+  return db
+    .insert(notificationLog)
+    .values(entries.map((entry) => ({ id: crypto.randomUUID(), ...entry })));
 }
 
-/** Dispatches up to 50 pending due reminder alerts (optionally scoped to one user) and records logs. */
+/** Writes an alert's log rows and, when it is finished, its sentAt in one transaction. */
+async function saveAlertOutcome(
+  alertId: string,
+  logs: NotificationLogEntry[],
+  sentAt: Date | null,
+): Promise<void> {
+  const [first, ...rest] = [
+    ...(logs.length > 0 ? [insertNotificationLogs(logs)] : []),
+    ...(sentAt
+      ? [db.update(reminderAlert).set({ sentAt }).where(eq(reminderAlert.id, alertId))]
+      : []),
+  ];
+  if (first) {
+    await db.batch([first, ...rest]);
+  }
+}
+
+async function removeGoneSubscriptions(endpoints: string[]): Promise<void> {
+  if (endpoints.length === 0) {
+    return;
+  }
+  try {
+    await db.delete(pushSubscription).where(inArray(pushSubscription.endpoint, endpoints));
+  } catch (error) {
+    logger.error("reminders.push_cleanup_failed", { error });
+  }
+}
+
+/** Takes alerts in order while the run stays within its request budget, and at least one. */
+function takeWithinBudget(alerts: DueAlertRecord[]): DueAlertRecord[] {
+  let requests = FIXED_REQUESTS_PER_RUN;
+  const taken: DueAlertRecord[] = [];
+  for (const alert of alerts) {
+    const email = alert.notifyEmail ? 1 : 0;
+    const pushes = alert.notifyPush ? deviceEndpoints(alert.pushEndpoints).length : 0;
+    requests += email + pushes + 1;
+    if (taken.length > 0 && requests > REQUEST_BUDGET_PER_RUN) {
+      break;
+    }
+    taken.push(alert);
+  }
+  return taken;
+}
+
+/** Dispatches pending due reminder alerts (optionally scoped to one user) and records logs. */
 export async function dispatchPendingDueAlerts(options?: {
   userId?: string;
   now?: Date;
-}): Promise<{ processed: number; emailCount: number; pushCount: number }> {
+}): Promise<DispatchSummary> {
   const now = options?.now ?? new Date();
 
+  const recentFailure = sql`not exists (select 1 from ${notificationLog} where ${and(
+    eq(notificationLog.alertId, reminderAlert.id),
+    eq(notificationLog.status, "failed"),
+    gt(notificationLog.createdAt, new Date(now.getTime() - RETRY_DELAY_MS)),
+  )})`;
   const whereClauses = [
     isNull(reminderAlert.sentAt),
     lte(reminderAlert.triggerAt, now),
     eq(reminder.status, "active"),
+    recentFailure,
   ];
   if (options?.userId) {
     whereClauses.push(eq(reminder.userId, options.userId));
@@ -135,15 +192,16 @@ export async function dispatchPendingDueAlerts(options?: {
     .limit(MAX_DUE_ALERTS_PER_RUN);
 
   if (rows.length === 0) {
-    return { processed: 0, emailCount: 0, pushCount: 0 };
+    return { processed: 0, failed: 0, emailCount: 0, pushCount: 0 };
   }
 
   const userIds = Array.from(new Set(rows.map((r) => r.userId)));
+  const alertIds = rows.map((r) => r.alertId);
   const emailReminderIds = Array.from(
     new Set(rows.filter((r) => r.notifyEmail).map((r) => r.reminderId)),
   );
 
-  const [subs, attachmentRows] = await Promise.all([
+  const [subs, attachmentRows, historyRows] = await Promise.all([
     db
       .select({
         userId: pushSubscription.userId,
@@ -163,6 +221,15 @@ export async function dispatchPendingDueAlerts(options?: {
           .from(reminderAttachment)
           .where(inArray(reminderAttachment.reminderId, emailReminderIds))
       : Promise.resolve([]),
+    db
+      .select({
+        alertId: notificationLog.alertId,
+        channel: notificationLog.channel,
+        status: notificationLog.status,
+        createdAt: notificationLog.createdAt,
+      })
+      .from(notificationLog)
+      .where(inArray(notificationLog.alertId, alertIds)),
   ]);
 
   const endpointsByUser = new Map<string, string[]>();
@@ -179,31 +246,40 @@ export async function dispatchPendingDueAlerts(options?: {
     metaByReminder.set(att.reminderId, list);
   }
 
-  const batch: DueAlertRecord[] = rows.map((row) => {
+  // A channel that already went out on an earlier run is not sent again.
+  const delivered = new Set<string>();
+  const firstFailedAt = new Map<string | null, Date>();
+  for (const row of historyRows) {
+    if (row.status !== "failed") {
+      delivered.add(`${row.alertId}:${row.channel}`);
+    } else if (row.createdAt < (firstFailedAt.get(row.alertId) ?? now)) {
+      firstFailedAt.set(row.alertId, row.createdAt);
+    }
+  }
+  const candidates: DueAlertRecord[] = rows.map((row) => {
     const attachmentMeta = metaByReminder.get(row.reminderId);
     return {
       ...row,
+      firstFailedAt: firstFailedAt.get(row.alertId),
+      notifyEmail: row.notifyEmail && !delivered.has(`${row.alertId}:email`),
+      notifyPush: row.notifyPush && !delivered.has(`${row.alertId}:push`),
       pushEndpoints: endpointsByUser.get(row.userId) ?? [],
-      ...(row.notifyEmail && attachmentMeta && attachmentMeta.length > 0
-        ? { loadAttachments: () => loadEmailAttachments(attachmentMeta) }
-        : {}),
+      ...(attachmentMeta ? { loadAttachments: () => loadEmailAttachments(attachmentMeta) } : {}),
     };
   });
 
-  const summary = await dispatchDueAlertsBatch(
-    batch,
+  const { goneEndpoints, ...summary } = await dispatchDueAlertsBatch(
+    takeWithinBudget(candidates),
     {
       appUrl: env.NEXT_PUBLIC_APP_URL,
       sendEmail: sendReminderEmail,
       sendPush: sendTickleWebPush,
-      recordLogs: recordNotificationLogs,
-      markAlertSent: async (alertId, sentAt) => {
-        await db.update(reminderAlert).set({ sentAt }).where(eq(reminderAlert.id, alertId));
-      },
+      saveOutcome: saveAlertOutcome,
     },
     now,
     DISPATCH_CONCURRENCY,
   );
+  await removeGoneSubscriptions(goneEndpoints);
 
   logger.info("reminders.due_alerts_dispatched", summary);
   return summary;
@@ -251,7 +327,7 @@ export async function dispatchTestNotificationForReminder(params: {
       : Promise.resolve([]),
   ]);
 
-  return deliverReminderNotification(
+  const { logs, goneEndpoints, emailCount, pushCount } = await deliverReminderNotification(
     {
       alertId: null,
       reminderId: target.id,
@@ -265,7 +341,7 @@ export async function dispatchTestNotificationForReminder(params: {
       notifyPush: target.notifyPush,
       pushEndpoints: subs.map((s) => s.endpoint),
       isTest: true,
-      ...(target.notifyEmail && attachmentRows.length > 0
+      ...(attachmentRows.length > 0
         ? { loadAttachments: () => loadEmailAttachments(attachmentRows) }
         : {}),
     },
@@ -273,7 +349,12 @@ export async function dispatchTestNotificationForReminder(params: {
       appUrl: env.NEXT_PUBLIC_APP_URL,
       sendEmail: sendReminderEmail,
       sendPush: sendTickleWebPush,
-      recordLogs: recordNotificationLogs,
     },
   );
+  if (logs.length > 0) {
+    await insertNotificationLogs(logs);
+  }
+  await removeGoneSubscriptions(goneEndpoints);
+
+  return { emailCount, pushCount };
 }
