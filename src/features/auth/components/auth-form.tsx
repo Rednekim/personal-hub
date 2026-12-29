@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TurnstileWidget } from "@/features/auth/components/turnstile-widget";
 import { authClient } from "@/features/auth/lib/auth-client";
-import { signInSchema, signUpSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
 
 interface AuthFormProps {
@@ -74,14 +73,23 @@ export function AuthForm({
         ? { headers: { "x-captcha-response": captchaToken } }
         : undefined;
 
+    // Zod loads on the first submit. `pending` is set first, so a second submit cannot start.
+    setPending(true);
+    const schemas = await import("@/features/auth/schemas").catch(() => null);
+    if (!schemas) {
+      setPending(false);
+      setError(mode === "sign-up" ? t.auth.couldNotCreate : t.auth.couldNotSignIn);
+      return;
+    }
+
     if (mode === "sign-up") {
-      const parsed = signUpSchema.safeParse({ name, email, password });
+      const parsed = schemas.signUpSchema.safeParse({ name, email, password });
       if (!parsed.success) {
+        setPending(false);
         setError(parsed.error.issues[0]?.message ?? t.auth.invalidSignUp);
         return;
       }
 
-      setPending(true);
       const result = await authClient.signUp.email({
         name: parsed.data.name,
         email: parsed.data.email,
@@ -102,13 +110,13 @@ export function AuthForm({
       return;
     }
 
-    const parsed = signInSchema.safeParse({ email, password });
+    const parsed = schemas.signInSchema.safeParse({ email, password });
     if (!parsed.success) {
+      setPending(false);
       setError(parsed.error.issues[0]?.message ?? t.auth.invalidCredentials);
       return;
     }
 
-    setPending(true);
     const result = await authClient.signIn.email({
       email: parsed.data.email,
       password: parsed.data.password,

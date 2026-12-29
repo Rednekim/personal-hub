@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  backupCodeSchema,
-  changePasswordSchema,
-  setPasswordSchema,
-  totpCodeSchema,
-} from "./schemas";
+import { changePasswordSchema, setPasswordSchema, totpCodeSchema } from "./schemas";
 
 describe("auth security schemas", () => {
   it("accepts a matching password change with at least 8 characters", () => {
@@ -49,10 +44,5 @@ describe("auth security schemas", () => {
     expect(totpCodeSchema.safeParse(" 123456 ").success).toBe(true);
     expect(totpCodeSchema.safeParse("12345").success).toBe(false);
     expect(totpCodeSchema.safeParse("abcdef").success).toBe(false);
-  });
-
-  it("validates backup code length bounds", () => {
-    expect(backupCodeSchema.safeParse("abcd1234").success).toBe(true);
-    expect(backupCodeSchema.safeParse("abc").success).toBe(false);
   });
 });

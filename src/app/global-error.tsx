@@ -1,10 +1,10 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import { captureConsentedException } from "@/features/privacy/lib/sentry-consent";
 import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   const locale = useSyncExternalStore(EMPTY_SUBSCRIBE, readDocumentLocale, () => DEFAULT_LOCALE);
 
   useEffect(() => {
-    Sentry.captureException(error);
+    void captureConsentedException(error);
   }, [error]);
 
   const copy = ERROR_COPY[locale];

@@ -2,15 +2,22 @@
 
 import type { VariantProps } from "class-variance-authority";
 import { Calendar as CalendarIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { enGB, it } from "react-day-picker/locale";
 
-import { Calendar } from "@/components/ui/calendar";
 import type { inputVariants } from "@/components/ui/input";
 import { PickerField } from "@/components/ui/picker-field";
+import { Skeleton } from "@/components/ui/skeleton";
 import { parseLocalIsoDate, toLocalIsoDate } from "@/lib/date";
 import { formatIsoDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+
+// react-day-picker and date-fns load when the popover first opens. The placeholder matches the
+// size of a five-week month, so the popover keeps its width and barely moves when it arrives.
+const Calendar = dynamic(() => import("@/components/ui/calendar").then((mod) => mod.Calendar), {
+  ssr: false,
+  loading: () => <Skeleton className="m-3 h-[286px] w-[280px] sm:h-[266px] sm:w-[252px]" />,
+});
 
 export interface DatePickerPreset {
   label: string;
@@ -62,7 +69,6 @@ export function DatePicker({
     };
   });
 
-  const dayPickerLocale = locale === "it" ? it : enGB;
   const formattedLabel = selectedDate
     ? formatIsoDate(value, locale)
     : (placeholder ?? t.datePicker.placeholder);
@@ -116,7 +122,7 @@ export function DatePicker({
     >
       <Calendar
         mode="single"
-        locale={dayPickerLocale}
+        language={locale}
         captionLayout="dropdown"
         startMonth={yearBounds.startMonth}
         endMonth={yearBounds.endMonth}

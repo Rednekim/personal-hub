@@ -3,6 +3,6 @@ import {
   syncClientSentryWithConsent,
 } from "@/features/privacy/lib/sentry-consent";
 
-syncClientSentryWithConsent();
+void syncClientSentryWithConsent();
 
 export const onRouterTransitionStart = captureConsentedRouterTransitionStart;

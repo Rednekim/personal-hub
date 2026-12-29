@@ -28,10 +28,10 @@ export function loadAndInitCookieConsent(locale: AppLocale): Promise<CookieConse
             default: locale,
           },
           onConsent: () => {
-            syncClientSentryWithConsent();
+            void syncClientSentryWithConsent();
           },
           onChange: () => {
-            syncClientSentryWithConsent();
+            void syncClientSentryWithConsent();
           },
         });
         await CookieConsent.setLanguage(locale, true);

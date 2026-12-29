@@ -13,7 +13,7 @@ import { AccountSummarySkeleton } from "@/features/account/components/account-su
 import { AccountTabs } from "@/features/account/components/account-tabs";
 import { CurrencySwitcher } from "@/features/account/components/currency-switcher";
 import { AuthForm } from "@/features/auth/components/auth-form";
-import { SecurityControls } from "@/features/auth/components/security-controls";
+import { SecurityControlsLazy } from "@/features/auth/components/security-controls-lazy";
 import { resolveSignedOutSubtitle } from "@/features/auth/lib/redirect-context";
 import { normalizeCurrency } from "@/lib/currency";
 import { env } from "@/lib/env";
@@ -185,7 +185,7 @@ async function AccountContent({
   );
 
   const securityPanel = (
-    <SecurityControls
+    <SecurityControlsLazy
       hasPassword={hasPassword}
       hasGoogle={hasGoogle}
       googleEnabled={isGoogleAuthConfigured}

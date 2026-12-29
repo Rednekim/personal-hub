@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -21,7 +20,6 @@ interface PasswordCardProps {
 
 /** Unified Set Password / Change Password security card sharing one confirmation grid. */
 export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: PasswordCardProps) {
-  const router = useRouter();
   const { t } = useLocale();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -57,7 +55,6 @@ export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: 
       setConfirmPassword("");
       onPasswordSet();
       toast.success(t.security.passwordSet);
-      router.refresh();
       return;
     }
 

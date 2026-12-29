@@ -3,10 +3,15 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type * as React from "react";
 import { type ChevronProps, DayPicker } from "react-day-picker";
+import { enGB, it } from "react-day-picker/locale";
 
+import type { AppLocale } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker>;
+export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
+  /** App language. The matching date locale stays in this lazy chunk. */
+  language: AppLocale;
+};
 
 function CalendarChevron({ orientation, className }: ChevronProps) {
   if (orientation === "left") {
@@ -30,10 +35,12 @@ export function Calendar({
   classNames,
   components,
   showOutsideDays = true,
+  language,
   ...props
 }: CalendarProps) {
   return (
     <DayPicker
+      locale={language === "it" ? it : enGB}
       showOutsideDays={showOutsideDays}
       className={cn("w-fit select-none p-3", className)}
       classNames={{
