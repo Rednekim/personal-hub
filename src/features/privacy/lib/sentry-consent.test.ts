@@ -1,31 +1,40 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { initMock, getClientMock, captureRouterTransitionStartMock } = vi.hoisted(() => ({
-  initMock: vi.fn(),
-  getClientMock: vi.fn(),
-  captureRouterTransitionStartMock: vi.fn(),
-}));
+const sdkImported = vi.fn();
+const initMock = vi.fn();
+const getClientMock = vi.fn();
+const captureExceptionMock = vi.fn();
+const captureRouterTransitionStartMock = vi.fn();
 
-vi.mock("@sentry/nextjs", () => ({
-  init: initMock,
-  getClient: getClientMock,
-  captureRouterTransitionStart: captureRouterTransitionStartMock,
-}));
+const cookie = (categories: string[]) =>
+  `cc_cookie=${encodeURIComponent(JSON.stringify({ categories }))}`;
+const analyticsAccepted = cookie(["necessary", "analytics"]);
+const necessaryOnly = cookie(["necessary"]);
 
-import {
-  captureConsentedRouterTransitionStart,
-  syncClientSentryWithConsent,
-} from "./sentry-consent";
+function setDocumentCookie(value: string) {
+  vi.stubGlobal("document", { cookie: value });
+}
 
-function setDocumentCookie(cookie: string) {
-  vi.stubGlobal("document", { cookie });
+/** Imports a fresh copy, so no test starts with the SDK already loaded. */
+function loadSentryConsent() {
+  return import("./sentry-consent");
 }
 
 describe("sentry-consent", () => {
   const originalDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.resetModules();
+    vi.doMock("./sentry-client", () => {
+      sdkImported();
+      return {
+        init: initMock,
+        getClient: getClientMock,
+        captureException: captureExceptionMock,
+        captureRouterTransitionStart: captureRouterTransitionStartMock,
+      };
+    });
     process.env.NEXT_PUBLIC_SENTRY_DSN = "https://example@de.sentry.io/123";
   });
 
@@ -38,27 +47,23 @@ describe("sentry-consent", () => {
     }
   });
 
-  it("does not initialize Sentry when analytics consent is missing or rejected", () => {
-    getClientMock.mockReturnValue(undefined);
-    setDocumentCookie("");
-    syncClientSentryWithConsent();
-    expect(initMock).not.toHaveBeenCalled();
+  it("does not download the SDK when analytics consent is missing or rejected", async () => {
+    const { syncClientSentryWithConsent, captureConsentedException } = await loadSentryConsent();
 
-    const necessaryOnly = encodeURIComponent(JSON.stringify({ categories: ["necessary"] }));
-    setDocumentCookie(`cc_cookie=${necessaryOnly}`);
-    syncClientSentryWithConsent();
-    expect(initMock).not.toHaveBeenCalled();
+    setDocumentCookie("");
+    await syncClientSentryWithConsent();
+    setDocumentCookie(necessaryOnly);
+    await syncClientSentryWithConsent();
+    await captureConsentedException(new Error("boom"));
+
+    expect(sdkImported).not.toHaveBeenCalled();
   });
 
-  it("initializes Sentry after opt-in and toggles enabled when consent changes", () => {
-    const analyticsAccepted = encodeURIComponent(
-      JSON.stringify({ categories: ["necessary", "analytics"] }),
-    );
-    const necessaryOnly = encodeURIComponent(JSON.stringify({ categories: ["necessary"] }));
+  it("initializes Sentry after opt-in and toggles enabled when consent changes", async () => {
+    const { syncClientSentryWithConsent } = await loadSentryConsent();
 
-    getClientMock.mockReturnValue(undefined);
-    setDocumentCookie(`cc_cookie=${analyticsAccepted}`);
-    syncClientSentryWithConsent();
+    setDocumentCookie(analyticsAccepted);
+    await syncClientSentryWithConsent();
 
     expect(initMock).toHaveBeenCalledTimes(1);
     expect(initMock).toHaveBeenCalledWith({
@@ -70,25 +75,51 @@ describe("sentry-consent", () => {
     const fakeOptions = { enabled: true };
     getClientMock.mockReturnValue({ getOptions: () => fakeOptions });
 
-    setDocumentCookie(`cc_cookie=${necessaryOnly}`);
-    syncClientSentryWithConsent();
+    setDocumentCookie(necessaryOnly);
+    await syncClientSentryWithConsent();
     expect(fakeOptions.enabled).toBe(false);
 
-    setDocumentCookie(`cc_cookie=${analyticsAccepted}`);
-    syncClientSentryWithConsent();
+    setDocumentCookie(analyticsAccepted);
+    await syncClientSentryWithConsent();
     expect(fakeOptions.enabled).toBe(true);
   });
 
-  it("gates router transition capture behind analytics consent", () => {
-    setDocumentCookie("");
+  it("does not initialize when consent is withdrawn while the SDK downloads", async () => {
+    const { syncClientSentryWithConsent } = await loadSentryConsent();
+
+    setDocumentCookie(analyticsAccepted);
+    const pending = syncClientSentryWithConsent();
+    setDocumentCookie(necessaryOnly);
+    await pending;
+
+    expect(sdkImported).toHaveBeenCalled();
+    expect(initMock).not.toHaveBeenCalled();
+  });
+
+  it("forwards router transitions only once the SDK has loaded and while consented", async () => {
+    const { syncClientSentryWithConsent, captureConsentedRouterTransitionStart } =
+      await loadSentryConsent();
+
+    setDocumentCookie(analyticsAccepted);
     captureConsentedRouterTransitionStart("/expenses", "push");
+    await syncClientSentryWithConsent();
     expect(captureRouterTransitionStartMock).not.toHaveBeenCalled();
 
-    const analyticsAccepted = encodeURIComponent(
-      JSON.stringify({ categories: ["necessary", "analytics"] }),
-    );
-    setDocumentCookie(`cc_cookie=${analyticsAccepted}`);
-    captureConsentedRouterTransitionStart("/expenses", "push");
-    expect(captureRouterTransitionStartMock).toHaveBeenCalledWith("/expenses", "push");
+    captureConsentedRouterTransitionStart("/reminders", "push");
+    setDocumentCookie(necessaryOnly);
+    captureConsentedRouterTransitionStart("/account", "push");
+
+    expect(captureRouterTransitionStartMock.mock.calls).toEqual([["/reminders", "push"]]);
+  });
+
+  it("loads and initializes the SDK before reporting an error", async () => {
+    const { captureConsentedException } = await loadSentryConsent();
+    const error = new Error("boom");
+
+    setDocumentCookie(analyticsAccepted);
+    await captureConsentedException(error);
+
+    expect(initMock).toHaveBeenCalledBefore(captureExceptionMock);
+    expect(captureExceptionMock).toHaveBeenCalledWith(error);
   });
 });
