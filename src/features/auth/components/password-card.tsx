@@ -9,6 +9,7 @@ import { FormError, FormField } from "@/components/ui/form-field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { setPasswordAction } from "@/features/auth/actions";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import { changePasswordSchema, setPasswordSchema } from "@/features/auth/schemas";
 import { useLocale } from "@/lib/i18n/context";
 
@@ -34,7 +35,11 @@ export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: 
     if (!hasPassword) {
       const parsed = setPasswordSchema.safeParse({ newPassword, confirmPassword });
       if (!parsed.success) {
-        setError(parsed.error.issues[0]?.message ?? t.security.passwordInvalid);
+        setError(
+          parsed.error.issues[0]?.path[0] === "confirmPassword"
+            ? t.errors.passwordMismatch
+            : t.security.passwordInvalid,
+        );
         return;
       }
 
@@ -60,7 +65,11 @@ export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: 
       confirmPassword,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t.security.passwordInvalid);
+      setError(
+        parsed.error.issues[0]?.path[0] === "confirmPassword"
+          ? t.errors.passwordMismatch
+          : t.security.passwordInvalid,
+      );
       return;
     }
 
@@ -73,7 +82,7 @@ export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: 
     setBusy(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.security.passwordChangeError);
+      setError(authErrorMessage(result.error, t.errors, t.security.passwordChangeError));
       return;
     }
 

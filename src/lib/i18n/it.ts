@@ -120,6 +120,7 @@ export const itDictionary: Dictionary = {
     invalidTotpCode: "Inserisci un codice di verifica a 6 cifre.",
     invalidBackupCode: "Inserisci un codice di backup valido.",
     verifyFailed: "Verifica non riuscita. Controlla il codice e riprova.",
+    backToSignIn: "Torna all'accesso",
   },
   security: {
     title: "Sicurezza",
@@ -639,6 +640,14 @@ export const itDictionary: Dictionary = {
     passwordMismatch: "Le password non coincidono.",
     passwordCompromised:
       "Questa password compare in una violazione di dati nota. Scegli una password diversa.",
+    wrongCredentials: "Email o password non corretti.",
+    wrongPassword: "La password non è corretta.",
+    userExists: "Esiste già un account con questa email.",
+    captchaFailed: "Verifica di sicurezza non riuscita. Riprova.",
+    tooManyAttempts: "Troppi tentativi. Attendi qualche minuto e riprova.",
+    twoFactorExpired: "L'accesso è scaduto. Torna indietro e accedi di nuovo.",
+    wrongCode: "Il codice è errato o scaduto.",
+    wrongBackupCode: "Il codice di backup è errato o già usato.",
     setPasswordFailed: "Impossibile impostare la password.",
   },
 };

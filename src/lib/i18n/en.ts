@@ -119,6 +119,7 @@ export const enDictionary = {
     invalidTotpCode: "Enter a 6-digit verification code.",
     invalidBackupCode: "Enter a valid backup code.",
     verifyFailed: "Verification failed. Check the code and try again.",
+    backToSignIn: "Back to sign in",
   },
   security: {
     title: "Security",
@@ -634,6 +635,14 @@ export const enDictionary = {
     passwordMismatch: "Passwords do not match.",
     passwordCompromised:
       "This password appeared in a known data breach. Choose a different password.",
+    wrongCredentials: "Wrong email or password.",
+    wrongPassword: "That password is wrong.",
+    userExists: "An account with this email already exists.",
+    captchaFailed: "Security check failed. Please retry.",
+    tooManyAttempts: "Too many attempts. Wait a few minutes and try again.",
+    twoFactorExpired: "Your sign-in expired. Go back and sign in again.",
+    wrongCode: "That code is wrong or has expired.",
+    wrongBackupCode: "That backup code is wrong or was already used.",
     setPasswordFailed: "Could not set password.",
   },
 } as const;

@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FormError } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import {
   formatSessionDate,
   formatSessionIp,
@@ -44,13 +45,14 @@ export function ActiveSessionsCard({ initialSessionId, refreshKey }: ActiveSessi
 
   const effectiveRefreshKey = refreshKey + localReloadKey;
 
-  function applySessionError(
-    err: { code?: string | null; message?: string | null },
-    fallbackMessage: string,
-  ) {
+  function applySessionError(err: { code?: string | null }, fallbackMessage: string) {
     const needsFresh = err.code === "SESSION_NOT_FRESH";
     setNeedReauth(needsFresh);
-    setError(needsFresh ? t.security.sessionsFreshRequired : (err.message ?? fallbackMessage));
+    setError(
+      needsFresh
+        ? t.security.sessionsFreshRequired
+        : authErrorMessage(err, t.errors, fallbackMessage),
+    );
   }
 
   useEffect(() => {
@@ -81,7 +83,7 @@ export function ActiveSessionsCard({ initialSessionId, refreshKey }: ActiveSessi
           setError(
             needsFresh
               ? t.security.sessionsFreshRequired
-              : (listResult.error.message ?? t.security.sessionsLoadError),
+              : authErrorMessage(listResult.error, t.errors, t.security.sessionsLoadError),
           );
           return;
         }
@@ -103,10 +105,15 @@ export function ActiveSessionsCard({ initialSessionId, refreshKey }: ActiveSessi
     return () => {
       active = false;
     };
-  }, [effectiveRefreshKey, t.security.sessionsFreshRequired, t.security.sessionsLoadError]);
+  }, [
+    effectiveRefreshKey,
+    t.errors,
+    t.security.sessionsFreshRequired,
+    t.security.sessionsLoadError,
+  ]);
 
   async function runSessionRevocation(
-    action: () => Promise<{ error?: { code?: string | null; message?: string | null } | null }>,
+    action: () => Promise<{ error?: { code?: string | null; status?: number } | null }>,
     successMessage: string,
   ) {
     setBusy(true);
@@ -118,7 +125,7 @@ export function ActiveSessionsCard({ initialSessionId, refreshKey }: ActiveSessi
         if (result.error.code === "SESSION_NOT_FRESH") {
           applySessionError(result.error, t.security.sessionsRevokeError);
         } else {
-          toast.error(result.error.message ?? t.security.sessionsRevokeError);
+          toast.error(authErrorMessage(result.error, t.errors, t.security.sessionsRevokeError));
         }
         return;
       }

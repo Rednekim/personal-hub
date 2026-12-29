@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-field";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import { useLocale } from "@/lib/i18n/context";
 
 interface LinkedProvidersCardProps {
@@ -35,7 +36,7 @@ export function LinkedProvidersCard({
     });
     if (result.error) {
       setLinkBusy(false);
-      setLinkError(result.error.message ?? t.security.linkGoogleError);
+      setLinkError(authErrorMessage(result.error, t.errors, t.security.linkGoogleError));
     }
   }
 

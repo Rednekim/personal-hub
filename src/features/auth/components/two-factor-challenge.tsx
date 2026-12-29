@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/features/auth/lib/auth-client";
+import { authErrorMessage } from "@/features/auth/lib/auth-error";
 import { useLocale } from "@/lib/i18n/context";
 
 // Catch typos without loading Zod; Better Auth verifies the code on the server.
@@ -25,6 +26,12 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
   const [trustDevice, setTrustDevice] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  // The page has one job, so the code field takes focus on arrival.
+  useEffect(() => {
+    codeRef.current?.focus();
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +52,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
       setPending(false);
 
       if (result.error) {
-        setError(result.error.message ?? t.twoFactor.verifyFailed);
+        setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
         return;
       }
 
@@ -67,7 +74,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
     setPending(false);
 
     if (result.error) {
-      setError(result.error.message ?? t.twoFactor.verifyFailed);
+      setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
       return;
     }
 
@@ -83,6 +90,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
         className="space-y-1"
       >
         <Input
+          ref={codeRef}
           id="two-factor-code"
           type="text"
           controlSize="lg"
@@ -118,6 +126,7 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
           setError(null);
           setCode("");
           setUseBackup((current) => !current);
+          codeRef.current?.focus();
         }}
         className="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
