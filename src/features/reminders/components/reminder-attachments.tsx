@@ -45,9 +45,7 @@ export function ReminderAttachments({
     onStatusMessage(null);
 
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      const message = `${file.name} ${t.reminders.fileTooLarge}`;
-      onError(message);
-      toast.error(message);
+      onError(`${file.name} ${t.reminders.fileTooLarge}`);
       event.target.value = "";
       return;
     }
@@ -66,7 +64,6 @@ export function ReminderAttachments({
 
       if (!result.ok) {
         onError(result.error);
-        toast.error(result.error);
         return;
       }
 
@@ -74,9 +71,7 @@ export function ReminderAttachments({
       onStatusMessage(attachedMsg);
       toast.success(attachedMsg);
     } catch {
-      const message = t.reminders.uploadAttachmentError;
-      onError(message);
-      toast.error(message);
+      onError(t.reminders.uploadAttachmentError);
     } finally {
       onBusyChange(false);
     }
@@ -90,14 +85,11 @@ export function ReminderAttachments({
       const result = await deleteAttachmentAction({ id: attachmentId });
       if (!result.ok) {
         onError(result.error);
-        toast.error(result.error);
         return;
       }
       toast.success(t.reminders.toastAttachmentRemoved);
     } catch {
-      const message = t.reminders.deleteAttachmentError;
-      onError(message);
-      toast.error(message);
+      onError(t.reminders.deleteAttachmentError);
     } finally {
       onBusyChange(false);
     }

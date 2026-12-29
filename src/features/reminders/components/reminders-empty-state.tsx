@@ -18,15 +18,10 @@ import { type ReminderDraftPreset, ReminderQuickTemplates } from "./reminder-qui
 interface RemindersEmptyStateProps {
   onCreateBlank: () => void;
   onSelectPreset: (preset: ReminderDraftPreset) => void;
-  onError: (message: string | null) => void;
 }
 
 /** Guided zero-state card with quick templates and a one-line tomorrow quick-add form. */
-export function RemindersEmptyState({
-  onCreateBlank,
-  onSelectPreset,
-  onError,
-}: RemindersEmptyStateProps) {
+export function RemindersEmptyState({ onCreateBlank, onSelectPreset }: RemindersEmptyStateProps) {
   const { t } = useLocale();
   const [quickTitle, setQuickTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,7 +34,6 @@ export function RemindersEmptyState({
       return;
     }
 
-    onError(null);
     setBusy(true);
     try {
       const tomorrow = getLocalIsoDateOffset(1);
@@ -57,7 +51,6 @@ export function RemindersEmptyState({
 
       const result = await createReminderAction(formData);
       if (!result.ok) {
-        onError(result.error);
         toast.error(result.error);
         return;
       }
@@ -65,9 +58,7 @@ export function RemindersEmptyState({
       setQuickTitle("");
       toast.success(`${t.reminders.toastCreated}: ${trimmed}`);
     } catch {
-      const message = t.reminders.saveReminderError;
-      onError(message);
-      toast.error(message);
+      toast.error(t.reminders.saveReminderError);
     } finally {
       setBusy(false);
     }

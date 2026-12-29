@@ -11,7 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import { CollapsibleStrip } from "@/components/ui/collapsible-strip";
-import { FormError } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toggleReminderStatusAction } from "@/features/reminders/actions";
 import type { ReminderStatus } from "@/features/reminders/constants";
@@ -115,7 +114,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   );
   const [sheet, setSheet] = useState<RemindersSheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const nowMs = useNow(initialNowMs, () => router.refresh());
 
   // Not on each keystroke: Safari throws after 100 history writes in 10 seconds.
@@ -305,8 +303,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         ) : null}
       </div>
 
-      <FormError message={error} />
-
       {showDeliverySetupNotice ? (
         <div
           className={cn(
@@ -339,7 +335,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         <RemindersEmptyState
           onCreateBlank={() => setSheet({ kind: "create" })}
           onSelectPreset={(preset) => setSheet({ kind: "create", draft: preset })}
-          onError={setError}
         />
       ) : (
         <>

@@ -59,14 +59,11 @@ export function ReminderDetailPanel({
 
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
       onStatusChanged?.(reminder, nextStatus);
     } catch {
-      const message = t.reminders.updateStatusError;
-      setError(message);
-      toast.error(message);
+      setError(t.reminders.updateStatusError);
     } finally {
       setBusy(false);
     }
@@ -80,16 +77,13 @@ export function ReminderDetailPanel({
 
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
       setConfirmingDelete(false);
       toast.success(t.reminders.toastDeleted);
       onDeleted();
     } catch {
-      const message = t.reminders.deleteReminderError;
-      setError(message);
-      toast.error(message);
+      setError(t.reminders.deleteReminderError);
     } finally {
       setBusy(false);
     }
@@ -106,13 +100,11 @@ export function ReminderDetailPanel({
 
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
 
       if (result.data.emailCount + result.data.pushCount === 0) {
         setError(t.reminders.testAlertFailed);
-        toast.error(t.reminders.testAlertFailed);
         return;
       }
 
@@ -140,7 +132,6 @@ export function ReminderDetailPanel({
       toast.success(message);
     } catch {
       setError(t.reminders.toastTestAlertError);
-      toast.error(t.reminders.toastTestAlertError);
     } finally {
       setBusy(false);
     }

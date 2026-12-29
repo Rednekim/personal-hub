@@ -237,16 +237,13 @@ export function ReminderForm({
 
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
 
       toast.success(mode === "edit" ? t.reminders.toastUpdated : t.reminders.toastCreated);
       onSuccess(result.data.id);
     } catch {
-      const message = t.reminders.saveReminderError;
-      setError(message);
-      toast.error(message);
+      setError(t.reminders.saveReminderError);
     } finally {
       setBusy(false);
     }

@@ -97,7 +97,6 @@ export function NotificationCenter({
     const result = await savePushSubscriptionAction(payload);
     if (!result.ok) {
       setError(result.error);
-      toast.error(result.error);
       return;
     }
     setCurrentDeviceRegistered(true);
@@ -160,7 +159,6 @@ export function NotificationCenter({
       }
     } catch {
       setError(t.reminders.pushFailed);
-      toast.error(t.reminders.pushFailed);
     } finally {
       setBusy(false);
     }
@@ -175,15 +173,12 @@ export function NotificationCenter({
       const result = await dispatchDueRemindersAction();
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
 
       const { processed, failed, emailCount, pushCount } = result.data;
       if (failed > 0) {
-        const failedMessage = `${t.reminders.alertsNotDelivered}: ${failed}`;
-        setError(failedMessage);
-        toast.error(failedMessage);
+        setError(`${t.reminders.alertsNotDelivered}: ${failed}`);
       }
       if (processed > 0 || failed === 0) {
         const message =
@@ -194,9 +189,7 @@ export function NotificationCenter({
         toast.success(message);
       }
     } catch {
-      const message = t.reminders.dispatchAlertsError;
-      setError(message);
-      toast.error(message);
+      setError(t.reminders.dispatchAlertsError);
     } finally {
       setBusy(false);
     }
