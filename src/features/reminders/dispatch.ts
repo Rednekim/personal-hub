@@ -174,7 +174,6 @@ export async function dispatchPendingDueAlerts(options?: {
   const rows = await db
     .select({
       alertId: reminderAlert.id,
-      triggerAt: reminderAlert.triggerAt,
       reminderId: reminder.id,
       userId: reminder.userId,
       userEmail: user.email,
@@ -202,7 +201,7 @@ export async function dispatchPendingDueAlerts(options?: {
     new Set(rows.filter((r) => r.notifyEmail).map((r) => r.reminderId)),
   );
 
-  const [subs, attachmentRows, deliveredRows] = await Promise.all([
+  const [subs, attachmentRows, historyRows] = await Promise.all([
     db
       .select({
         userId: pushSubscription.userId,
@@ -223,14 +222,14 @@ export async function dispatchPendingDueAlerts(options?: {
           .where(inArray(reminderAttachment.reminderId, emailReminderIds))
       : Promise.resolve([]),
     db
-      .select({ alertId: notificationLog.alertId, channel: notificationLog.channel })
+      .select({
+        alertId: notificationLog.alertId,
+        channel: notificationLog.channel,
+        status: notificationLog.status,
+        createdAt: notificationLog.createdAt,
+      })
       .from(notificationLog)
-      .where(
-        and(
-          inArray(notificationLog.alertId, alertIds),
-          inArray(notificationLog.status, ["sent", "logged"]),
-        ),
-      ),
+      .where(inArray(notificationLog.alertId, alertIds)),
   ]);
 
   const endpointsByUser = new Map<string, string[]>();
@@ -248,11 +247,20 @@ export async function dispatchPendingDueAlerts(options?: {
   }
 
   // A channel that already went out on an earlier run is not sent again.
-  const delivered = new Set(deliveredRows.map((row) => `${row.alertId}:${row.channel}`));
+  const delivered = new Set<string>();
+  const firstFailedAt = new Map<string | null, Date>();
+  for (const row of historyRows) {
+    if (row.status !== "failed") {
+      delivered.add(`${row.alertId}:${row.channel}`);
+    } else if (row.createdAt < (firstFailedAt.get(row.alertId) ?? now)) {
+      firstFailedAt.set(row.alertId, row.createdAt);
+    }
+  }
   const candidates: DueAlertRecord[] = rows.map((row) => {
     const attachmentMeta = metaByReminder.get(row.reminderId);
     return {
       ...row,
+      firstFailedAt: firstFailedAt.get(row.alertId),
       notifyEmail: row.notifyEmail && !delivered.has(`${row.alertId}:email`),
       notifyPush: row.notifyPush && !delivered.has(`${row.alertId}:push`),
       pushEndpoints: endpointsByUser.get(row.userId) ?? [],

@@ -71,7 +71,11 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const [optimisticStatuses, setOptimisticStatuses] = useState<
     Record<string, "active" | "completed">
   >({});
-  const nowMs = useNow(initialNowMs, () => router.refresh());
+  const nowMs = useNow(initialNowMs, () => {
+    // Drop local overrides so changes made on another device can show.
+    setOptimisticStatuses({});
+    router.refresh();
+  });
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];

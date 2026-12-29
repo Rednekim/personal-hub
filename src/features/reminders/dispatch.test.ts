@@ -111,10 +111,9 @@ import {
 } from "./dispatch";
 import { deliverReminderNotification } from "./service";
 
-function dueRow(n: number, triggerAt = "2026-12-24T08:00:00.000Z") {
+function dueRow(n: number) {
   return {
     alertId: `alert-${n}`,
-    triggerAt: new Date(triggerAt),
     reminderId: `rem-${n}`,
     userId: "user-1",
     userEmail: "user@example.ch",
@@ -413,7 +412,9 @@ describe("reminders dispatch", () => {
     expect(await dispatchPendingDueAlerts({ now })).toMatchObject({ processed: 0, failed: 1 });
     expect(mockUpdateSet).not.toHaveBeenCalled();
 
-    mockTableRows.set(notificationLog, [{ alertId: "alert-1", channel: "push" }]);
+    mockTableRows.set(notificationLog, [
+      { alertId: "alert-1", channel: "push", status: "sent", createdAt: now },
+    ]);
     mockSendReminderEmail.mockResolvedValueOnce({ mode: "live", status: "sent" });
 
     expect(await dispatchPendingDueAlerts({ now })).toMatchObject({ processed: 1, failed: 0 });
@@ -421,15 +422,27 @@ describe("reminders dispatch", () => {
     expect(mockUpdateSet).toHaveBeenCalledWith({ sentAt: now });
   });
 
-  it("closes an alert that is still failing after 24 hours", async () => {
-    mockTableRows.set(reminderAlert, [dueRow(1, "2026-12-23T08:00:00.000Z")]);
+  it("closes an alert only after 24 hours of failed attempts", async () => {
+    mockTableRows.set(reminderAlert, [dueRow(1)]);
     mockSendReminderEmail.mockResolvedValue({ mode: "live", status: "failed" });
 
+    // A first failure never closes it, however old its trigger time is.
+    await dispatchPendingDueAlerts({ now });
+    expect(mockUpdateSet).not.toHaveBeenCalled();
+
+    mockTableRows.set(notificationLog, [
+      {
+        alertId: "alert-1",
+        channel: "email",
+        status: "failed",
+        createdAt: new Date("2026-12-23T08:00:00.000Z"),
+      },
+    ]);
     expect(await dispatchPendingDueAlerts({ now })).toMatchObject({ processed: 0, failed: 1 });
     expect(mockUpdateSet).toHaveBeenCalledWith({ sentAt: now });
     expect(mockLogger.error).toHaveBeenCalledWith(
       "reminders.alert_gave_up",
-      expect.objectContaining({ alertId: "alert-1" }),
+      expect.objectContaining({ alertIds: ["alert-1"] }),
     );
   });
 

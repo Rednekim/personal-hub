@@ -7,7 +7,7 @@ import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-sched
 import { PUSH_PREVIEW_ENDPOINT_PREFIX } from "./lib/push-device";
 import { type CreateReminderInput, createReminderInputSchema } from "./schemas";
 
-/** An alert that still cannot be delivered this long after its trigger time is closed. */
+/** An alert still failing this long after its first failed attempt is closed. */
 const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export class ReminderValidationError extends Error {
@@ -111,7 +111,8 @@ export interface ReminderDeliveryItem {
 
 export interface DueAlertRecord extends ReminderDeliveryItem {
   alertId: string;
-  triggerAt: Date;
+  /** When an earlier run first failed to deliver it. */
+  firstFailedAt?: Date;
 }
 
 export interface DeliveryDependencies {
@@ -297,7 +298,7 @@ function failedAttemptLog(item: DueAlertRecord): NotificationLogEntry {
 
 /**
  * Delivers due alerts with bounded concurrency. One failing alert never stops the others.
- * An alert is closed when every channel is done, or after 24 hours of failures.
+ * An alert is closed when every channel is done, or after 24 hours of failed attempts.
  */
 export async function dispatchDueAlertsBatch(
   alerts: DueAlertRecord[],
@@ -307,6 +308,7 @@ export async function dispatchDueAlertsBatch(
 ): Promise<DispatchSummary & { goneEndpoints: string[] }> {
   const summary = { processed: 0, failed: 0, emailCount: 0, pushCount: 0 };
   const goneEndpoints = new Set<string>();
+  const gaveUpAlertIds: string[] = [];
   const queue = alerts.values();
 
   async function dispatchOne(item: DueAlertRecord): Promise<void> {
@@ -331,12 +333,12 @@ export async function dispatchDueAlertsBatch(
     summary.pushCount += result.pushCount;
     summary[result.complete ? "processed" : "failed"] += 1;
 
-    const gaveUp = !result.complete && now.getTime() - item.triggerAt.getTime() > GIVE_UP_AFTER_MS;
+    const gaveUp =
+      !result.complete &&
+      item.firstFailedAt !== undefined &&
+      now.getTime() - item.firstFailedAt.getTime() > GIVE_UP_AFTER_MS;
     if (gaveUp) {
-      logger.error("reminders.alert_gave_up", {
-        error: new Error("Reminder alert was not delivered within 24 hours."),
-        alertId: item.alertId,
-      });
+      gaveUpAlertIds.push(item.alertId);
     }
 
     try {
@@ -354,6 +356,14 @@ export async function dispatchDueAlertsBatch(
       }
     }),
   );
+
+  // One report per run: each one is an outgoing request that the run's budget does not count.
+  if (gaveUpAlertIds.length > 0) {
+    logger.error("reminders.alert_gave_up", {
+      error: new Error("Reminder alerts were not delivered after 24 hours of retries."),
+      alertIds: gaveUpAlertIds,
+    });
+  }
 
   return { ...summary, goneEndpoints: [...goneEndpoints] };
 }

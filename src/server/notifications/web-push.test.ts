@@ -120,7 +120,7 @@ describe("sendTickleWebPush", () => {
 
     const netFail = await sendTickleWebPush("https://push.example.com/sub-timeout");
     expect(netFail).toEqual({ mode: "live", status: "failed" });
-    expect(mockLogger.error).toHaveBeenCalledWith("notifications.push_failed", expect.any(Object));
+    expect(mockLogger.warn).toHaveBeenCalledWith("notifications.push_failed", expect.any(Object));
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

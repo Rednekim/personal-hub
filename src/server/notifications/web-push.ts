@@ -117,7 +117,7 @@ export async function sendTickleWebPush(endpoint: string): Promise<PushDeliveryO
 
     return { mode: "live", status: "sent" };
   } catch (error) {
-    logger.error("notifications.push_failed", { error });
+    logger.warn("notifications.push_failed", { error });
     return { mode: "live", status: "failed" };
   }
 }

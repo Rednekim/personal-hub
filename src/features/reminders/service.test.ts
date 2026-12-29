@@ -84,7 +84,6 @@ describe("reminders domain service", () => {
       reminderTitle: `Bill ${n}`,
       reminderNotes: "",
       dueAt: new Date("2026-12-22T09:00:00.000Z"),
-      triggerAt: new Date("2026-12-21T09:00:00.000Z"),
       alertLabel: "1 day before",
       notifyEmail: true,
       notifyPush: false,
@@ -138,7 +137,6 @@ describe("reminders domain service", () => {
           notifyEmail: true,
           notifyPush: true,
           pushEndpoints: [],
-          triggerAt: new Date("2026-12-20T09:00:00.000Z"),
           loadAttachments: async () => ({
             attachments: [
               { filename: "slip.pdf", content: pdfBytes, contentType: "application/pdf" },
