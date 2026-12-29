@@ -1,4 +1,4 @@
-import { MAX_SAFE_INT32_CENTS, normalizeCurrency } from "@/lib/currency";
+import { convertCents, normalizeCurrency } from "@/lib/currency";
 import { logger } from "@/server/logger";
 
 const FRANKFURTER_BASE_URL = "https://api.frankfurter.dev/v1";
@@ -92,12 +92,12 @@ function toSnapshot(item: FxSnapshotItem, rates: DailyRate[], targetCurrency: st
     return EMPTY_SNAPSHOT;
   }
   const fxRate = formatRate(match.rate);
-  const converted = Math.round(item.amountCents * Number(fxRate));
-  if (Math.abs(converted) > MAX_SAFE_INT32_CENTS) {
+  const convertedAmountCents = convertCents(item.amountCents, fxRate);
+  if (convertedAmountCents === null) {
     return EMPTY_SNAPSHOT;
   }
   return {
-    convertedAmountCents: converted,
+    convertedAmountCents,
     convertedCurrency: targetCurrency,
     fxRate,
     fxRateDate: match.date,

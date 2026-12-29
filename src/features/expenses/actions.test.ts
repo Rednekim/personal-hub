@@ -300,7 +300,7 @@ describe("expenses actions", () => {
     }
   });
 
-  it("skips FX lookup on updateExpenseAction when amount/date/currency are unchanged and refreshes when changed", async () => {
+  it("keeps the stored rate when only the amount changes and looks it up for a new date", async () => {
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
     mockSelectRowsByTable.set(expense, [
       {
@@ -315,36 +315,39 @@ describe("expenses actions", () => {
       },
     ]);
 
-    const sameFx = await updateExpenseAction({
-      id: "exp-1",
-      occurredDate: "2026-12-10",
-      merchant: "Migros",
-      category: "Groceries",
-      amount: "25.00",
-      currency: "CHF",
-    });
-    expect(sameFx).toEqual({ ok: true, data: { id: "exp-1", monthKey: "2026-12" } });
-    expect(mockResolveSingleFxSnapshot).not.toHaveBeenCalled();
-
-    mockResolveSingleFxSnapshot.mockResolvedValueOnce({
-      convertedAmountCents: 5_250,
-      convertedCurrency: "EUR",
-      fxRate: "1.05",
-      fxRateDate: "2026-12-10",
-    });
-
-    const refreshedFx = await updateExpenseAction({
+    const edit = {
       id: "exp-1",
       occurredDate: "2026-12-10",
       merchant: "Migros",
       category: "Groceries",
       amount: "50.00",
       currency: "CHF",
-    });
-    expect(refreshedFx).toEqual({ ok: true, data: { id: "exp-1", monthKey: "2026-12" } });
-    expect(mockResolveSingleFxSnapshot).toHaveBeenCalledTimes(1);
+    } as const;
+
+    expect(await updateExpenseAction(edit)).toMatchObject({ ok: true });
+    expect(mockResolveSingleFxSnapshot).not.toHaveBeenCalled();
     expect(mockUpdateSet).toHaveBeenLastCalledWith(
-      expect.objectContaining({ amountCents: 5_000, convertedAmountCents: 5_250 }),
+      expect.objectContaining({
+        amountCents: 5_000,
+        convertedAmountCents: 5_250,
+        convertedCurrency: "EUR",
+        fxRate: "1.05",
+        fxRateDate: "2026-12-10",
+      }),
+    );
+
+    mockResolveSingleFxSnapshot.mockResolvedValueOnce({
+      convertedAmountCents: 5_300,
+      convertedCurrency: "EUR",
+      fxRate: "1.06",
+      fxRateDate: "2026-12-11",
+    });
+    expect(await updateExpenseAction({ ...edit, occurredDate: "2026-12-11" })).toMatchObject({
+      ok: true,
+    });
+    expect(mockResolveSingleFxSnapshot).toHaveBeenCalledOnce();
+    expect(mockUpdateSet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ convertedAmountCents: 5_300, fxRateDate: "2026-12-11" }),
     );
   });
 
