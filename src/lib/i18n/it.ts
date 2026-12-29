@@ -563,4 +563,9 @@ export const itDictionary: Dictionary = {
       "PersonalHub richiede una connessione internet per caricare spese e promemoria. Controlla il segnale e riprova.",
     retry: "Riprova",
   },
+  discard: {
+    prompt: "Scartare le modifiche?",
+    keep: "Continua a modificare",
+    confirm: "Scarta",
+  },
 };

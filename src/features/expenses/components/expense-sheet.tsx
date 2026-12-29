@@ -9,6 +9,7 @@ import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
+import { useSheetGuard } from "@/components/ui/sheet";
 import {
   createManualExpenseAction,
   deleteExpenseAction,
@@ -73,6 +74,16 @@ export function ExpenseSheet({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDeleteArmed, setConfirmDeleteArmed] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const inputSnapshot = JSON.stringify([
+    amount,
+    currency,
+    merchant,
+    category,
+    occurredDate,
+    description,
+  ]);
+  const [initialSnapshot] = useState(inputSnapshot);
+  const requestClose = useSheetGuard(inputSnapshot !== initialSnapshot);
   const amountRef = useRef<HTMLInputElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -342,7 +353,7 @@ export function ExpenseSheet({
                 variant="outline"
                 touch
                 disabled={isSubmitting}
-                onClick={onCancel}
+                onClick={() => requestClose(onCancel)}
               >
                 {t.expenses.cancel}
               </Button>

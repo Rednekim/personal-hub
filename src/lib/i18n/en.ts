@@ -559,6 +559,11 @@ export const enDictionary = {
       "PersonalHub needs an internet connection to load your expenses and reminders. Check your signal and try again.",
     retry: "Retry",
   },
+  discard: {
+    prompt: "Discard changes?",
+    keep: "Keep editing",
+    confirm: "Discard",
+  },
 } as const;
 
 export type Dictionary = DeepWidenStrings<typeof enDictionary>;

@@ -39,7 +39,7 @@ describe("ConfirmDeleteBanner", () => {
 
     act(() => {
       document.activeElement?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
       );
     });
     expect(onCancel).toHaveBeenCalledOnce();

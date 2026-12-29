@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
+import { useSheetGuard } from "@/components/ui/sheet";
 import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import type { ReminderKind } from "@/features/reminders/constants";
@@ -125,6 +126,19 @@ export function ReminderForm({
   }, [mode]);
 
   const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];
+  const inputSnapshot = JSON.stringify([
+    kind,
+    title,
+    notes,
+    dueDate,
+    dueTime,
+    notifyEmail,
+    notifyPush,
+    activeAlerts,
+    selectedFilename,
+  ]);
+  const [initialSnapshot] = useState(inputSnapshot);
+  const requestClose = useSheetGuard(inputSnapshot !== initialSnapshot);
 
   function applyTemplatePreset(preset: ReminderDraftPreset) {
     setActiveTemplateId(preset.templateId ?? null);
@@ -365,7 +379,13 @@ export function ReminderForm({
 
       {/* Sticky thumb-zone bottom bar */}
       <div className="grid grid-cols-[auto_1fr] gap-2.5 border-t border-border bg-card px-5 py-3.5 sm:flex sm:items-center sm:justify-end sm:px-6">
-        <Button type="button" variant="outline" touch disabled={busy} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="outline"
+          touch
+          disabled={busy}
+          onClick={() => requestClose(onCancel)}
+        >
           {t.reminders.cancel}
         </Button>
         <Button type="submit" touch disabled={busy}>
