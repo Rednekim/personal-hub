@@ -40,14 +40,29 @@ export function RecentImportsList({
     return `${question} ${t.expenses.undoImportNote}`;
   }
 
+  /** The row is about to go, so focus needs a new home, unless the user has already moved on. */
+  function focusAfterUndo() {
+    const list = listRef.current;
+    if (!list) {
+      return;
+    }
+    const dialog = list.closest('[role="dialog"]');
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== dialog && !list.contains(active)) {
+      return;
+    }
+    // On the page, the whole strip goes with its last import.
+    const target = imports.length > 1 || dialog ? list : document.getElementById("main-content");
+    target?.focus();
+  }
+
   async function handleUndo(importId: string) {
     setBusy(true);
     const undone = await undoImport(importId, t.expenses);
     setBusy(false);
     setConfirmingId(null);
     if (undone) {
-      // The row is about to go, so focus moves to the list.
-      listRef.current?.focus();
+      focusAfterUndo();
       onUndone?.(importId);
     }
   }
@@ -73,9 +88,9 @@ export function RecentImportsList({
           <button
             type="button"
             aria-label={`${t.expenses.undoImport} ${item.filename}`}
-            aria-expanded={confirmingId === item.id}
+            disabled={busy}
             onClick={() => setConfirmingId(item.id)}
-            className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground sm:min-h-8"
+            className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground disabled:opacity-50 sm:min-h-8"
           >
             {t.expenses.undoImport}
           </button>
