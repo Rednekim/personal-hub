@@ -72,4 +72,23 @@ describe("structured JSON logger", () => {
       cause: { name: "Error", message: 'relation "expense" does not exist', code: "42P01" },
     });
   });
+
+  it("captures logged errors without parameters, and nothing otherwise", () => {
+    const captureError = vi.fn();
+    const logger = createLogger(
+      { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      captureError,
+    );
+
+    logger.error("no.error", { userId: "user_1" });
+    expect(captureError).not.toHaveBeenCalled();
+
+    logger.error("db.query_failed", { error: new Error("Failed query\nparams: SAMPLE MERCHANT") });
+
+    const [error, event] = captureError.mock.calls[0] ?? [];
+    expect(event).toBe("db.query_failed");
+    expect(error.message).toBe("Failed query");
+    expect(error.stack).toContain("Failed query");
+    expect(error.stack).not.toContain("SAMPLE MERCHANT");
+  });
 });
