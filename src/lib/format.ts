@@ -9,7 +9,7 @@ export const MONTH_NAMES: Record<AppLocale, readonly string[]> = {
 
 const moneyFormatterCache = new Map<string, Intl.NumberFormat>();
 
-function resolveIntlLocale(locale: AppLocale): string {
+export function resolveIntlLocale(locale: AppLocale): string {
   return locale === "it" ? "it-IT" : "en-GB";
 }
 

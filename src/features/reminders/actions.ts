@@ -1,11 +1,19 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
+import { getDictionary } from "@/lib/i18n";
 import { type ActionResult, errorText, requireActionSession } from "@/server/action-utils";
 import { db } from "@/server/db";
-import { pushSubscription, reminder, reminderAlert, reminderAttachment } from "@/server/db/schema";
+import {
+  pushSubscription,
+  reminder,
+  reminderAlert,
+  reminderAttachment,
+  user,
+} from "@/server/db/schema";
+import { getServerLocale } from "@/server/i18n";
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject, putAttachmentObject } from "@/server/storage/attachments";
 
@@ -20,6 +28,7 @@ import {
   toggleReminderStatusSchema,
 } from "./schemas";
 import {
+  diffAlertSchedule,
   type DispatchSummary,
   type PreparedReminderPlan,
   prepareReminderPlan,
@@ -78,13 +87,44 @@ async function discardStoredFile(storageKey: string): Promise<void> {
   }
 }
 
-/** Alerts with the same offset and trigger time are the same alert. */
-function scheduleKey(alert: { offsetValue: number; offsetUnit: string; triggerAt: Date }): string {
-  return `${alert.offsetValue}:${alert.offsetUnit}:${alert.triggerAt.getTime()}`;
-}
-
 function toAlertRows(reminderId: string, userId: string, alerts: ScheduledAlertSpec[]) {
   return alerts.map((alert) => ({ id: crypto.randomUUID(), reminderId, userId, ...alert }));
+}
+
+/** A reminder that is still ahead needs an alert that can still go out, or it stays silent. */
+async function noUpcomingAlert(): Promise<{ ok: false; error: string }> {
+  const t = getDictionary(await getServerLocale());
+  return { ok: false, error: t.reminders.noUpcomingAlert };
+}
+
+function isTimeZone(value: string): boolean {
+  try {
+    // The constructor throws a RangeError for a zone it does not know.
+    return Boolean(new Intl.DateTimeFormat("en", { timeZone: value }));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remembers the browser's timezone and the app language, which reminder emails are written in.
+ * The reminder is already saved by now, so a failure here is only logged.
+ */
+async function saveDeliveryPreferences(userId: string, formData: FormData): Promise<void> {
+  try {
+    const locale = await getServerLocale();
+    const sentZone = String(formData.get("timeZone") ?? "");
+    const timeZone = isTimeZone(sentZone) ? sentZone : undefined;
+    const changed = timeZone
+      ? sql`(${user.locale} is distinct from ${locale} or ${user.timeZone} is distinct from ${timeZone})`
+      : sql`${user.locale} is distinct from ${locale}`;
+    await db
+      .update(user)
+      .set({ locale, timeZone })
+      .where(and(eq(user.id, userId), changed));
+  } catch (error) {
+    logger.error("reminders.delivery_preferences_failed", { error });
+  }
 }
 
 /** Creates a deadline or one-off reminder with scheduled alerts and optional initial attachment. */
@@ -100,6 +140,11 @@ export async function createReminderAction(
 
     const plan = parseReminderFormData(formData);
     const reminderId = crypto.randomUUID();
+    const now = new Date();
+    const { added, remaining } = diffAlertSchedule([], plan.alerts, now);
+    if (remaining === 0 && plan.dueAt > now) {
+      return await noUpcomingAlert();
+    }
 
     const file = formData.get("attachment");
     const attachment =
@@ -121,7 +166,10 @@ export async function createReminderAction(
           notifyEmail: plan.notifyEmail,
           notifyPush: plan.notifyPush,
         }),
-        db.insert(reminderAlert).values(toAlertRows(reminderId, userId, plan.alerts)),
+        // Drizzle throws on an empty insert, here and in the update.
+        ...(added.length > 0
+          ? [db.insert(reminderAlert).values(toAlertRows(reminderId, userId, added))]
+          : []),
         ...(attachment ? [db.insert(reminderAttachment).values(attachment)] : []),
       ]);
     } catch (error) {
@@ -131,6 +179,7 @@ export async function createReminderAction(
       throw error;
     }
 
+    await saveDeliveryPreferences(userId, formData);
     revalidatePath("/reminders");
     return { ok: true, data: { id: reminderId } };
   } catch (error) {
@@ -178,11 +227,11 @@ export async function updateReminderAction(
       .from(reminderAlert)
       .where(eq(reminderAlert.reminderId, reminderId));
 
-    const added = new Map(plan.alerts.map((alert) => [scheduleKey(alert), alert]));
-    // Each match leaves `added`; a current alert with no match is no longer wanted.
-    const removedIds = current
-      .filter((alert) => !added.delete(scheduleKey(alert)))
-      .map((a) => a.id);
+    const now = new Date();
+    const { removedIds, added, remaining } = diffAlertSchedule(current, plan.alerts, now);
+    if (remaining === 0 && plan.dueAt > now) {
+      return await noUpcomingAlert();
+    }
 
     await db.batch([
       db
@@ -200,11 +249,12 @@ export async function updateReminderAction(
       ...(removedIds.length > 0
         ? [db.delete(reminderAlert).where(inArray(reminderAlert.id, removedIds))]
         : []),
-      ...(added.size > 0
-        ? [db.insert(reminderAlert).values(toAlertRows(reminderId, userId, [...added.values()]))]
+      ...(added.length > 0
+        ? [db.insert(reminderAlert).values(toAlertRows(reminderId, userId, added))]
         : []),
     ]);
 
+    await saveDeliveryPreferences(userId, formData);
     revalidatePath("/reminders");
     return { ok: true, data: { id: reminderId } };
   } catch (error) {

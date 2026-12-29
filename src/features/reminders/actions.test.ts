@@ -1,6 +1,6 @@
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSessionMock = vi.fn();
 const headersMock = vi.fn();
@@ -95,10 +95,123 @@ const keptAlert = {
   triggerAt: new Date("2027-02-19T10:00:00.000Z"),
 };
 
+/** A create form for a reminder with the given alerts. */
+function newReminderForm(dueDate: string, dueTime: string, alerts: unknown[]) {
+  const formData = new FormData();
+  formData.set("title", "Pay rent");
+  formData.set("kind", "one_off");
+  formData.set("dueDate", dueDate);
+  formData.set("dueTime", dueTime);
+  formData.set("alertsJson", JSON.stringify(alerts));
+  return formData;
+}
+
+/** The alert rows of every insert so far. */
+function insertedAlerts() {
+  return (valuesMock.mock.calls as unknown[][])
+    .flatMap(([rows]) => (Array.isArray(rows) ? (rows as Array<{ triggerAt: Date }>) : []))
+    .map((row) => row.triggerAt.toISOString());
+}
+
 describe("reminders actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     headersMock.mockResolvedValue(new Headers());
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-28T15:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stores only the alerts that are still ahead", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction } = await import("./actions");
+
+    const formData = newReminderForm("2026-12-29", "09:00", [
+      { offsetValue: 1, offsetUnit: "days" },
+      { offsetValue: 0, offsetUnit: "hours" },
+    ]);
+    formData.set("kind", "deadline");
+    const result = await createReminderAction(formData);
+
+    expect(result.ok).toBe(true);
+    expect(insertedAlerts()).toEqual(["2026-12-29T09:00:00.000Z"]);
+  });
+
+  it("stores the browser's timezone with the language, unless it is unknown", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction } = await import("./actions");
+    const formData = newReminderForm("2027-02-20", "09:00", [
+      { offsetValue: 1, offsetUnit: "days" },
+    ]);
+
+    formData.set("timeZone", "Europe/Rome");
+    await createReminderAction(formData);
+    expect(updateSetMock).toHaveBeenLastCalledWith({ locale: "en", timeZone: "Europe/Rome" });
+
+    formData.set("timeZone", "Mars/Olympus");
+    expect((await createReminderAction(formData)).ok).toBe(true);
+    expect(updateSetMock).toHaveBeenLastCalledWith({ locale: "en", timeZone: undefined });
+  });
+
+  it("saves a reminder that is already past without alerts", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction } = await import("./actions");
+
+    const result = await createReminderAction(
+      newReminderForm("2026-12-27", "09:00", [{ offsetValue: 0, offsetUnit: "hours" }]),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(batchMock.mock.calls[0]?.[0]).toHaveLength(1);
+    expect(insertedAlerts()).toEqual([]);
+  });
+
+  it("writes nothing when a future reminder would have no alert left", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction } = await import("./actions");
+    const formData = newReminderForm("2026-12-29", "09:00", [
+      { offsetValue: 1, offsetUnit: "days" },
+    ]);
+    formData.set("attachment", new File(["%PDF"], "slip.pdf", { type: "application/pdf" }));
+
+    expect(await createReminderAction(formData)).toEqual({
+      ok: false,
+      error: expect.stringContaining("already passed"),
+    });
+    expect(putAttachmentObjectMock).not.toHaveBeenCalled();
+    expect(batchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an edit that would leave a future reminder without an alert", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    selectWhereResult.mockReturnValueOnce([]).mockReturnValueOnce([keptAlert]);
+    const { updateReminderAction } = await import("./actions");
+    const formData = editForm("Passport");
+    // Moved to tomorrow, so the alert two days before has passed.
+    formData.set("dueDate", "2026-12-29");
+
+    expect(await updateReminderAction(formData)).toEqual({
+      ok: false,
+      error: expect.stringContaining("already passed"),
+    });
+    expect(batchMock).not.toHaveBeenCalled();
+  });
+
+  it("allows a title edit after every alert went out", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    vi.setSystemTime(new Date("2027-02-20T00:00:00.000Z"));
+    selectLimitMock.mockReturnValueOnce([{ id: "rem-1" }]);
+    selectWhereResult.mockReturnValueOnce([]).mockReturnValueOnce([keptAlert]);
+    const { updateReminderAction } = await import("./actions");
+
+    expect(await updateReminderAction(editForm("Passport (typo fixed)"))).toMatchObject({
+      ok: true,
+    });
+    expect(batchMock.mock.calls[0]?.[0]).toHaveLength(1);
   });
 
   it("returns alreadyRegistered false when inserting a new device subscription", async () => {

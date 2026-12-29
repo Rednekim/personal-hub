@@ -15,6 +15,7 @@ import { type EmailAttachment, sendReminderEmail } from "@/server/notifications/
 import { sendTickleWebPush } from "@/server/notifications/web-push";
 import { getAttachmentObject } from "@/server/storage/attachments";
 
+import { isAlertOffsetUnit } from "./constants";
 import {
   deliverReminderNotification,
   deviceEndpoints,
@@ -180,7 +181,10 @@ export async function dispatchPendingDueAlerts(options?: {
       reminderTitle: reminder.title,
       reminderNotes: reminder.notes,
       dueAt: reminder.dueAt,
-      alertLabel: reminderAlert.label,
+      offsetValue: reminderAlert.offsetValue,
+      offsetUnit: reminderAlert.offsetUnit,
+      timeZone: user.timeZone,
+      locale: user.locale,
       notifyEmail: reminder.notifyEmail,
       notifyPush: reminder.notifyPush,
     })
@@ -256,10 +260,11 @@ export async function dispatchPendingDueAlerts(options?: {
       firstFailedAt.set(row.alertId, row.createdAt);
     }
   }
-  const candidates: DueAlertRecord[] = rows.map((row) => {
+  const candidates: DueAlertRecord[] = rows.map(({ offsetValue, offsetUnit, ...row }) => {
     const attachmentMeta = metaByReminder.get(row.reminderId);
     return {
       ...row,
+      alert: { offsetValue, offsetUnit: isAlertOffsetUnit(offsetUnit) ? offsetUnit : "days" },
       firstFailedAt: firstFailedAt.get(row.alertId),
       notifyEmail: row.notifyEmail && !delivered.has(`${row.alertId}:email`),
       notifyPush: row.notifyPush && !delivered.has(`${row.alertId}:push`),
@@ -299,8 +304,11 @@ export async function dispatchTestNotificationForReminder(params: {
       dueAt: reminder.dueAt,
       notifyEmail: reminder.notifyEmail,
       notifyPush: reminder.notifyPush,
+      timeZone: user.timeZone,
+      locale: user.locale,
     })
     .from(reminder)
+    .innerJoin(user, eq(reminder.userId, user.id))
     .where(and(eq(reminder.id, params.reminderId), eq(reminder.userId, params.userId)))
     .limit(1);
 
@@ -336,11 +344,12 @@ export async function dispatchTestNotificationForReminder(params: {
       reminderTitle: target.title,
       reminderNotes: target.notes,
       dueAt: target.dueAt,
-      alertLabel: "Test alert",
+      alert: null,
+      timeZone: target.timeZone,
+      locale: target.locale,
       notifyEmail: target.notifyEmail,
       notifyPush: target.notifyPush,
       pushEndpoints: subs.map((s) => s.endpoint),
-      isTest: true,
       ...(attachmentRows.length > 0
         ? { loadAttachments: () => loadEmailAttachments(attachmentRows) }
         : {}),

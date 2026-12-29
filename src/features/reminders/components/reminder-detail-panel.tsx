@@ -298,40 +298,44 @@ export function ReminderDetailPanel({
           </span>
         </div>
 
-        <ul className="divide-y divide-border rounded-md border border-border bg-background/70">
-          {reminder.alerts.map((alert) => {
-            const localizedLabel = formatAlertOffsetLabel(
-              alert.offsetValue,
-              alert.offsetUnit,
-              locale,
-            );
-            const triggerMs = new Date(alert.triggerAt).getTime();
-            const localTrigger = formatLocalDateTime(alert.triggerAt, locale);
-            const isPastUnsent = !alert.sentAt && triggerMs < nowMs;
-            const statusLabel = alert.sentAt
-              ? `${t.reminders.sentPrefix} ${formatLocalDateTime(alert.sentAt, locale).dateLabel}`
-              : isPastUnsent
-                ? t.reminders.pendingDispatchStatus
-                : t.reminders.scheduledStatus;
+        {reminder.alerts.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">{t.reminders.noScheduledAlerts}</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border bg-background/70">
+            {reminder.alerts.map((alert) => {
+              const localizedLabel = formatAlertOffsetLabel(
+                alert.offsetValue,
+                alert.offsetUnit,
+                locale,
+              );
+              const triggerMs = new Date(alert.triggerAt).getTime();
+              const localTrigger = formatLocalDateTime(alert.triggerAt, locale);
+              const isPastUnsent = !alert.sentAt && triggerMs < nowMs;
+              const statusLabel = alert.sentAt
+                ? `${t.reminders.sentPrefix} ${formatLocalDateTime(alert.sentAt, locale).dateLabel}`
+                : isPastUnsent
+                  ? t.reminders.pendingDispatchStatus
+                  : t.reminders.scheduledStatus;
 
-            return (
-              <li
-                key={alert.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[14px]"
-              >
-                <span className="font-medium text-foreground">{localizedLabel}</span>
-                <span
-                  className={cn(
-                    "tabular-nums text-[13px]",
-                    isPastUnsent ? "text-destructive" : "text-muted-foreground",
-                  )}
+              return (
+                <li
+                  key={alert.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[14px]"
                 >
-                  {localTrigger.dateLabel} · {localTrigger.timeLabel} · {statusLabel}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                  <span className="font-medium text-foreground">{localizedLabel}</span>
+                  <span
+                    className={cn(
+                      "tabular-nums text-[13px]",
+                      isPastUnsent ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {localTrigger.dateLabel} · {localTrigger.timeLabel} · {statusLabel}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <ReminderAttachments

@@ -2,11 +2,55 @@ import { describe, expect, it, vi } from "vitest";
 
 import { computeAlertTriggerAt } from "./lib/alert-schedule";
 import {
+  deliverReminderNotification,
   dispatchDueAlertsBatch,
   prepareReminderPlan,
   ReminderValidationError,
   validateAttachmentMetadata,
 } from "./service";
+
+/** A reminder whose single alert has offset zero in the given unit. */
+function planAtOffsetZero(offsetUnit: "hours" | "days") {
+  return prepareReminderPlan({
+    title: "Pay rent",
+    notes: "",
+    kind: "one_off",
+    dueDate: "2027-01-10",
+    dueTime: "09:00",
+    alerts: [{ offsetValue: 0, offsetUnit }],
+    notifyEmail: true,
+    notifyPush: false,
+  });
+}
+
+/** The email for a rent reminder due at 23:30 UTC. */
+async function sendRentEmail(preferences: { timeZone: string | null; locale: string | null }) {
+  const emails: Array<{ subject: string; text: string; html?: string }> = [];
+  await deliverReminderNotification(
+    {
+      alertId: "alert-1",
+      reminderId: "rem-1",
+      userId: "user-1",
+      userEmail: "user@example.ch",
+      reminderTitle: "Pay rent",
+      reminderNotes: "",
+      dueAt: new Date("2027-01-10T23:30:00.000Z"),
+      alert: { offsetValue: 0, offsetUnit: "hours" },
+      notifyEmail: true,
+      notifyPush: false,
+      pushEndpoints: [],
+      ...preferences,
+    },
+    {
+      sendEmail: async (email) => {
+        emails.push(email);
+        return { mode: "preview", status: "logged" };
+      },
+      sendPush: async () => ({ mode: "preview", status: "logged" }),
+    },
+  );
+  return emails[0];
+}
 
 describe("reminders domain service", () => {
   it("computes multi-stage deadline alerts including 2027-02-20 passport schedule and month-end clamping", () => {
@@ -38,6 +82,11 @@ describe("reminders domain service", () => {
 
     const clamped = computeAlertTriggerAt(new Date("2027-03-31T09:00:00.000Z"), 1, "months");
     expect(clamped.toISOString().slice(0, 10)).toBe("2027-02-28");
+  });
+
+  it("accepts an offset of zero only in hours", () => {
+    expect(planAtOffsetZero("hours").alerts).toHaveLength(1);
+    expect(() => planAtOffsetZero("days")).toThrow(ReminderValidationError);
   });
 
   it("enforces single alert for one-off reminders and validates image/PDF attachments", () => {
@@ -118,7 +167,9 @@ describe("reminders domain service", () => {
       reminderTitle: `Bill ${n}`,
       reminderNotes: "",
       dueAt: new Date("2026-12-22T09:00:00.000Z"),
-      alertLabel: "1 day before",
+      alert: { offsetValue: 1, offsetUnit: "days" as const },
+      timeZone: null,
+      locale: "en",
       notifyEmail: true,
       notifyPush: false,
       pushEndpoints: [],
@@ -167,7 +218,9 @@ describe("reminders domain service", () => {
           reminderTitle: "Electricity bill",
           reminderNotes: "CHF 112.00",
           dueAt: new Date("2026-12-22T09:00:00.000Z"),
-          alertLabel: "2 days before",
+          alert: { offsetValue: 2, offsetUnit: "days" as const },
+          timeZone: null,
+          locale: "en",
           notifyEmail: true,
           notifyPush: true,
           pushEndpoints: [],
@@ -217,5 +270,20 @@ describe("reminders domain service", () => {
     expect(saved).toEqual([
       { alertId: "alert-1", channels: ["email:logged", "push:logged"], closed: true },
     ]);
+  });
+
+  it("writes one language, in the owner's local time, with Rome and Italian as the fallback", async () => {
+    const italian = await sendRentEmail({ timeZone: null, locale: null });
+    expect(italian?.subject).toBe(
+      "Promemoria: Pay rent · 11 gen 2027, 00:30 (All'ora di scadenza)",
+    );
+    expect(italian?.text).toContain("Scadenza: 11 gen 2027, 00:30");
+    expect(italian?.html).toContain('<html lang="it">');
+    expect(italian?.html).not.toMatch(/Due date|Sent by/);
+
+    const english = await sendRentEmail({ timeZone: "America/New_York", locale: "en" });
+    expect(english?.subject).toBe("Reminder: Pay rent · 10 Jan 2027, 18:30 (At due time)");
+    expect(english?.text).toContain("Due date: 10 Jan 2027, 18:30");
+    expect(english?.html).toContain('<html lang="en">');
   });
 });

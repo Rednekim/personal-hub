@@ -120,7 +120,10 @@ function dueRow(n: number) {
     reminderTitle: `Reminder ${n}`,
     reminderNotes: "",
     dueAt: new Date("2026-12-25T09:00:00.000Z"),
-    alertLabel: "1 day before",
+    offsetValue: 1,
+    offsetUnit: "days",
+    timeZone: null,
+    locale: "en",
     notifyEmail: true,
     notifyPush: true,
   };
@@ -183,7 +186,10 @@ describe("reminders dispatch", () => {
         reminderTitle: "Rent payment",
         reminderNotes: "Transfer CHF 1800",
         dueAt: new Date("2026-12-25T09:00:00.000Z"),
-        alertLabel: "1 day before",
+        offsetValue: 1,
+        offsetUnit: "days",
+        timeZone: null,
+        locale: "en",
         notifyEmail: true,
         notifyPush: true,
       },
@@ -223,7 +229,7 @@ describe("reminders dispatch", () => {
     expect(mockSendReminderEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "user@example.ch",
-        subject: "Reminder: Rent payment (1 day before)",
+        subject: expect.stringMatching(/^Reminder: Rent payment · .+ \(1 day before\)$/),
         idempotencyKey: "reminder-alert/alert-1",
         attachments: [
           {
@@ -258,7 +264,10 @@ describe("reminders dispatch", () => {
         reminderTitle: "First reminder",
         reminderNotes: "",
         dueAt: new Date("2026-12-25T09:00:00.000Z"),
-        alertLabel: "1 day before",
+        offsetValue: 1,
+        offsetUnit: "days",
+        timeZone: null,
+        locale: "en",
         notifyEmail: true,
         notifyPush: false,
       },
@@ -270,7 +279,10 @@ describe("reminders dispatch", () => {
         reminderTitle: "Second reminder",
         reminderNotes: "",
         dueAt: new Date("2026-12-26T09:00:00.000Z"),
-        alertLabel: "1 day before",
+        offsetValue: 1,
+        offsetUnit: "days",
+        timeZone: null,
+        locale: "en",
         notifyEmail: false,
         notifyPush: true,
       },
@@ -314,6 +326,8 @@ describe("reminders dispatch", () => {
         dueAt: new Date("2026-12-30T09:00:00.000Z"),
         notifyEmail: true,
         notifyPush: false,
+        timeZone: null,
+        locale: "en",
       },
     ]);
     mockTableRows.set(pushSubscription, []);
@@ -338,7 +352,7 @@ describe("reminders dispatch", () => {
     expect(mockSendReminderEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "user@example.ch",
-        subject: "Test alert: Insurance renewal",
+        subject: expect.stringMatching(/^Test alert: Insurance renewal · /),
         attachments: [
           {
             filename: "policy.png",
@@ -368,7 +382,9 @@ describe("reminders dispatch", () => {
         reminderTitle: "Tax filing",
         reminderNotes: "",
         dueAt: new Date("2026-12-30T09:00:00.000Z"),
-        alertLabel: "1 week before",
+        alert: { offsetValue: 1, offsetUnit: "weeks" },
+        timeZone: null,
+        locale: "en",
         notifyEmail: false,
         notifyPush: true,
         pushEndpoints: [

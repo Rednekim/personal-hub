@@ -155,9 +155,11 @@ function updateThemePreference(mode: ThemeMode): void {
     !prefersReducedMotion()
   ) {
     try {
-      document.startViewTransition(() => {
+      const transition = document.startViewTransition(() => {
         persistAndCommit(true);
       });
+      // Rejects when the browser skips the animation (e.g. hidden tab); the theme still changes.
+      transition.ready.catch(() => {});
       return;
     } catch {
       // Fall back to synchronous update if a transition cannot start.

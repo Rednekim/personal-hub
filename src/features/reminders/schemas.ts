@@ -2,10 +2,14 @@ import { z } from "zod";
 
 import { ALERT_OFFSET_UNITS, REMINDER_KINDS, REMINDER_STATUSES } from "./constants";
 
-export const alertOffsetSchema = z.object({
-  offsetValue: z.number().int().min(1).max(24),
-  offsetUnit: z.enum(ALERT_OFFSET_UNITS),
-});
+export const alertOffsetSchema = z
+  .object({
+    offsetValue: z.number().int().min(0).max(24),
+    offsetUnit: z.enum(ALERT_OFFSET_UNITS),
+  })
+  .refine((alert) => alert.offsetValue > 0 || alert.offsetUnit === "hours", {
+    message: "An alert offset must be at least 1.",
+  });
 
 export type AlertOffsetInput = z.infer<typeof alertOffsetSchema>;
 
