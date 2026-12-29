@@ -178,8 +178,10 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   return (
     <div className={cn("space-y-5", !isZeroExpenses && "pb-16 lg:pb-0")}>
       {/* Header with inline month switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* The title group shrinks, so the month switcher wraps under the title on phones and
+          Import stays beside it instead of taking a row of its own. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">{t.expenses.title}</h1>
 
           {!isZeroExpenses ? (
@@ -257,8 +259,8 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             className="min-h-11 px-3.5 lg:hidden"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            {/* "Importa" pushes the button onto its own row on narrow phones. */}
-            <span className={locale === "it" ? "max-[399px]:sr-only" : undefined}>
+            {/* On narrow phones the label would leave the month switcher no room. */}
+            <span className={locale === "it" ? "max-[399px]:sr-only" : "max-[359px]:sr-only"}>
               {t.expenses.importShort}
             </span>
           </Button>
