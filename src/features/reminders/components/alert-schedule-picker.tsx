@@ -87,7 +87,7 @@ function CustomOffsetInputs({
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <Input
         id={inputId}
-        aria-label={`${t.reminders.customTimingChip} value`}
+        aria-label={t.reminders.customValueLabel}
         type="number"
         min={1}
         max={24}
@@ -96,7 +96,7 @@ function CustomOffsetInputs({
         className="tabular-nums w-20"
       />
       <Select
-        aria-label={`${t.reminders.customTimingChip} unit`}
+        aria-label={t.reminders.customUnitLabel}
         value={unit}
         onChange={(event) => {
           if (isAlertOffsetUnit(event.target.value)) {

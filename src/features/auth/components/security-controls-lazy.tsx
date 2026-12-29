@@ -4,10 +4,13 @@ import dynamic from "next/dynamic";
 
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocale } from "@/lib/i18n/context";
 
 function SecurityControlsSkeleton() {
+  const { t } = useLocale();
+
   return (
-    <output aria-busy="true" aria-label="Loading security settings" className="block space-y-6">
+    <output aria-busy="true" aria-label={t.security.loadingSettings} className="block space-y-6">
       {["password", "two-factor", "sessions"].map((card) => (
         <Card key={card} className="space-y-3 p-6">
           <Skeleton className="h-5 w-40" />

@@ -7,6 +7,9 @@ export const itDictionary: Dictionary = {
       "Gestione personale delle spese e scadenzario con importazione di estratti conto CSV/PDF e anteprima allegati.",
   },
   nav: {
+    workspaceNavLabel: "Navigazione dell'area di lavoro",
+    mobileNavLabel: "Navigazione mobile",
+    publicNavLabel: "Navigazione pubblica",
     expenses: "Spese",
     reminders: "Promemoria",
     account: "Account",
@@ -26,6 +29,7 @@ export const itDictionary: Dictionary = {
     accountAndExport: "Account ed esportazione",
   },
   home: {
+    previewLabel: "Anteprima dell'area di lavoro",
     heroTitle: "Ogni spesa e ogni scadenza in un unico registro chiaro.",
     heroSubtitle:
       "Importa estratti conto senza duplicati, controlla le spese settimanali e raccogli promemoria con ricevute e bollettini allegati in un unico spazio privato.",
@@ -123,6 +127,7 @@ export const itDictionary: Dictionary = {
     backToSignIn: "Torna all'accesso",
   },
   security: {
+    loadingSettings: "Caricamento delle impostazioni di sicurezza",
     title: "Sicurezza",
     description: "Aggiornare la password disconnette automaticamente tutti gli altri dispositivi.",
     passwordTitle: "Cambia password",
@@ -190,6 +195,7 @@ export const itDictionary: Dictionary = {
     otherSessionsRevoked: "Tutti gli altri dispositivi sono stati disconnessi.",
   },
   account: {
+    loadingDetails: "Caricamento dei dati dell'account",
     title: "Account e profilo",
     subtitle: "Gestisci preferenze, sicurezza e dati salvati.",
     signedInAs: "Accesso effettuato come",
@@ -248,6 +254,7 @@ export const itDictionary: Dictionary = {
     Other: "Altro",
   },
   expenses: {
+    loadingWorkspace: "Caricamento delle spese",
     title: "Spese",
     latestActiveBadge: "Ultimo attivo",
     importStatement: "Importa estratto",
@@ -381,6 +388,9 @@ export const itDictionary: Dictionary = {
     oversizedSkipped: "Righe saltate perché l'importo è troppo alto:",
   },
   reminders: {
+    loadingWorkspace: "Caricamento dei promemoria",
+    customValueLabel: "Valore del preavviso personalizzato",
+    customUnitLabel: "Unità del preavviso personalizzato",
     title: "Promemoria",
     subtitle: "Scadenze multi-avviso, pagamenti singoli e ricevute allegate in un solo posto.",
     newReminder: "Nuovo promemoria",
@@ -577,6 +587,16 @@ export const itDictionary: Dictionary = {
     prompt: "Scartare le modifiche?",
     keep: "Continua a modificare",
     confirm: "Scarta",
+  },
+  notFound: {
+    title: "Pagina non trovata",
+    description: "Questo indirizzo non corrisponde a nessuna pagina.",
+    home: "Vai alla home",
+  },
+  errorPage: {
+    title: "Si è verificato un errore",
+    description: "Impossibile mostrare questa pagina. Riprova.",
+    retry: "Riprova",
   },
   errors: {
     unauthenticated: "Devi accedere per continuare.",

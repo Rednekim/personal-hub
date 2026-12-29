@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { cloneElement, isValidElement } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -10,15 +11,26 @@ export interface FormFieldProps {
   children: React.ReactNode;
 }
 
-/** Labeled form field wrapper with optional inline validation error text. */
+/**
+ * Labeled form field wrapper with optional inline validation error text. With an error, the single
+ * child control is described by it and marked invalid, so it must pass those ARIA props on.
+ */
 export function FormField({ id, label, error, className, children }: FormFieldProps) {
+  const errorId = `${id}-error`;
+
   return (
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={id} className="block text-[13px] font-medium text-foreground">
         {label}
       </label>
-      {children}
-      {error ? <p className="text-[12.5px] text-destructive">{error}</p> : null}
+      {error && isValidElement<React.AriaAttributes>(children)
+        ? cloneElement(children, { "aria-describedby": errorId, "aria-invalid": true })
+        : children}
+      {error ? (
+        <p id={errorId} role="alert" className="text-[12.5px] text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

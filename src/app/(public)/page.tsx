@@ -26,7 +26,7 @@ export default async function HomePage() {
       </section>
 
       <section
-        aria-label="Workspace preview"
+        aria-label={t.home.previewLabel}
         className="grid gap-6 border-t border-border pt-10 md:grid-cols-2"
       >
         <Card className="space-y-4 p-6">

@@ -1,11 +1,16 @@
+"use client";
+
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocale } from "@/lib/i18n/context";
 
 export function AccountSummarySkeleton() {
+  const { t } = useLocale();
+
   return (
     <output
       aria-busy="true"
-      aria-label="Loading account details"
+      aria-label={t.account.loadingDetails}
       className="mx-auto block max-w-3xl space-y-6"
     >
       <div className="space-y-2">

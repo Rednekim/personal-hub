@@ -3,6 +3,7 @@
 import type { VariantProps } from "class-variance-authority";
 import { Calendar as CalendarIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import type * as React from "react";
 import { useState } from "react";
 
 import type { inputVariants } from "@/components/ui/input";
@@ -24,7 +25,8 @@ export interface DatePickerPreset {
   value: string;
 }
 
-export interface DatePickerProps extends VariantProps<typeof inputVariants> {
+export interface DatePickerProps
+  extends VariantProps<typeof inputVariants>, Pick<React.AriaAttributes, "aria-describedby"> {
   id?: string;
   name?: string;
   value: string;
@@ -55,6 +57,7 @@ export function DatePicker({
   modal = false,
   align = "start",
   className,
+  "aria-describedby": describedBy,
 }: DatePickerProps) {
   const { locale, t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -111,6 +114,7 @@ export function DatePicker({
       displayLabel={formattedLabel}
       suppressHydrationWarning
       ariaLabel={ariaLabel}
+      aria-describedby={describedBy}
       popoverAriaLabel={ariaLabel ?? t.datePicker.placeholder}
       shape={shape}
       controlSize={controlSize}

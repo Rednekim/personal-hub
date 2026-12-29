@@ -7,6 +7,9 @@ export const enDictionary = {
       "Private personal expenses tracker and deadline reminders hub with CSV/PDF statement import and attachment previews.",
   },
   nav: {
+    workspaceNavLabel: "Workspace navigation",
+    mobileNavLabel: "Mobile navigation",
+    publicNavLabel: "Public navigation",
     expenses: "Expenses",
     reminders: "Reminders",
     account: "Account",
@@ -26,6 +29,7 @@ export const enDictionary = {
     accountAndExport: "Account & export",
   },
   home: {
+    previewLabel: "Workspace preview",
     heroTitle: "Every expense and deadline in one calm ledger.",
     heroSubtitle:
       "Import bank statements without duplicates, inspect weekly spending, and keep multi-stage document reminders with attached payment slips in one private workspace.",
@@ -122,6 +126,7 @@ export const enDictionary = {
     backToSignIn: "Back to sign in",
   },
   security: {
+    loadingSettings: "Loading security settings",
     title: "Security",
     description: "Updating your password signs out all other devices.",
     passwordTitle: "Change password",
@@ -188,6 +193,7 @@ export const enDictionary = {
     otherSessionsRevoked: "Signed out all other devices.",
   },
   account: {
+    loadingDetails: "Loading account details",
     title: "Account & profile",
     subtitle: "Manage your preferences, security, and stored data.",
     signedInAs: "Signed in as",
@@ -246,6 +252,7 @@ export const enDictionary = {
     Other: "Other",
   },
   expenses: {
+    loadingWorkspace: "Loading expenses workspace",
     title: "Expenses",
     latestActiveBadge: "Latest active",
     importStatement: "Import statement",
@@ -379,6 +386,9 @@ export const enDictionary = {
     oversizedSkipped: "Rows skipped because the amount is too large:",
   },
   reminders: {
+    loadingWorkspace: "Loading reminders workspace",
+    customValueLabel: "Custom timing value",
+    customUnitLabel: "Custom timing unit",
     title: "Reminders",
     subtitle: "Multi-stage deadlines, one-off bills, and attached payment slips in one hub.",
     newReminder: "New reminder",
@@ -573,6 +583,16 @@ export const enDictionary = {
     prompt: "Discard changes?",
     keep: "Keep editing",
     confirm: "Discard",
+  },
+  notFound: {
+    title: "Page not found",
+    description: "This address does not match any page.",
+    home: "Go to the home page",
+  },
+  errorPage: {
+    title: "Something went wrong",
+    description: "This page could not be shown. Try again.",
+    retry: "Try again",
   },
   errors: {
     unauthenticated: "Authentication required.",

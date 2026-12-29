@@ -130,10 +130,12 @@ export function ExpenseSheet({
           : await createManualExpenseAction(payload);
 
       if (!result.ok) {
-        setError(result.error);
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors);
-        }
+        // An error under its field is not repeated at the foot of the form.
+        const shownAtField = ["amount", "merchant", "occurredDate"].some(
+          (field) => result.fieldErrors?.[field],
+        );
+        setError(shownAtField ? null : result.error);
+        setFieldErrors(result.fieldErrors ?? {});
         return;
       }
 
@@ -194,7 +196,6 @@ export function ExpenseSheet({
                 }
               }}
               placeholder={t.expenses.amountPlaceholder}
-              aria-invalid={Boolean(fieldErrors.amount)}
               className="tabular-nums w-full font-display text-lg font-semibold"
             />
           </FormField>
@@ -236,7 +237,6 @@ export function ExpenseSheet({
               }
             }}
             placeholder={t.expenses.fieldMerchantPlaceholder}
-            aria-invalid={Boolean(fieldErrors.merchant)}
             className="w-full"
           />
         </FormField>

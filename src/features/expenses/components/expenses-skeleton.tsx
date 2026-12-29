@@ -1,9 +1,14 @@
+"use client";
+
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocale } from "@/lib/i18n/context";
 
 /** Fixed-height Suspense fallback matching the Expenses workspace layout. */
 export function ExpensesSkeleton() {
+  const { t } = useLocale();
+
   return (
-    <output aria-busy="true" aria-label="Loading expenses workspace" className="block space-y-5">
+    <output aria-busy="true" aria-label={t.expenses.loadingWorkspace} className="block space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Skeleton className="h-9 w-36" />
