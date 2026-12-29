@@ -83,13 +83,15 @@ export function ReminderWeekStrip({
             ) : null}
 
             {showReset ? (
-              <button
+              <Button
                 type="button"
+                variant="linkMuted"
+                size="inline"
                 onClick={onReset}
-                className="inline-flex min-h-11 items-center rounded-md px-1.5 text-[12.5px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
+                className="min-h-11 px-1.5 text-[12.5px] underline sm:min-h-7"
               >
                 {t.reminders.showAllDays}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}

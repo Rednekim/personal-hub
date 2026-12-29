@@ -17,11 +17,14 @@ export const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        linkMuted: "text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2",
         sm: "h-8 px-3 text-xs",
         lg: "h-10 px-6",
+        /** Text without its own height or padding, for link variants inside a line or a row. */
+        inline: "text-[13px]",
         icon: "h-9 w-9",
         iconTouch: "min-h-11 min-w-11 sm:min-h-9 sm:min-w-9",
       },

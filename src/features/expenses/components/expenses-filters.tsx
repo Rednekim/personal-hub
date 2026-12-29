@@ -1,11 +1,11 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { inputVariants, Select } from "@/components/ui/input";
-import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
+import { Select } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
@@ -109,49 +109,19 @@ export function ExpensesFilters({
       className={cn("space-y-2.5 transition-opacity duration-150", isPending && "opacity-75")}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <label htmlFor="expenses-merchant-search" className="sr-only">
-            {t.expenses.searchPlaceholder}
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            ref={searchInputRef}
-            id="expenses-merchant-search"
-            type="text"
-            value={searchValue}
-            onChange={(event) => {
-              const nextVal = event.target.value;
-              setSearchValue(nextVal);
-              scheduleQueryUpdate(nextVal);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && searchValue) {
-                event.preventDefault();
-                clearSearch();
-              }
-            }}
-            placeholder={t.expenses.searchPlaceholder}
-            className={cn(
-              inputVariants({ shape: "pill" }),
-              "min-h-11 w-full bg-card pl-10 pr-10 text-[14px] md:min-h-9",
-            )}
-          />
-          {searchValue ? (
-            <button
-              type="button"
-              aria-label={t.expenses.clearSearch}
-              onClick={clearSearch}
-              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full before:absolute before:-inset-1.5 before:content-[''] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : (
-            <SearchShortcutHint className="right-3" />
-          )}
-        </div>
+        <SearchField
+          ref={searchInputRef}
+          value={searchValue}
+          onValueChange={(nextValue) => {
+            setSearchValue(nextValue);
+            scheduleQueryUpdate(nextValue);
+          }}
+          onClear={clearSearch}
+          label={t.expenses.searchPlaceholder}
+          clearLabel={t.expenses.clearSearch}
+          className="min-w-0 flex-1"
+          inputClassName="min-h-11 bg-card text-[14px] md:min-h-9"
+        />
 
         <div className="flex items-center gap-2 sm:shrink-0">
           <label htmlFor="expenses-sort-select" className="sr-only">
@@ -225,8 +195,10 @@ export function ExpensesFilters({
         ) : null}
 
         {hasFilters ? (
-          <button
+          <Button
             type="button"
+            variant="linkMuted"
+            size="inline"
             onClick={() => {
               setSearchValue("");
               applySiblingUpdate({
@@ -235,10 +207,10 @@ export function ExpensesFilters({
                 q: undefined,
               });
             }}
-            className="inline-flex min-h-11 shrink-0 items-center px-2.5 text-[13px] font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground md:min-h-8"
+            className="min-h-11 shrink-0 px-2.5 underline md:min-h-8"
           >
             {t.expenses.resetFilters}
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>

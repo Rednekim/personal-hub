@@ -97,8 +97,10 @@ export function ExpensesAnalyticsPanel({
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           ) : null}
-          <button
+          <Button
             type="button"
+            variant="linkMuted"
+            size="inline"
             onClick={() =>
               onUpdateParams({
                 category: undefined,
@@ -106,10 +108,10 @@ export function ExpensesAnalyticsPanel({
                 q: undefined,
               })
             }
-            className="ml-auto inline-flex min-h-9 items-center px-2 font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground md:min-h-8"
+            className="ml-auto min-h-9 px-2 underline md:min-h-8"
           >
             {t.expenses.resetFilters}
-          </button>
+          </Button>
         </div>
       ) : null}
 

@@ -162,15 +162,17 @@ export function ReminderAttachments({
                     </span>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="inline"
                     aria-label={`${t.reminders.removeAttachment} ${att.filename}`}
                     disabled={busy}
                     onClick={() => setConfirmingId(att.id)}
-                    className="min-h-11 min-w-11 shrink-0 rounded-full px-2 text-[13px] text-destructive underline-offset-4 hover:underline disabled:opacity-50"
+                    className="min-h-11 min-w-11 shrink-0 px-2 font-normal text-destructive"
                   >
                     {t.reminders.removeAttachment}
-                  </button>
+                  </Button>
                 </div>
 
                 {confirmingId === att.id ? (

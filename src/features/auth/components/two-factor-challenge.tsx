@@ -120,18 +120,20 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
         {pending ? t.auth.working : t.twoFactor.verifyButton}
       </Button>
 
-      <button
+      <Button
         type="button"
+        variant="linkMuted"
+        size="inline"
         onClick={() => {
           setError(null);
           setCode("");
           setUseBackup((current) => !current);
           codeRef.current?.focus();
         }}
-        className="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        className="font-normal"
       >
         {useBackup ? t.twoFactor.useTotpInstead : t.twoFactor.useBackupInstead}
-      </button>
+      </Button>
     </form>
   );
 }
