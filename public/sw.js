@@ -54,6 +54,8 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
       )
+      // Lets a navigation request start while the service worker is still booting.
+      .then(() => self.registration.navigationPreload?.enable())
       .then(() => self.clients.claim()),
   );
 });
@@ -67,13 +69,15 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async (error) => {
-        const cached = await caches.match(OFFLINE_URL);
-        if (cached) {
-          return cached;
-        }
-        throw error;
-      }),
+      Promise.resolve(event.preloadResponse)
+        .then((preloaded) => preloaded || fetch(request))
+        .catch(async (error) => {
+          const cached = await caches.match(OFFLINE_URL);
+          if (cached) {
+            return cached;
+          }
+          throw error;
+        }),
     );
     return;
   }
