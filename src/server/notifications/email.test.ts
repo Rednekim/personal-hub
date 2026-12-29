@@ -160,4 +160,18 @@ describe("sendReminderEmail", () => {
     expect(mockResendCtor).toHaveBeenCalledTimes(2);
     expect(mockResendCtor).toHaveBeenLastCalledWith("re_rotated_key");
   });
+
+  it("treats a reused idempotency key as already sent, and a concurrent one as failed", async () => {
+    mockEnv.RESEND_API_KEY = "re_test_key";
+    const input = { to: "user@example.com", subject: "Rent", text: "Due" };
+
+    mockSend.mockResolvedValueOnce({ data: null, error: { name: "invalid_idempotent_request" } });
+    expect(await sendReminderEmail(input)).toEqual({ mode: "live", status: "sent" });
+
+    mockSend.mockResolvedValueOnce({
+      data: null,
+      error: { name: "concurrent_idempotent_requests" },
+    });
+    expect(await sendReminderEmail(input)).toEqual({ mode: "live", status: "failed" });
+  });
 });

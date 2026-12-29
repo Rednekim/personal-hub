@@ -19,6 +19,7 @@ import {
   toggleReminderStatusSchema,
 } from "./schemas";
 import {
+  type DispatchSummary,
   type PreparedReminderPlan,
   prepareReminderPlan,
   ReminderValidationError,
@@ -408,9 +409,7 @@ export async function savePushSubscriptionAction(input: {
 }
 
 /** Dispatches any due alerts for the signed-in user immediately (local cron simulator). */
-export async function dispatchDueRemindersAction(): Promise<
-  ActionResult<{ processed: number; emailCount: number; pushCount: number }>
-> {
+export async function dispatchDueRemindersAction(): Promise<ActionResult<DispatchSummary>> {
   try {
     const authResult = await requireActionSession();
     if (!authResult.ok) {

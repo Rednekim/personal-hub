@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { computeAlertTriggerAt } from "./lib/alert-schedule";
 import {
@@ -74,9 +74,49 @@ describe("reminders domain service", () => {
     ).toBe("application/pdf");
   });
 
+  it("keeps going when alerts throw and closes only the delivered one", async () => {
+    const closed: string[] = [];
+    const alerts = [1, 2, 3, 4, 5, 6].map((n) => ({
+      alertId: `alert-${n}`,
+      reminderId: `rem-${n}`,
+      userId: "user-1",
+      userEmail: "user@example.ch",
+      reminderTitle: `Bill ${n}`,
+      reminderNotes: "",
+      dueAt: new Date("2026-12-22T09:00:00.000Z"),
+      triggerAt: new Date("2026-12-21T09:00:00.000Z"),
+      alertLabel: "1 day before",
+      notifyEmail: true,
+      notifyPush: false,
+      pushEndpoints: [],
+    }));
+
+    const result = await dispatchDueAlertsBatch(
+      alerts,
+      {
+        sendEmail: async ({ idempotencyKey }) => {
+          if (idempotencyKey !== "reminder-alert/alert-6") {
+            throw new Error("boom");
+          }
+          return { mode: "live", status: "sent" };
+        },
+        sendPush: vi.fn(),
+        saveOutcome: async (alertId, _logs, sentAt) => {
+          if (sentAt) {
+            closed.push(alertId);
+          }
+        },
+      },
+      new Date("2026-12-21T09:15:00.000Z"),
+      2,
+    );
+
+    expect(result).toMatchObject({ processed: 1, failed: 5 });
+    expect(closed).toEqual(["alert-6"]);
+  });
+
   it("dispatches due alerts to email and push preview logs and marks alerts sent", async () => {
-    const logs: Array<{ channel: string; mode: string; status: string }> = [];
-    const sentAlertIds: string[] = [];
+    const saved: Array<{ alertId: string; channels: string[]; closed: boolean }> = [];
     const sentEmails: Array<{
       html?: string;
       attachmentNames: string[];
@@ -98,13 +138,13 @@ describe("reminders domain service", () => {
           notifyEmail: true,
           notifyPush: true,
           pushEndpoints: [],
-          attachments: [
-            {
-              filename: "slip.pdf",
-              content: pdfBytes,
-              contentType: "application/pdf",
-            },
-          ],
+          triggerAt: new Date("2026-12-20T09:00:00.000Z"),
+          loadAttachments: async () => ({
+            attachments: [
+              { filename: "slip.pdf", content: pdfBytes, contentType: "application/pdf" },
+            ],
+            skippedFilenames: [],
+          }),
         },
       ],
       {
@@ -118,25 +158,32 @@ describe("reminders domain service", () => {
           return { mode: "preview", status: "logged" };
         },
         sendPush: async () => ({ mode: "preview", status: "logged" }),
-        recordLog: async (entry) => {
-          logs.push({ channel: entry.channel, mode: entry.mode, status: entry.status });
-        },
-        markAlertSent: async (alertId) => {
-          sentAlertIds.push(alertId);
+        saveOutcome: async (alertId, logs, sentAt) => {
+          saved.push({
+            alertId,
+            channels: logs.map((entry) => `${entry.channel}:${entry.status}`),
+            closed: sentAt !== null,
+          });
         },
       },
+      new Date("2026-12-20T09:00:00.000Z"),
+      1,
     );
 
-    expect(result).toEqual({ processed: 1, emailCount: 1, pushCount: 1 });
+    expect(result).toEqual({
+      processed: 1,
+      failed: 0,
+      emailCount: 1,
+      pushCount: 1,
+      goneEndpoints: [],
+    });
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0]?.idempotencyKey).toBe("reminder-alert/alert-1");
     expect(sentEmails[0]?.attachmentNames).toEqual(["slip.pdf"]);
     expect(sentEmails[0]?.html).toContain("https://hub.example.ch/icons/icon-192.png");
     expect(sentEmails[0]?.html).toContain("Electricity bill");
-    expect(logs).toEqual([
-      { channel: "email", mode: "preview", status: "logged" },
-      { channel: "push", mode: "preview", status: "logged" },
+    expect(saved).toEqual([
+      { alertId: "alert-1", channels: ["email:logged", "push:logged"], closed: true },
     ]);
-    expect(sentAlertIds).toEqual(["alert-1"]);
   });
 });

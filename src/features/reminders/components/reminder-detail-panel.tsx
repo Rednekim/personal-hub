@@ -105,6 +105,12 @@ export function ReminderDetailPanel({
         return;
       }
 
+      if (result.data.emailCount + result.data.pushCount === 0) {
+        setError(t.reminders.testAlertFailed);
+        toast.error(t.reminders.testAlertFailed);
+        return;
+      }
+
       if (
         typeof window !== "undefined" &&
         "Notification" in window &&

@@ -104,7 +104,7 @@ describe("sendTickleWebPush", () => {
     });
   });
 
-  it("returns failed status on non-2xx responses and network errors", async () => {
+  it("reports a gone subscription on 410 and a failure on network errors", async () => {
     const keys = await generateVapidKeyPair();
     mockEnv.VAPID_PUBLIC_KEY = keys.publicKey;
     mockEnv.VAPID_PRIVATE_KEY = keys.privateKey;
@@ -115,7 +115,7 @@ describe("sendTickleWebPush", () => {
       .mockRejectedValueOnce(new Error("timeout"));
 
     const httpFail = await sendTickleWebPush("https://push.example.com/sub-gone");
-    expect(httpFail).toEqual({ mode: "live", status: "failed" });
+    expect(httpFail).toEqual({ mode: "live", status: "gone" });
     expect(mockLogger.warn).toHaveBeenCalledWith("notifications.push_http_error", { status: 410 });
 
     const netFail = await sendTickleWebPush("https://push.example.com/sub-timeout");

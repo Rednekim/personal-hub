@@ -77,6 +77,12 @@ export async function sendReminderEmail(input: EmailDeliveryInput): Promise<Deli
       input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : undefined,
     );
 
+    // The key was already accepted with other content, so this email has gone out before.
+    if (error?.name === "invalid_idempotent_request") {
+      logger.info("notifications.email_already_sent");
+      return { mode: "live", status: "sent" };
+    }
+
     if (error) {
       logger.warn("notifications.email_error", {
         name: error.name,

@@ -6,7 +6,7 @@ import {
 } from "@/lib/browser-storage";
 
 const PUSH_PREVIEW_DEVICE_ID_KEY = "personalhub.pushPreviewDeviceId";
-const PUSH_PREVIEW_ENDPOINT_PREFIX = "https://push.personalhub.local/browser-preview/";
+export const PUSH_PREVIEW_ENDPOINT_PREFIX = "https://push.personalhub.local/browser-preview/";
 
 let memoryFallbackDeviceId: string | null = null;
 
