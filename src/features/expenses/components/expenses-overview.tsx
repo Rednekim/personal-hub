@@ -89,10 +89,11 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
     return qs ? `${pathname}?${qs}` : pathname;
   }
 
+  /** A month change gets its own history entry, so Back returns to the previous month. */
   function updateParams(updates: Record<string, string | undefined>) {
     const url = nextUrl(updates);
     startTransition(() => {
-      router.replace(url, { scroll: false });
+      router["month" in updates ? "push" : "replace"](url, { scroll: false });
     });
   }
 
@@ -171,8 +172,8 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   ];
 
   const sheetMode = sheet.kind === "edit" ? "edit" : "create";
-  const sheetKey =
-    sheet.kind === "edit" ? `edit-${sheet.expense.id}` : `create-${data.activeMonth}`;
+  // No month in the key: Back can change the month under an open form, which must keep its input.
+  const sheetKey = sheet.kind === "edit" ? `edit-${sheet.expense.id}` : "create";
 
   return (
     <div className={cn("space-y-5", !isZeroExpenses && "pb-16 lg:pb-0")}>

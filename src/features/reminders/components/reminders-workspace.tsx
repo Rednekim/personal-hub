@@ -2,8 +2,8 @@
 
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -16,9 +16,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toggleReminderStatusAction } from "@/features/reminders/actions";
 import {
   buildWeekStripDays,
+  getWeekOffsetOfDay,
   reminderMatchesCalendarDay,
 } from "@/features/reminders/lib/calendar-strip";
 import { groupReminders } from "@/features/reminders/lib/group-reminders";
+import {
+  parseReminderViewParams,
+  type ReminderFilterTab,
+} from "@/features/reminders/lib/view-params";
 import type { RemindersPageData, ReminderView } from "@/features/reminders/queries";
 import { useLocale } from "@/lib/i18n/context";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -30,7 +35,7 @@ import { ReminderQuickTemplates } from "./reminder-quick-templates";
 import { ReminderWeekStrip } from "./reminder-week-strip";
 import { RemindersEmptyState } from "./reminders-empty-state";
 import { RemindersSheet, type RemindersSheetState } from "./reminders-sheet";
-import { type ReminderFilterTab, RemindersToolbar } from "./reminders-toolbar";
+import { RemindersToolbar } from "./reminders-toolbar";
 import { OverdueRemindersSection, RemindersTriageList } from "./reminders-triage-list";
 
 const NotificationCenter = dynamic(
@@ -60,11 +65,23 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const isHydrated = useHydrated();
   const router = useRouter();
 
-  const [filterTab, setFilterTab] = useState<ReminderFilterTab>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [isRefreshing, startRefresh] = useTransition();
+
+  // The filter, day and search live in the URL, so that a reload keeps them.
+  const view = parseReminderViewParams(useSearchParams());
+  const { filter: filterTab, day: selectedDayIso } = view;
+  // The input needs its own state: the URL reaches React a moment after each keystroke.
+  const [searchQuery, setSearchQuery] = useState(view.q);
+  const [prevUrlQuery, setPrevUrlQuery] = useState(view.q);
+  if (prevUrlQuery !== view.q) {
+    setPrevUrlQuery(view.q);
+    setSearchQuery(view.q);
+  }
+
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
+  const [weekOffset, setWeekOffset] = useState(() =>
+    selectedDayIso ? getWeekOffsetOfDay(new Date(initialNowMs), selectedDayIso) : 0,
+  );
   const [sheet, setSheet] = useState<RemindersSheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +91,37 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const nowMs = useNow(initialNowMs, () => {
     // Drop local overrides so changes made on another device can show.
     setOptimisticStatuses({});
-    router.refresh();
+    startRefresh(() => {
+      router.refresh();
+    });
   });
+
+  function writeViewParams(updates: Partial<Record<"filter" | "day" | "q", string | null>>) {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) {
+        url.searchParams.set(key, value);
+      } else {
+        url.searchParams.delete(key);
+      }
+    }
+    window.history.replaceState(null, "", url);
+    // A history change discards a refresh that is still running, so ask again.
+    if (isRefreshing) {
+      startRefresh(() => {
+        router.refresh();
+      });
+    }
+  }
+
+  function selectDay(day: string | null) {
+    writeViewParams({ day });
+  }
+
+  function changeSearchQuery(q: string) {
+    setSearchQuery(q);
+    writeViewParams({ q });
+  }
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -166,10 +212,10 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       : null;
 
   function handleTabChange(nextTab: ReminderFilterTab) {
-    setFilterTab(nextTab);
-    if (nextTab === "completed") {
-      setSelectedDayIso(null);
-    }
+    writeViewParams({
+      filter: nextTab === "all" ? null : nextTab,
+      ...(nextTab === "completed" && { day: null }),
+    });
   }
 
   async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
@@ -334,14 +380,14 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
               model={weekModel}
               weekOffset={weekOffset}
               selectedDayIso={selectedDayIso}
-              onSelectDay={setSelectedDayIso}
+              onSelectDay={selectDay}
               onChangeWeekOffset={(nextOffset) => {
                 setWeekOffset(nextOffset);
-                setSelectedDayIso(null);
+                selectDay(null);
               }}
               onReset={() => {
                 setWeekOffset(0);
-                setSelectedDayIso(null);
+                selectDay(null);
               }}
             />
           ) : null}
@@ -358,7 +404,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
             searchInputRef={searchInputRef}
             mobileSearchInputRef={mobileSearchInputRef}
             onTabChange={handleTabChange}
-            onSearchQueryChange={setSearchQuery}
+            onSearchQueryChange={changeSearchQuery}
             onToggleMobileSearch={() => {
               setMobileSearchOpen((prev) => {
                 const next = !prev;
@@ -379,7 +425,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
             laterItems={grouped.later}
             normalizedQuery={normalizedQuery}
             nowMs={nowMs}
-            onClearSelectedDay={() => setSelectedDayIso(null)}
+            onClearSelectedDay={() => selectDay(null)}
             onToggleStatus={handleQuickToggleStatus}
             onOpenDetail={(id) => setSheet({ kind: "detail", reminderId: id })}
           />

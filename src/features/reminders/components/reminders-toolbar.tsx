@@ -6,9 +6,8 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import { useLocale } from "@/lib/i18n/context";
-
-export type ReminderFilterTab = "all" | "deadline" | "one_off" | "completed";
 
 interface RemindersToolbarProps {
   filterTab: ReminderFilterTab;

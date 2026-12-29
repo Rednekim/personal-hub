@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
+import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import type { ReminderView } from "@/features/reminders/queries";
 import { formatIsoDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
@@ -64,7 +65,7 @@ export function OverdueRemindersSection({
 }
 
 interface RemindersTriageListProps {
-  filterTab: "all" | "deadline" | "one_off" | "completed";
+  filterTab: ReminderFilterTab;
   selectedDayIso: string | null;
   dayMatchedEntries: DayMatchedEntry[] | null;
   baseFilteredReminders: ReminderView[];
