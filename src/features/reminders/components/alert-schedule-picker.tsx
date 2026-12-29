@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef } from "react";
+import { flushSync } from "react-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,10 @@ import {
 import {
   AT_DUE_TIME_ALERT,
   buildScheduledAlerts,
+  type CustomAlertDraft,
   formatAlertOffsetLabel,
+  parseCustomOffset,
+  withPendingCustomAlert,
 } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderAlertView } from "@/features/reminders/queries";
 import type { AlertOffsetInput } from "@/features/reminders/schemas";
@@ -52,30 +56,21 @@ function isDeadlinePreset(alert: AlertOffsetInput): boolean {
   );
 }
 
-function clampAlertOffsetValue(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 1;
-  }
-  return Math.min(24, Math.max(1, Math.trunc(value)));
-}
-
 interface CustomOffsetInputsProps {
   inputId?: string;
-  value: number;
-  unit: AlertOffsetUnit;
+  inputRef: React.Ref<HTMLInputElement>;
+  draft: CustomAlertDraft;
   unitOrder: readonly AlertOffsetUnit[];
-  onValueChange: (nextValue: number) => void;
-  onUnitChange: (nextUnit: AlertOffsetUnit) => void;
+  onChange: (next: CustomAlertDraft) => void;
   children?: React.ReactNode;
 }
 
 function CustomOffsetInputs({
   inputId,
-  value,
-  unit,
+  inputRef,
+  draft,
   unitOrder,
-  onValueChange,
-  onUnitChange,
+  onChange,
   children,
 }: CustomOffsetInputsProps) {
   const { t } = useLocale();
@@ -89,21 +84,27 @@ function CustomOffsetInputs({
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <Input
+        ref={inputRef}
         id={inputId}
         aria-label={`${t.reminders.customTimingChip} value`}
         type="number"
         min={1}
         max={24}
-        value={value}
-        onChange={(event) => onValueChange(clampAlertOffsetValue(Number(event.target.value)))}
+        value={draft.text}
+        onChange={(event) => onChange({ ...draft, text: event.target.value })}
+        onBlur={() => {
+          // Limit only once typing is over, and leave an empty field empty.
+          const value = parseCustomOffset(draft.text);
+          onChange({ ...draft, text: value === null ? "" : String(value) });
+        }}
         className="tabular-nums w-20"
       />
       <Select
         aria-label={`${t.reminders.customTimingChip} unit`}
-        value={unit}
+        value={draft.unit}
         onChange={(event) => {
           if (isAlertOffsetUnit(event.target.value)) {
-            onUnitChange(event.target.value);
+            onChange({ ...draft, unit: event.target.value });
           }
         }}
       >
@@ -124,12 +125,16 @@ interface AlertSchedulePickerProps {
   nowMs: number;
   /** The alerts saved on the reminder being edited. */
   storedAlerts?: ReminderAlertView[];
+  /** What saving now would send. */
+  alerts: AlertOffsetInput[];
   deadlineAlerts: AlertOffsetInput[];
   oneOffAlert: AlertOffsetInput;
-  oneOffCustomOpen: boolean;
+  deadlineCustom: CustomAlertDraft | null;
+  oneOffCustom: CustomAlertDraft | null;
   onDeadlineAlertsChange: (next: AlertOffsetInput[]) => void;
   onOneOffAlertChange: (next: AlertOffsetInput) => void;
-  onOneOffCustomOpenChange: (open: boolean) => void;
+  onDeadlineCustomChange: (next: CustomAlertDraft | null) => void;
+  onOneOffCustomChange: (next: CustomAlertDraft | null) => void;
   onManualEdit: () => void;
 }
 
@@ -139,26 +144,24 @@ export function AlertSchedulePicker({
   dueAt,
   nowMs,
   storedAlerts,
+  alerts,
   deadlineAlerts,
   oneOffAlert,
-  oneOffCustomOpen,
+  deadlineCustom,
+  oneOffCustom,
   onDeadlineAlertsChange,
   onOneOffAlertChange,
-  onOneOffCustomOpenChange,
+  onDeadlineCustomChange,
+  onOneOffCustomChange,
   onManualEdit,
 }: AlertSchedulePickerProps) {
   const { locale, t } = useLocale();
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customValue, setCustomValue] = useState(3);
-  const [customUnit, setCustomUnit] = useState<AlertOffsetUnit>("days");
+  const customInputRef = useRef<HTMLInputElement>(null);
 
   const customDeadlineAlerts = deadlineAlerts.filter((alert) => !isDeadlinePreset(alert));
-  const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];
 
-  const previewSchedule = Number.isNaN(dueAt.getTime())
-    ? []
-    : buildScheduledAlerts(dueAt, activeAlerts);
-  const atDueTimeSelected = activeAlerts.some((alert) => alert.offsetValue === 0);
+  const previewSchedule = Number.isNaN(dueAt.getTime()) ? [] : buildScheduledAlerts(dueAt, alerts);
+  const atDueTimeSelected = alerts.some((alert) => alert.offsetValue === 0);
 
   function toggleDeadlineAlert(target: AlertOffsetInput) {
     onManualEdit();
@@ -184,22 +187,19 @@ export function AlertSchedulePicker({
   }
 
   function handleAddCustomAlert() {
-    const safeValue = clampAlertOffsetValue(customValue);
-    if (deadlineAlerts.length >= 6) {
+    if (!deadlineCustom || parseCustomOffset(deadlineCustom.text) === null) {
       return;
     }
     onManualEdit();
-    const exists = deadlineAlerts.some(
-      (item) => item.offsetValue === safeValue && item.offsetUnit === customUnit,
-    );
-    if (!exists) {
-      onDeadlineAlertsChange([
-        ...deadlineAlerts,
-        { offsetValue: safeValue, offsetUnit: customUnit },
-      ]);
-    }
-    setCustomValue(safeValue);
-    setCustomOpen(false);
+    onDeadlineAlertsChange(withPendingCustomAlert(deadlineAlerts, deadlineCustom));
+    onDeadlineCustomChange(null);
+  }
+
+  /** Renders the opened row at once, so its field can take the focus with its text selected. */
+  function openCustomRow(open: () => void) {
+    flushSync(open);
+    customInputRef.current?.focus();
+    customInputRef.current?.select();
   }
 
   return (
@@ -212,8 +212,8 @@ export function AlertSchedulePicker({
           <p className="text-[12.5px] text-muted-foreground">{t.reminders.whenAlertsHint}</p>
         </div>
         <Badge variant="neutral" size="sm">
-          {activeAlerts.length}{" "}
-          {activeAlerts.length === 1 ? t.reminders.alertSingular : t.reminders.alertPlural}
+          {alerts.length}{" "}
+          {alerts.length === 1 ? t.reminders.alertSingular : t.reminders.alertPlural}
         </Badge>
       </div>
 
@@ -251,7 +251,7 @@ export function AlertSchedulePicker({
                   {deadlineAlerts.length > 1 ? (
                     <button
                       type="button"
-                      aria-label={`${t.reminders.removeAttachment} ${label}`}
+                      aria-label={`${t.reminders.removeAlert} ${label}`}
                       onClick={() => toggleDeadlineAlert(alert)}
                       className="-mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-primary-foreground/80 hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -262,12 +262,14 @@ export function AlertSchedulePicker({
               );
             })}
 
-            {!customOpen && deadlineAlerts.length < 6 ? (
+            {!deadlineCustom && deadlineAlerts.length < 6 ? (
               <ToggleChip
                 size="md"
                 dashed
                 aria-pressed={undefined}
-                onClick={() => setCustomOpen(true)}
+                onClick={() =>
+                  openCustomRow(() => onDeadlineCustomChange({ text: "3", unit: "days" }))
+                }
                 className="gap-1"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -276,18 +278,22 @@ export function AlertSchedulePicker({
             ) : null}
           </div>
 
-          {customOpen ? (
+          {deadlineCustom ? (
             <CustomOffsetInputs
-              value={customValue}
-              unit={customUnit}
+              inputRef={customInputRef}
+              draft={deadlineCustom}
               unitOrder={["months", "weeks", "days", "hours"]}
-              onValueChange={setCustomValue}
-              onUnitChange={setCustomUnit}
+              onChange={onDeadlineCustomChange}
             >
               <Button type="button" variant="outline" size="sm" onClick={handleAddCustomAlert}>
                 {t.reminders.addAlert}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setCustomOpen(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeadlineCustomChange(null)}
+              >
                 {t.reminders.cancel}
               </Button>
             </CustomOffsetInputs>
@@ -299,7 +305,7 @@ export function AlertSchedulePicker({
             {ONE_OFF_PRESETS.map((preset) => {
               const label = formatAlertOffsetLabel(preset.offsetValue, preset.offsetUnit, locale);
               const active =
-                !oneOffCustomOpen &&
+                !oneOffCustom &&
                 oneOffAlert.offsetValue === preset.offsetValue &&
                 oneOffAlert.offsetUnit === preset.offsetUnit;
               return (
@@ -310,7 +316,7 @@ export function AlertSchedulePicker({
                   onClick={() => {
                     onManualEdit();
                     onOneOffAlertChange(preset);
-                    onOneOffCustomOpenChange(false);
+                    onOneOffCustomChange(null);
                   }}
                 >
                   {active ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
@@ -321,35 +327,34 @@ export function AlertSchedulePicker({
 
             <ToggleChip
               size="md"
-              active={oneOffCustomOpen}
-              dashed={!oneOffCustomOpen}
+              active={oneOffCustom !== null}
+              dashed={!oneOffCustom}
               onClick={() => {
+                if (oneOffCustom) {
+                  return;
+                }
                 onManualEdit();
-                // The field starts at 1, so "At due time" cannot carry over into it.
-                onOneOffAlertChange({
-                  ...oneOffAlert,
-                  offsetValue: Math.max(1, oneOffAlert.offsetValue),
-                });
-                onOneOffCustomOpenChange(true);
+                openCustomRow(() =>
+                  // The field starts at 1 at least, so "At due time" cannot carry over into it.
+                  onOneOffCustomChange({
+                    text: String(Math.max(1, oneOffAlert.offsetValue)),
+                    unit: oneOffAlert.offsetUnit,
+                  }),
+                );
               }}
             >
-              {oneOffCustomOpen ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+              {oneOffCustom ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
               <span>{t.reminders.customTimingChip}</span>
             </ToggleChip>
           </div>
 
-          {oneOffCustomOpen ? (
+          {oneOffCustom ? (
             <CustomOffsetInputs
               inputId="sheet-oneoff-value"
-              value={Math.max(1, oneOffAlert.offsetValue)}
-              unit={oneOffAlert.offsetUnit}
+              inputRef={customInputRef}
+              draft={oneOffCustom}
               unitOrder={["hours", "days", "weeks", "months"]}
-              onValueChange={(nextValue) =>
-                onOneOffAlertChange({ ...oneOffAlert, offsetValue: nextValue })
-              }
-              onUnitChange={(nextUnit) =>
-                onOneOffAlertChange({ ...oneOffAlert, offsetUnit: nextUnit })
-              }
+              onChange={onOneOffCustomChange}
             />
           ) : null}
         </div>

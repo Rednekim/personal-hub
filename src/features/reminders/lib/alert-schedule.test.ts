@@ -5,6 +5,7 @@ import {
   buildScheduledAlerts,
   formatAlertOffsetLabel,
   resolveDefaultAlerts,
+  withPendingCustomAlert,
 } from "./alert-schedule";
 
 describe("alert schedule", () => {
@@ -29,5 +30,17 @@ describe("alert schedule", () => {
     expect(
       resolveDefaultAlerts([...defaults], dueAt, Date.parse("2027-01-30T12:00:00.000Z")),
     ).toEqual([AT_DUE_TIME_ALERT]);
+  });
+});
+
+describe("pending custom alert", () => {
+  const chosen = [{ offsetValue: 1, offsetUnit: "days" }] as const;
+
+  it("adds the typed value, limited to 1 to 24, and ignores an empty field", () => {
+    expect(withPendingCustomAlert([...chosen], { text: "30", unit: "hours" })).toEqual([
+      ...chosen,
+      { offsetValue: 24, offsetUnit: "hours" },
+    ]);
+    expect(withPendingCustomAlert([...chosen], { text: "", unit: "hours" })).toEqual(chosen);
   });
 });

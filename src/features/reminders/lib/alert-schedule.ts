@@ -93,6 +93,36 @@ export function resolveDefaultAlerts(
   return upcoming.length > 0 ? upcoming : [AT_DUE_TIME_ALERT];
 }
 
+/** What the custom alert row holds while it is open: the text as typed, and its unit. */
+export interface CustomAlertDraft {
+  text: string;
+  unit: AlertOffsetUnit;
+}
+
+/** Reads a typed custom offset, limited to 1 to 24. Returns null for an empty field. */
+export function parseCustomOffset(text: string): number | null {
+  const value = Math.trunc(Number(text));
+  if (text.trim() === "" || !Number.isFinite(value)) {
+    return null;
+  }
+  return Math.min(24, Math.max(1, value));
+}
+
+/** The chosen alerts plus the custom value still in its row, which counts when saving. */
+export function withPendingCustomAlert(
+  alerts: AlertOffsetInput[],
+  draft: CustomAlertDraft | null,
+): AlertOffsetInput[] {
+  const offsetValue = draft ? parseCustomOffset(draft.text) : null;
+  if (!draft || offsetValue === null || alerts.length >= 6) {
+    return alerts;
+  }
+  const exists = alerts.some(
+    (alert) => alert.offsetValue === offsetValue && alert.offsetUnit === draft.unit,
+  );
+  return exists ? alerts : [...alerts, { offsetValue, offsetUnit: draft.unit }];
+}
+
 export interface ScheduledAlertSpec {
   offsetValue: number;
   offsetUnit: AlertOffsetUnit;

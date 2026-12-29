@@ -11,7 +11,12 @@ import { Input, Textarea } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import type { ReminderKind } from "@/features/reminders/constants";
-import { AT_DUE_TIME_ALERT, resolveDefaultAlerts } from "@/features/reminders/lib/alert-schedule";
+import {
+  AT_DUE_TIME_ALERT,
+  type CustomAlertDraft,
+  resolveDefaultAlerts,
+  withPendingCustomAlert,
+} from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import {
@@ -114,8 +119,12 @@ export function ReminderForm({
   );
   const [chosenDeadlineAlerts, setDeadlineAlerts] = useState(storedDeadlineAlerts);
   const [chosenOneOffAlert, setOneOffAlert] = useState(storedOneOffAlert);
-  const [oneOffCustomOpen, setOneOffCustomOpen] = useState(
-    () => storedOneOffAlert !== null && !isOneOffPreset(storedOneOffAlert),
+  // The open custom rows. A one-off reminder's row replaces its preset.
+  const [deadlineCustom, setDeadlineCustom] = useState<CustomAlertDraft | null>(null);
+  const [oneOffCustom, setOneOffCustom] = useState<CustomAlertDraft | null>(() =>
+    storedOneOffAlert && !isOneOffPreset(storedOneOffAlert)
+      ? { text: String(storedOneOffAlert.offsetValue), unit: storedOneOffAlert.offsetUnit }
+      : null,
   );
   const [openedAtMs] = useState(() => Date.now());
   const nowMs = useNow(openedAtMs, () => {});
@@ -144,6 +153,15 @@ export function ReminderForm({
     );
   }
 
+  /** What saving at `atMs` sends, including a custom value that was typed but not added. */
+  function alertsAt(atMs: number) {
+    if (kind === "deadline") {
+      return withPendingCustomAlert(deadlineAlertsAt(atMs), deadlineCustom);
+    }
+    const typed = withPendingCustomAlert([], oneOffCustom);
+    return typed.length > 0 ? typed : [oneOffAlertAt(atMs)];
+  }
+
   function applyTemplatePreset(preset: ReminderDraftPreset) {
     setActiveTemplateId(preset.templateId ?? null);
     setTitlePlaceholder(preset.titlePlaceholder ?? null);
@@ -153,10 +171,11 @@ export function ReminderForm({
     if (preset.kind === "deadline" && preset.alerts.length > 0) {
       setDeadlineCandidates(preset.alerts);
       setDeadlineAlerts(null);
+      setDeadlineCustom(null);
     } else if (preset.alerts[0]) {
       setOneOffCandidate(preset.alerts[0]);
       setOneOffAlert(null);
-      setOneOffCustomOpen(false);
+      setOneOffCustom(null);
     }
     titleInputRef.current?.focus();
   }
@@ -167,9 +186,7 @@ export function ReminderForm({
     setBusy(true);
 
     // Read the clock again, so a default that has just passed is not sent.
-    const submittedAtMs = Date.now();
-    const alerts =
-      kind === "deadline" ? deadlineAlertsAt(submittedAtMs) : [oneOffAlertAt(submittedAtMs)];
+    const alerts = alertsAt(Date.now());
     const formData = new FormData();
     if (mode === "edit" && initialReminder) {
       formData.set("id", initialReminder.id);
@@ -361,12 +378,15 @@ export function ReminderForm({
           dueAt={dueAt}
           nowMs={nowMs}
           storedAlerts={initialReminder?.alerts}
+          alerts={alertsAt(nowMs)}
           deadlineAlerts={deadlineAlertsAt(nowMs)}
           oneOffAlert={oneOffAlertAt(nowMs)}
-          oneOffCustomOpen={oneOffCustomOpen}
+          deadlineCustom={deadlineCustom}
+          oneOffCustom={oneOffCustom}
           onDeadlineAlertsChange={setDeadlineAlerts}
           onOneOffAlertChange={setOneOffAlert}
-          onOneOffCustomOpenChange={setOneOffCustomOpen}
+          onDeadlineCustomChange={setDeadlineCustom}
+          onOneOffCustomChange={setOneOffCustom}
           onManualEdit={() => setActiveTemplateId(null)}
         />
 
