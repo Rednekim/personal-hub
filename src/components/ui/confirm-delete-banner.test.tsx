@@ -22,7 +22,7 @@ describe("ConfirmDeleteBanner", () => {
     document.addEventListener("keydown", outerEscape, true);
     const root = createRoot(container);
 
-    await act(async () => {
+    act(() => {
       root.render(
         <ConfirmDeleteBanner
           prompt="Delete?"
@@ -33,8 +33,8 @@ describe("ConfirmDeleteBanner", () => {
           onConfirm={() => {}}
         />,
       );
-      await new Promise((resolve) => requestAnimationFrame(resolve));
     });
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     expect(document.activeElement?.textContent).toBe("Keep");
 
     act(() => {
