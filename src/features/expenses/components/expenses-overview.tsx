@@ -56,16 +56,13 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
   const [sheet, setSheet] = useState<SheetState>({ kind: "closed" });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingParamsRef = useRef<URLSearchParams>(new URLSearchParams(searchParams.toString()));
+  /** Where the last navigation is heading. Only meaningful while `isPending`. */
+  const pendingParamsRef = useRef(new URLSearchParams());
   const pendingSearchFocusRef = useRef(false);
 
   const activeTab = resolveExpenseTab(searchParams.get("tab"));
   const isZeroExpenses = !data.hasExpenses;
   const isFiltered = Boolean(activeFilters.category || activeFilters.merchant || activeFilters.q);
-
-  useEffect(() => {
-    pendingParamsRef.current = new URLSearchParams(searchParams.toString());
-  }, [searchParams]);
 
   useEffect(() => {
     if (activeTab === "transactions" && pendingSearchFocusRef.current) {
@@ -74,9 +71,13 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
     }
   }, [activeTab]);
 
-  /** Merges `updates` into the params the URL is heading to and returns that URL. */
-  function nextUrl(updates: Record<string, string | undefined>): string {
-    const params = new URLSearchParams(pendingParamsRef.current.toString());
+  /** The params in the address bar, or the ones a pending navigation is heading to. */
+  function currentParams(): URLSearchParams {
+    return new URLSearchParams(isPending ? pendingParamsRef.current : window.location.search);
+  }
+
+  function nextParams(updates: Record<string, string | undefined>): URLSearchParams {
+    const params = currentParams();
     for (const [key, value] of Object.entries(updates)) {
       if (!value) {
         params.delete(key);
@@ -85,34 +86,48 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
       }
     }
     pendingParamsRef.current = params;
+    return params;
+  }
+
+  function toUrl(params: URLSearchParams): string {
     const qs = params.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   }
 
-  /** A month change gets its own history entry, so Back returns to the previous month. */
-  function updateParams(updates: Record<string, string | undefined>) {
-    const url = nextUrl(updates);
+  /**
+   * Loads the page for `params`. A new month or tab gets its own history entry, so Back returns
+   * to the previous one. The comparison is with the address bar, which a pending navigation has
+   * not changed yet, so a filter picked while a month loads still pushes that month.
+   */
+  function load(params: URLSearchParams) {
+    const committed = new URLSearchParams(window.location.search);
+    const push = ["month", "tab"].some((key) => params.get(key) !== committed.get(key));
     startTransition(() => {
-      router["month" in updates ? "push" : "replace"](url, { scroll: false });
+      router[push ? "push" : "replace"](toUrl(params), { scroll: false });
     });
+  }
+
+  function updateParams(updates: Record<string, string | undefined>) {
+    load(nextParams(updates));
   }
 
   /**
    * Switching tab only changes what the client shows, so it skips the server. A history change
-   * would discard a pending navigation and leave old data under the new URL, so wait for it
-   * through the router instead.
+   * would drop a page that has not arrived yet, after a navigation or a Back, and leave old data
+   * under the new URL, so in that case the router loads the tab.
    */
   function selectTab(nextTab: ExpenseTab) {
-    if (nextTab === resolveExpenseTab(pendingParamsRef.current.get("tab"))) {
+    if (nextTab === resolveExpenseTab(currentParams().get("tab"))) {
       return;
     }
-    const url = nextUrl({ tab: nextTab === "transactions" ? undefined : nextTab });
-    if (isPending) {
-      startTransition(() => {
-        router.push(url, { scroll: false });
-      });
+    const isBehind =
+      isPending ||
+      new URLSearchParams(window.location.search).toString() !== searchParams.toString();
+    const params = nextParams({ tab: nextTab === "transactions" ? undefined : nextTab });
+    if (isBehind) {
+      load(params);
     } else {
-      window.history.pushState(null, "", url);
+      window.history.pushState(null, "", toUrl(params));
     }
   }
 

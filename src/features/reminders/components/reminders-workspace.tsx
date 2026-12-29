@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -56,6 +56,31 @@ interface RemindersWorkspaceProps {
   initialNowMs: number;
 }
 
+/** Changes the view params in place. Next.js passes them to `useSearchParams` without a request. */
+function writeViewParams(updates: Partial<Record<"filter" | "day" | "q", string | null>>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(updates)) {
+    if (value) {
+      url.searchParams.set(key, value);
+    } else {
+      url.searchParams.delete(key);
+    }
+  }
+  window.history.replaceState(null, "", url);
+}
+
+function selectDay(day: string | null) {
+  writeViewParams({ day });
+}
+
+/** The completed list has no week strip, so switching to it clears the selected day. */
+function selectFilter(filter: ReminderFilterTab) {
+  writeViewParams({
+    filter: filter === "all" ? null : filter,
+    ...(filter === "completed" && { day: null }),
+  });
+}
+
 /** Unified Reminders workspace with above-the-fold overdue triage, 7-day calendar strip, and lazy overlays. */
 export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspaceProps) {
   const { locale, t } = useLocale();
@@ -65,11 +90,11 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const isHydrated = useHydrated();
   const router = useRouter();
 
-  const [isRefreshing, startRefresh] = useTransition();
-
   // The filter, day and search live in the URL, so that a reload keeps them.
   const view = parseReminderViewParams(useSearchParams());
-  const { filter: filterTab, day: selectedDayIso } = view;
+  const { filter: filterTab } = view;
+  // A day's reminders depend on the browser's time zone, so the server renders the whole list.
+  const selectedDayIso = isHydrated ? view.day : null;
   // The input needs its own state: the URL reaches React a moment after each keystroke.
   const [searchQuery, setSearchQuery] = useState(view.q);
   const [prevUrlQuery, setPrevUrlQuery] = useState(view.q);
@@ -78,9 +103,9 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     setSearchQuery(view.q);
   }
 
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(Boolean(view.q));
   const [weekOffset, setWeekOffset] = useState(() =>
-    selectedDayIso ? getWeekOffsetOfDay(new Date(initialNowMs), selectedDayIso) : 0,
+    view.day ? getWeekOffsetOfDay(new Date(initialNowMs), view.day) : 0,
   );
   const [sheet, setSheet] = useState<RemindersSheetState>({ kind: "closed" });
   const [deliveryOpen, setDeliveryOpen] = useState(false);
@@ -91,37 +116,17 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const nowMs = useNow(initialNowMs, () => {
     // Drop local overrides so changes made on another device can show.
     setOptimisticStatuses({});
-    startRefresh(() => {
-      router.refresh();
-    });
+    router.refresh();
   });
 
-  function writeViewParams(updates: Partial<Record<"filter" | "day" | "q", string | null>>) {
-    const url = new URL(window.location.href);
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) {
-        url.searchParams.set(key, value);
-      } else {
-        url.searchParams.delete(key);
-      }
+  // Not on each keystroke: Safari throws after 100 history writes in 10 seconds.
+  useEffect(() => {
+    if (searchQuery === view.q) {
+      return;
     }
-    window.history.replaceState(null, "", url);
-    // A history change discards a refresh that is still running, so ask again.
-    if (isRefreshing) {
-      startRefresh(() => {
-        router.refresh();
-      });
-    }
-  }
-
-  function selectDay(day: string | null) {
-    writeViewParams({ day });
-  }
-
-  function changeSearchQuery(q: string) {
-    setSearchQuery(q);
-    writeViewParams({ q });
-  }
+    const timer = setTimeout(() => writeViewParams({ q: searchQuery }), 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery, view.q]);
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -210,13 +215,6 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     sheet.kind === "detail" || sheet.kind === "edit"
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
-
-  function handleTabChange(nextTab: ReminderFilterTab) {
-    writeViewParams({
-      filter: nextTab === "all" ? null : nextTab,
-      ...(nextTab === "completed" && { day: null }),
-    });
-  }
 
   async function revertStatus(reminderId: string, previousStatus: "active" | "completed") {
     const appliedStatus = previousStatus === "completed" ? "active" : "completed";
@@ -404,8 +402,8 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
             mobileSearchOpen={mobileSearchOpen}
             searchInputRef={searchInputRef}
             mobileSearchInputRef={mobileSearchInputRef}
-            onTabChange={handleTabChange}
-            onSearchQueryChange={changeSearchQuery}
+            onTabChange={selectFilter}
+            onSearchQueryChange={setSearchQuery}
             onToggleMobileSearch={() => {
               setMobileSearchOpen((prev) => {
                 const next = !prev;
