@@ -40,11 +40,16 @@ export function ConfirmDeleteBanner({
   const [opener] = useState(() => document.activeElement);
 
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
-    // An open popover handles its own Esc.
-    const inPopover =
-      event.target instanceof Element &&
-      event.target.closest("[data-radix-popper-content-wrapper]") !== null;
-    if (event.key !== "Escape" || inPopover) {
+    if (event.key !== "Escape") {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const layer = target?.closest('[role="dialog"]');
+    // An open popover handles its own Esc, and so does a sheet or dialog opened over the banner.
+    const elsewhere =
+      target?.closest("[data-radix-popper-content-wrapper]") ||
+      (layer && !layer.contains(bannerRef.current));
+    if (elsewhere) {
       return;
     }
     event.preventDefault();

@@ -90,10 +90,11 @@ async function persistStatementImport(
       userId,
       filename,
       fileType,
+      oversizedRows,
     });
     return {
       ok: false,
-      error: await errorText("noTransactions"),
+      error: await errorText(oversizedRows > 0 ? "amountsTooLarge" : "noTransactions"),
     };
   }
 
@@ -164,14 +165,6 @@ async function persistStatementImport(
 
   const latestMonth =
     rows.map((row) => row.monthKey).toSorted((a, b) => b.localeCompare(a))[0] ?? null;
-
-  await db
-    .update(expenseImport)
-    .set({
-      insertedRows,
-      duplicateRows,
-    })
-    .where(and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId)));
 
   logger.info("expenses.statement_imported", {
     userId,

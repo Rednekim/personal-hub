@@ -8,7 +8,7 @@ const KEY_BY_CODE: Partial<Record<string, keyof Dictionary["errors"]>> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "userExists",
   MISSING_RESPONSE: "captchaFailed",
   VERIFICATION_FAILED: "captchaFailed",
-  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "tooManyAttempts",
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "twoFactorExpired",
   ACCOUNT_TEMPORARILY_LOCKED: "tooManyAttempts",
   INVALID_TWO_FACTOR_COOKIE: "twoFactorExpired",
   INVALID_CODE: "wrongCode",

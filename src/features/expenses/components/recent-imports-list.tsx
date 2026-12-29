@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
@@ -27,6 +27,7 @@ export function RecentImportsList({
   const { locale, t } = useLocale();
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
 
   function undoPrompt(expenseCount: number): string {
     if (expenseCount === 0) {
@@ -45,12 +46,18 @@ export function RecentImportsList({
     setBusy(false);
     setConfirmingId(null);
     if (undone) {
+      // The row is about to go, so focus moves to the list.
+      listRef.current?.focus();
       onUndone?.(importId);
     }
   }
 
   return (
-    <ul className="divide-y divide-border text-[13px]">
+    <ul
+      ref={listRef}
+      tabIndex={-1}
+      className="divide-y divide-border text-[13px] focus:outline-none"
+    >
       {imports.slice(0, limit).map((item) => (
         <li
           key={item.id}
@@ -63,6 +70,15 @@ export function RecentImportsList({
             +{item.insertedRows} {t.expenses.added}, {item.duplicateRows} {t.expenses.skipped} ·{" "}
             {formatUtcDate(item.createdAt, locale)}
           </span>
+          <button
+            type="button"
+            aria-label={`${t.expenses.undoImport} ${item.filename}`}
+            aria-expanded={confirmingId === item.id}
+            onClick={() => setConfirmingId(item.id)}
+            className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground sm:min-h-8"
+          >
+            {t.expenses.undoImport}
+          </button>
           {confirmingId === item.id ? (
             <ConfirmDeleteBanner
               className="basis-full"
@@ -80,16 +96,7 @@ export function RecentImportsList({
               onCancel={() => setConfirmingId(null)}
               onConfirm={() => handleUndo(item.id)}
             />
-          ) : (
-            <button
-              type="button"
-              aria-label={`${t.expenses.undoImport} ${item.filename}`}
-              onClick={() => setConfirmingId(item.id)}
-              className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground sm:min-h-8"
-            >
-              {t.expenses.undoImport}
-            </button>
-          )}
+          ) : null}
         </li>
       ))}
     </ul>

@@ -170,9 +170,21 @@ describe("expenses actions", () => {
     expect(statements.slice(1, 4).map((s) => (s.values as unknown[]).length)).toEqual([
       300, 300, 50,
     ]);
-    // No insert is left outside the batch.
+    // No write is left outside the batch.
     expect(mockInsert).toHaveBeenCalledTimes(4);
+    expect(mockUpdateSet).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("says the amounts are too large when that is why nothing is left", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    const formData = stubStatement(0, 3);
+
+    expect(await importStatementAction(formData)).toEqual({
+      ok: false,
+      error: "Every amount in this file is too large to import.",
+    });
+    expect(mockBatch).not.toHaveBeenCalled();
   });
 
   it("reports an import whose transaction fails", async () => {

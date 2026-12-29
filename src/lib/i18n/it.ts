@@ -606,6 +606,7 @@ export const itDictionary: Dictionary = {
     signInToDelete: "Accedi per eliminare l'account.",
     noTransactions:
       "Nessuna transazione rilevata in questo file. Controlla che contenga le colonne data, descrizione e importo.",
+    amountsTooLarge: "Tutti gli importi di questo file sono troppo grandi per essere importati.",
     chooseStatement: "Scegli un file CSV o PDF da caricare.",
     statementSize: "Il file dell'estratto conto deve essere compreso tra 1 byte e 10 MB.",
     statementType: "Sono supportati solo estratti conto .csv e .pdf.",

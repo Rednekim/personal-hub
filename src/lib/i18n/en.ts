@@ -602,6 +602,7 @@ export const enDictionary = {
     signInToDelete: "Authentication is required to delete an account.",
     noTransactions:
       "No transaction rows were detected in this file. Check that it contains date, description, and amount columns.",
+    amountsTooLarge: "Every amount in this file is too large to import.",
     chooseStatement: "Choose a CSV or PDF file to upload.",
     statementSize: "Statement file must be between 1 byte and 10 MB.",
     statementType: "Only .csv and .pdf statement files are supported.",

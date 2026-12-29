@@ -49,4 +49,35 @@ describe("ConfirmDeleteBanner", () => {
     expect(document.activeElement).toBe(opener);
     document.removeEventListener("keydown", outerEscape, true);
   });
+
+  it("leaves Esc to a dialog opened over it", () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(container, dialog);
+    const onCancel = vi.fn();
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <ConfirmDeleteBanner
+          prompt="Undo?"
+          cancelLabel="Keep"
+          confirmLabel="Undo"
+          busy={false}
+          onCancel={onCancel}
+          onConfirm={() => {}}
+        />,
+      );
+    });
+    act(() => {
+      dialog.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(onCancel).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+  });
 });
