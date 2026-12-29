@@ -53,6 +53,23 @@ export function ReminderChannelsSection({
       ? `${pushSubscriptionCount} ${deviceUnit}`
       : t.reminders.channelNoDevices;
 
+  const channels = [
+    {
+      id: "email",
+      enabled: notifyEmail,
+      onToggle: onToggleEmail,
+      label: t.reminders.channelEmailLabel,
+      status: emailSublabel,
+    },
+    {
+      id: "push",
+      enabled: notifyPush,
+      onToggle: onTogglePush,
+      label: t.reminders.channelPushLabel,
+      status: pushSublabel,
+    },
+  ];
+
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="font-sans text-[14px] font-semibold text-foreground">
@@ -60,53 +77,30 @@ export function ReminderChannelsSection({
       </h3>
 
       <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          aria-pressed={notifyEmail}
-          onClick={onToggleEmail}
-          className={cn(
-            "flex min-h-14 items-center justify-between gap-2 rounded-[var(--radius)] border px-3.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            notifyEmail
-              ? "border-primary bg-muted/70 text-foreground"
-              : "border-border bg-background text-muted-foreground hover:bg-muted/40",
-          )}
-        >
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold text-foreground">
-              {t.reminders.channelEmailLabel}
-            </p>
-            <p className="truncate text-[12px] text-muted-foreground">{emailSublabel}</p>
-          </div>
-          {notifyEmail ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          ) : (
-            <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={notifyPush}
-          onClick={onTogglePush}
-          className={cn(
-            "flex min-h-14 items-center justify-between gap-2 rounded-[var(--radius)] border px-3.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            notifyPush
-              ? "border-primary bg-muted/70 text-foreground"
-              : "border-border bg-background text-muted-foreground hover:bg-muted/40",
-          )}
-        >
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold text-foreground">
-              {t.reminders.channelPushLabel}
-            </p>
-            <p className="truncate text-[12px] text-muted-foreground">{pushSublabel}</p>
-          </div>
-          {notifyPush ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          ) : (
-            <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          )}
-        </button>
+        {channels.map(({ id, enabled, onToggle, label, status }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={enabled}
+            onClick={onToggle}
+            className={cn(
+              "flex min-h-14 items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              enabled
+                ? "border-primary bg-muted/70 text-foreground"
+                : "border-border bg-background text-muted-foreground hover:bg-muted/40",
+            )}
+          >
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-semibold text-foreground">{label}</p>
+              <p className="truncate text-[12px] text-muted-foreground">{status}</p>
+            </div>
+            {enabled ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            ) : (
+              <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            )}
+          </button>
+        ))}
       </div>
 
       {mode === "create" ? (

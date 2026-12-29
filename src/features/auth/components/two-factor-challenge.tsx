@@ -38,43 +38,20 @@ export function TwoFactorChallenge({ redirectTo = "/expenses" }: TwoFactorChalle
     setError(null);
     const submittedCode = code.trim();
 
-    if (useBackup) {
-      if (!BACKUP_CODE.test(submittedCode)) {
-        setError(t.twoFactor.invalidBackupCode);
-        return;
-      }
-
-      setPending(true);
-      const result = await authClient.twoFactor.verifyBackupCode({
-        code: submittedCode,
-        trustDevice,
-      });
-      setPending(false);
-
-      if (result.error) {
-        setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
-        return;
-      }
-
-      router.push(redirectTo);
-      router.refresh();
-      return;
-    }
-
-    if (!TOTP_CODE.test(submittedCode)) {
-      setError(t.twoFactor.invalidTotpCode);
+    if (!(useBackup ? BACKUP_CODE : TOTP_CODE).test(submittedCode)) {
+      setError(useBackup ? t.twoFactor.invalidBackupCode : t.twoFactor.invalidTotpCode);
       return;
     }
 
     setPending(true);
-    const result = await authClient.twoFactor.verifyTotp({
-      code: submittedCode,
-      trustDevice,
-    });
+    const payload = { code: submittedCode, trustDevice };
+    const { error: verifyError } = useBackup
+      ? await authClient.twoFactor.verifyBackupCode(payload)
+      : await authClient.twoFactor.verifyTotp(payload);
     setPending(false);
 
-    if (result.error) {
-      setError(authErrorMessage(result.error, t.errors, t.twoFactor.verifyFailed));
+    if (verifyError) {
+      setError(authErrorMessage(verifyError, t.errors, t.twoFactor.verifyFailed));
       return;
     }
 

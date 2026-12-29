@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +10,8 @@ import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
+
+import { FilterPill } from "./filter-pill";
 
 interface ExpensesFiltersProps {
   categoriesPresent: CategoryCount[];
@@ -180,18 +181,12 @@ export function ExpensesFilters({
         })}
 
         {activeMerchant ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => applySiblingUpdate({ merchant: undefined })}
-            className="min-h-11 shrink-0 border border-border px-3 text-[13px] md:min-h-8"
+          <FilterPill
+            onRemove={() => applySiblingUpdate({ merchant: undefined })}
+            className="min-h-11 shrink-0"
           >
-            <span>
-              {t.expenses.merchantLabel}: {activeMerchant}
-            </span>
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+            {t.expenses.merchantLabel}: {activeMerchant}
+          </FilterPill>
         ) : null}
 
         {hasFilters ? (

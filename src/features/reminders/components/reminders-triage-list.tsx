@@ -1,5 +1,7 @@
 "use client";
 
+import type * as React from "react";
+
 import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
@@ -16,6 +18,41 @@ export interface DayMatchedEntry {
     matchesDue: boolean;
     matchingAlertIds: string[];
   };
+}
+
+const GROUP_TONE = {
+  danger: "text-destructive",
+  strong: "text-foreground",
+  muted: "text-muted-foreground",
+};
+
+interface ReminderGroupProps {
+  label: string;
+  count: number;
+  tone: keyof typeof GROUP_TONE;
+  children: React.ReactNode;
+}
+
+/** A heading with a count above a card of reminder rows. */
+function ReminderGroup({ label, count, tone, children }: ReminderGroupProps) {
+  return (
+    <section aria-label={label} className="space-y-2">
+      <h2
+        className={cn(
+          "tabular-nums flex items-center gap-2 px-0.5 font-sans text-[13px] font-semibold",
+          GROUP_TONE[tone],
+        )}
+      >
+        {tone === "danger" ? (
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-red" />
+        ) : null}
+        <span>
+          {label} ({count})
+        </span>
+      </h2>
+      <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>{children}</ul>
+    </section>
+  );
 }
 
 interface OverdueRemindersSectionProps {
@@ -39,28 +76,17 @@ export function OverdueRemindersSection({
   }
 
   return (
-    <section aria-label={t.reminders.groupOverdue} className="space-y-2">
-      <div className="flex items-center justify-between px-0.5">
-        <h2 className="flex items-center gap-2 font-sans text-[13px] font-semibold text-destructive">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-red" />
-          <span>
-            {t.reminders.groupOverdue} ({items.length})
-          </span>
-        </h2>
-      </div>
-
-      <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
-        {items.map((item) => (
-          <ReminderRow
-            key={item.id}
-            item={item}
-            nowMs={nowMs}
-            onToggleStatus={onToggleStatus}
-            onOpenDetail={onOpenDetail}
-          />
-        ))}
-      </ul>
-    </section>
+    <ReminderGroup label={t.reminders.groupOverdue} count={items.length} tone="danger">
+      {items.map((item) => (
+        <ReminderRow
+          key={item.id}
+          item={item}
+          nowMs={nowMs}
+          onToggleStatus={onToggleStatus}
+          onOpenDetail={onOpenDetail}
+        />
+      ))}
+    </ReminderGroup>
   );
 }
 
@@ -110,27 +136,24 @@ export function RemindersTriageList({
     }
 
     return (
-      <section aria-label={formatIsoDate(selectedDayIso, locale)} className="space-y-2">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="tabular-nums font-sans text-[13px] font-semibold text-foreground">
-            {formatIsoDate(selectedDayIso, locale)} ({dayMatchedEntries.length})
-          </h2>
-        </div>
-        <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
-          {dayMatchedEntries.map(({ item, match }) => (
-            <ReminderRow
-              key={item.id}
-              item={item}
-              nowMs={nowMs}
-              selectedDayIso={selectedDayIso}
-              matchesDue={match.matchesDue}
-              matchingAlertIds={match.matchingAlertIds}
-              onToggleStatus={onToggleStatus}
-              onOpenDetail={onOpenDetail}
-            />
-          ))}
-        </ul>
-      </section>
+      <ReminderGroup
+        label={formatIsoDate(selectedDayIso, locale)}
+        count={dayMatchedEntries.length}
+        tone="strong"
+      >
+        {dayMatchedEntries.map(({ item, match }) => (
+          <ReminderRow
+            key={item.id}
+            item={item}
+            nowMs={nowMs}
+            selectedDayIso={selectedDayIso}
+            matchesDue={match.matchesDue}
+            matchingAlertIds={match.matchingAlertIds}
+            onToggleStatus={onToggleStatus}
+            onOpenDetail={onOpenDetail}
+          />
+        ))}
+      </ReminderGroup>
     );
   }
 
@@ -179,25 +202,17 @@ export function RemindersTriageList({
   return (
     <div className="space-y-4">
       {lowerGroups.map((group) => (
-        <section key={group.id} aria-label={group.label} className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="font-sans text-[13px] font-semibold text-muted-foreground">
-              {group.label} ({group.items.length})
-            </h2>
-          </div>
-
-          <ul className={cn(cardSurfaceClass, "divide-y divide-border overflow-hidden")}>
-            {group.items.map((item) => (
-              <ReminderRow
-                key={item.id}
-                item={item}
-                nowMs={nowMs}
-                onToggleStatus={onToggleStatus}
-                onOpenDetail={onOpenDetail}
-              />
-            ))}
-          </ul>
-        </section>
+        <ReminderGroup key={group.id} label={group.label} count={group.items.length} tone="muted">
+          {group.items.map((item) => (
+            <ReminderRow
+              key={item.id}
+              item={item}
+              nowMs={nowMs}
+              onToggleStatus={onToggleStatus}
+              onOpenDetail={onOpenDetail}
+            />
+          ))}
+        </ReminderGroup>
       ))}
     </div>
   );

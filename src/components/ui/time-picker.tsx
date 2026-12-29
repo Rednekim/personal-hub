@@ -2,6 +2,7 @@
 
 import type { VariantProps } from "class-variance-authority";
 import { Clock } from "lucide-react";
+import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { inputVariants } from "@/components/ui/input";
@@ -20,6 +21,43 @@ export interface TimePickerProps extends Pick<VariantProps<typeof inputVariants>
   modal?: boolean;
   align?: "start" | "center" | "end";
   className?: string;
+}
+
+interface TimeColumnProps {
+  ref: React.Ref<HTMLDivElement>;
+  label: string;
+  options: readonly number[];
+  selected: number | undefined;
+  onSelect: (value: number) => void;
+}
+
+/** One scrolling list of two-digit hours or minutes. */
+function TimeColumn({ ref, label, options, selected, onSelect }: TimeColumnProps) {
+  return (
+    <div className="flex flex-col">
+      <div className="border-b border-border px-2.5 py-1.5 text-center text-[12px] font-medium text-muted-foreground">
+        {label}
+      </div>
+      <div ref={ref} className="relative max-h-52 space-y-0.5 overflow-y-auto p-1.5">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === selected}
+            onClick={() => onSelect(option)}
+            className={cn(
+              "tabular-nums flex h-9 w-full items-center justify-center rounded-sm text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              option === selected
+                ? "bg-primary font-semibold text-primary-foreground"
+                : "text-foreground hover:bg-accent hover:text-accent-foreground",
+            )}
+          >
+            {String(option).padStart(2, "0")}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Shared controlled 24-hour HH:MM time picker backed by Radix Popover. */
@@ -118,61 +156,20 @@ export function TimePicker({
       contentClassName="w-[260px]"
     >
       <div className="grid grid-cols-2 divide-x divide-border">
-        <div className="flex flex-col">
-          <div className="border-b border-border px-2.5 py-1.5 text-center text-[12px] font-medium text-muted-foreground">
-            {t.timePicker.hours}
-          </div>
-          <div ref={hoursListRef} className="relative max-h-52 space-y-0.5 overflow-y-auto p-1.5">
-            {HOURS_24.map((hour) => {
-              const label = String(hour).padStart(2, "0");
-              const active = hour === selectedHour;
-              return (
-                <button
-                  key={hour}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleSelectHour(hour)}
-                  className={cn(
-                    "tabular-nums flex h-9 w-full items-center justify-center rounded-[var(--radius-sm)] text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "bg-primary font-semibold text-primary-foreground"
-                      : "text-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-col">
-          <div className="border-b border-border px-2.5 py-1.5 text-center text-[12px] font-medium text-muted-foreground">
-            {t.timePicker.minutes}
-          </div>
-          <div ref={minutesListRef} className="relative max-h-52 space-y-0.5 overflow-y-auto p-1.5">
-            {minuteOptions.map((minute) => {
-              const label = String(minute).padStart(2, "0");
-              const active = minute === selectedMinute;
-              return (
-                <button
-                  key={minute}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleSelectMinute(minute)}
-                  className={cn(
-                    "tabular-nums flex h-9 w-full items-center justify-center rounded-[var(--radius-sm)] text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "bg-primary font-semibold text-primary-foreground"
-                      : "text-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <TimeColumn
+          ref={hoursListRef}
+          label={t.timePicker.hours}
+          options={HOURS_24}
+          selected={selectedHour}
+          onSelect={handleSelectHour}
+        />
+        <TimeColumn
+          ref={minutesListRef}
+          label={t.timePicker.minutes}
+          options={minuteOptions}
+          selected={selectedMinute}
+          onSelect={handleSelectMinute}
+        />
       </div>
     </PickerField>
   );

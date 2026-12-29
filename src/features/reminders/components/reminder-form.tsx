@@ -249,6 +249,21 @@ export function ReminderForm({
     }
   }
 
+  const kindOptions = [
+    {
+      value: "one_off",
+      icon: Bell,
+      label: t.reminders.modeOneOffTitle,
+      hint: t.reminders.modeOneOffSub,
+    },
+    {
+      value: "deadline",
+      icon: BellRing,
+      label: t.reminders.modeDeadlineTitle,
+      hint: t.reminders.modeDeadlineSub,
+    },
+  ] as const;
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
       <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
@@ -262,61 +277,34 @@ export function ReminderForm({
 
         {/* 2-card mode selector */}
         <fieldset aria-label={t.reminders.modeSelectorLabel} className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            aria-pressed={kind === "one_off"}
-            onClick={() => {
-              setActiveTemplateId(null);
-              setKind("one_off");
-            }}
-            className={cn(
-              "flex flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              kind === "one_off"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-foreground hover:bg-muted/60",
-            )}
-          >
-            <Bell className="h-4 w-4" aria-hidden="true" />
-            <span className="text-[14px] font-semibold leading-tight">
-              {t.reminders.modeOneOffTitle}
-            </span>
-            <span
+          {kindOptions.map(({ value, icon: Icon, label, hint }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={kind === value}
+              onClick={() => {
+                setActiveTemplateId(null);
+                setKind(value);
+              }}
               className={cn(
-                "text-[12px] leading-snug",
-                kind === "one_off" ? "text-primary-foreground/85" : "text-muted-foreground",
+                "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                kind === value
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-foreground hover:bg-muted/60",
               )}
             >
-              {t.reminders.modeOneOffSub}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={kind === "deadline"}
-            onClick={() => {
-              setActiveTemplateId(null);
-              setKind("deadline");
-            }}
-            className={cn(
-              "flex flex-col items-start gap-1 rounded-[var(--radius)] border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              kind === "deadline"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-foreground hover:bg-muted/60",
-            )}
-          >
-            <BellRing className="h-4 w-4" aria-hidden="true" />
-            <span className="text-[14px] font-semibold leading-tight">
-              {t.reminders.modeDeadlineTitle}
-            </span>
-            <span
-              className={cn(
-                "text-[12px] leading-snug",
-                kind === "deadline" ? "text-primary-foreground/85" : "text-muted-foreground",
-              )}
-            >
-              {t.reminders.modeDeadlineSub}
-            </span>
-          </button>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span className="text-[14px] font-semibold leading-tight">{label}</span>
+              <span
+                className={cn(
+                  "text-[12px] leading-snug",
+                  kind === value ? "text-primary-foreground/85" : "text-muted-foreground",
+                )}
+              >
+                {hint}
+              </span>
+            </button>
+          ))}
         </fieldset>
 
         {/* Core details */}
