@@ -4,6 +4,7 @@ import type * as React from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useCloseWatcher } from "@/lib/use-close-watcher";
 import { cn } from "@/lib/utils";
 
 export interface ConfirmDeleteBannerProps {
@@ -21,7 +22,7 @@ export interface ConfirmDeleteBannerProps {
 
 /**
  * Inline destructive confirmation banner with touch-sized cancel and confirm controls. It takes
- * focus when it appears, and Esc answers it instead of closing the sheet or dialog around it.
+ * focus when it appears, and Esc or Back answers it instead of closing the sheet or dialog around it.
  */
 export function ConfirmDeleteBanner({
   prompt,
@@ -48,6 +49,13 @@ export function ConfirmDeleteBanner({
     }
     event.preventDefault();
     event.stopPropagation();
+    if (!busy) {
+      onCancel();
+    }
+  });
+
+  // Back answers the question, as Esc does.
+  useCloseWatcher(() => {
     if (!busy) {
       onCancel();
     }

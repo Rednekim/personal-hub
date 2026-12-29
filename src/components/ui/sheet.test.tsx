@@ -70,9 +70,20 @@ async function renderSheet(isDirty: boolean) {
   return { root, onOpenChange };
 }
 
+/** Stands in for the platform's `CloseWatcher`, which jsdom lacks. */
+class FakeCloseWatcher extends EventTarget {
+  static latest: FakeCloseWatcher;
+  constructor() {
+    super();
+    FakeCloseWatcher.latest = this;
+  }
+  destroy() {}
+}
+
 describe("SheetContent", () => {
   afterEach(() => {
     document.body.replaceChildren();
+    vi.unstubAllGlobals();
   });
 
   it("closes an untouched sheet at once", async () => {
@@ -95,6 +106,28 @@ describe("SheetContent", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     act(() => button("Discard").click());
 
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    act(() => root.unmount());
+  });
+
+  it("asks on the first Back and closes without asking when Back closes anyway", async () => {
+    vi.stubGlobal("CloseWatcher", FakeCloseWatcher);
+    const { root, onOpenChange } = await renderSheet(true);
+
+    // The question brings a newer watcher of its own, so keep hold of the sheet's.
+    const sheetWatcher = FakeCloseWatcher.latest;
+
+    const cancel = new Event("cancel", { cancelable: true });
+    act(() => {
+      sheetWatcher.dispatchEvent(cancel);
+    });
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(button("Discard")).toBeDefined();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    act(() => {
+      sheetWatcher.dispatchEvent(new Event("close"));
+    });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     act(() => root.unmount());
   });

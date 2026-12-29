@@ -10,6 +10,7 @@ import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import { isToastTarget, useReturnFocus } from "@/components/ui/overlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/lib/i18n/context";
+import { useCloseWatcher } from "@/lib/use-close-watcher";
 import { cn } from "@/lib/utils";
 
 export const Sheet = DialogPrimitive.Root;
@@ -84,6 +85,13 @@ function SheetPanel({ className, children, ...props }: SheetContentProps) {
 
   // Clicking a `Dialog.Close` is how the content asks its root to close.
   const close = () => closeRef.current?.click();
+
+  useCloseWatcher(close, (event) => {
+    if (isDirtyRef.current) {
+      event.preventDefault();
+      guard.requestClose(close);
+    }
+  });
 
   return (
     <DialogPrimitive.Content

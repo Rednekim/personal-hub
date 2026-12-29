@@ -2,8 +2,10 @@
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type * as React from "react";
+import { useRef } from "react";
 
 import { isToastTarget, useReturnFocus } from "@/components/ui/overlay";
+import { useCloseWatcher } from "@/lib/use-close-watcher";
 import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
@@ -26,8 +28,11 @@ export function DialogContent(props: DialogContentProps) {
 }
 
 /** Mounted only while the dialog is open, so its state starts fresh each time. */
-function DialogPanel({ className, ...props }: DialogContentProps) {
+function DialogPanel({ className, children, ...props }: DialogContentProps) {
   const returnFocus = useReturnFocus();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Clicking a `Dialog.Close` is how the content asks its root to close.
+  useCloseWatcher(() => closeRef.current?.click());
 
   return (
     <DialogPrimitive.Content
@@ -42,6 +47,9 @@ function DialogPanel({ className, ...props }: DialogContentProps) {
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      <DialogPrimitive.Close ref={closeRef} hidden />
+    </DialogPrimitive.Content>
   );
 }
