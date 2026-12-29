@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
@@ -32,11 +32,15 @@ import { prepareStatementImport } from "./service";
 export type { ActionResult };
 
 export interface ImportOutcome {
+  /** Lets the user undo this import. */
+  importId: string;
   filename: string;
   fileType: "csv" | "pdf";
   totalRows: number;
   insertedRows: number;
   duplicateRows: number;
+  /** Left out because the amount is too large to store. */
+  oversizedRows: number;
   latestMonth: string | null;
 }
 
@@ -57,7 +61,7 @@ async function persistStatementImport(
   bytes: Uint8Array,
 ): Promise<ActionResult<ImportOutcome>> {
   const userDefaultCurrency = await getUserDefaultCurrency(userId);
-  const { fileType, rows } = await prepareStatementImport({
+  const { fileType, rows, oversizedRows } = await prepareStatementImport({
     userId,
     filename,
     bytes,
@@ -102,30 +106,46 @@ async function persistStatementImport(
     };
   });
 
-  await db.insert(expenseImport).values({
-    id: importId,
-    userId,
-    filename,
-    fileType,
-    totalRows: rows.length,
-    insertedRows: 0,
-    duplicateRows: 0,
-  });
+  const rowChunks = Array.from(
+    { length: Math.ceil(importValues.length / INSERT_CHUNK_SIZE) },
+    (_, index) => importValues.slice(index * INSERT_CHUNK_SIZE, (index + 1) * INSERT_CHUNK_SIZE),
+  );
+  const ownsImport = and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId));
+  const linkedRows = sql`(select count(*)::int from ${expense} where ${expense.importId} = ${importId})`;
 
-  let insertedRows = 0;
-  for (let i = 0; i < importValues.length; i += INSERT_CHUNK_SIZE) {
-    const chunk = importValues.slice(i, i + INSERT_CHUNK_SIZE);
-    const inserted = await db
-      .insert(expense)
-      .values(chunk)
-      .onConflictDoNothing({
-        target: [expense.userId, expense.dedupeHash],
-      })
-      .returning({ id: expense.id });
-    insertedRows += inserted.length;
+  // One batch is one Neon transaction, so a failed block leaves nothing behind.
+  const results = await db.batch([
+    db.insert(expenseImport).values({
+      id: importId,
+      userId,
+      filename,
+      fileType,
+      totalRows: rows.length,
+      insertedRows: 0,
+      duplicateRows: 0,
+    }),
+    ...rowChunks.map((chunk) =>
+      db
+        .insert(expense)
+        .values(chunk)
+        .onConflictDoNothing({ target: [expense.userId, expense.dedupeHash] }),
+    ),
+    db
+      .update(expenseImport)
+      .set({ insertedRows: linkedRows, duplicateRows: sql`${rows.length}::int - ${linkedRows}` })
+      .where(ownsImport)
+      .returning({
+        insertedRows: expenseImport.insertedRows,
+        duplicateRows: expenseImport.duplicateRows,
+      }),
+  ]);
+  // The counts come from the last statement; the batch type does not keep its position.
+  const [counts] = results.at(-1) as { insertedRows: number; duplicateRows: number }[];
+  if (!counts) {
+    throw new Error("The import record was not saved.");
   }
+  const { insertedRows, duplicateRows } = counts;
 
-  const duplicateRows = rows.length - insertedRows;
   const latestMonth =
     rows.map((row) => row.monthKey).toSorted((a, b) => b.localeCompare(a))[0] ?? null;
 
@@ -144,17 +164,20 @@ async function persistStatementImport(
     totalRows: rows.length,
     insertedRows,
     duplicateRows,
+    oversizedRows,
   });
 
   revalidatePath("/expenses");
   return {
     ok: true,
     data: {
+      importId,
       filename,
       fileType,
       totalRows: rows.length,
       insertedRows,
       duplicateRows,
+      oversizedRows,
       latestMonth,
     },
   };

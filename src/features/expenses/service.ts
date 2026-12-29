@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { DEFAULT_CURRENCY, MAX_SAFE_INT32_CENTS, normalizeCurrency } from "@/lib/currency";
 import { daysInMonth } from "@/lib/date";
 import { formatMonthLabel } from "@/lib/format";
 import { type AppLocale, DEFAULT_LOCALE, getDictionary } from "@/lib/i18n";
@@ -68,6 +68,8 @@ export async function prepareStatementImport(params: {
 }): Promise<{
   fileType: "csv" | "pdf";
   rows: PreparedExpenseInsert[];
+  /** Rows left out because the amount does not fit the database column. */
+  oversizedRows: number;
 }> {
   const lower = params.filename.toLowerCase();
   const isPdf = lower.endsWith(".pdf");
@@ -82,8 +84,9 @@ export async function prepareStatementImport(params: {
     parsedRows = parseCsvExpenses(csvText, defaultCurrency);
   }
 
-  const hashedRows = await assignOccurrenceHashes(params.userId, parsedRows);
-  return { fileType, rows: hashedRows };
+  const storable = parsedRows.filter((row) => row.amountCents <= MAX_SAFE_INT32_CENTS);
+  const hashedRows = await assignOccurrenceHashes(params.userId, storable);
+  return { fileType, rows: hashedRows, oversizedRows: parsedRows.length - storable.length };
 }
 
 /** Returns the expense amount in targetCurrency using the historical snapshot when available. */

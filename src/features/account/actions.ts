@@ -185,34 +185,44 @@ export async function updateDefaultCurrencyAction(
       };
     });
 
-    for (let i = 0; i < pendingUpdates.length; i += BULK_UPDATE_CHUNK_SIZE) {
-      const chunk = pendingUpdates.slice(i, i + BULK_UPDATE_CHUNK_SIZE);
-      const valuesSql = sql.join(
-        chunk.map(
-          (item) =>
-            sql`(${item.id}::text, ${item.convertedAmountCents}::integer, ${item.convertedCurrency}::text, ${item.fxRate}::text, ${item.fxRateDate}::text)`,
-        ),
-        sql`, `,
-      );
+    const snapshotUpdates = Array.from(
+      { length: Math.ceil(pendingUpdates.length / BULK_UPDATE_CHUNK_SIZE) },
+      (_, index) => {
+        const chunk = pendingUpdates.slice(
+          index * BULK_UPDATE_CHUNK_SIZE,
+          (index + 1) * BULK_UPDATE_CHUNK_SIZE,
+        );
+        const valuesSql = sql.join(
+          chunk.map(
+            (item) =>
+              sql`(${item.id}::text, ${item.convertedAmountCents}::integer, ${item.convertedCurrency}::text, ${item.fxRate}::text, ${item.fxRateDate}::text)`,
+          ),
+          sql`, `,
+        );
 
-      await db.execute(sql`
-        UPDATE expense AS e
-        SET
-          converted_amount_cents = v.converted_amount_cents,
-          converted_currency = v.converted_currency,
-          fx_rate = v.fx_rate,
-          fx_rate_date = v.fx_rate_date
-        FROM (VALUES ${valuesSql})
-          AS v(id, converted_amount_cents, converted_currency, fx_rate, fx_rate_date)
-        WHERE e.id = v.id AND e.user_id = ${userId}
-      `);
-    }
+        return db.execute(sql`
+          UPDATE expense AS e
+          SET
+            converted_amount_cents = v.converted_amount_cents,
+            converted_currency = v.converted_currency,
+            fx_rate = v.fx_rate,
+            fx_rate_date = v.fx_rate_date
+          FROM (VALUES ${valuesSql})
+            AS v(id, converted_amount_cents, converted_currency, fx_rate, fx_rate_date)
+          WHERE e.id = v.id AND e.user_id = ${userId}
+        `);
+      },
+    );
 
-    // Update user.defaultCurrency last so it reflects completed recalculation.
-    await db
-      .update(user)
-      .set({ defaultCurrency: targetCurrency, updatedAt: new Date() })
-      .where(eq(user.id, userId));
+    // One batch is one Neon transaction, so the currency and the amounts change together.
+    // The `user` update is first because the batch type needs a fixed first item.
+    await db.batch([
+      db
+        .update(user)
+        .set({ defaultCurrency: targetCurrency, updatedAt: new Date() })
+        .where(eq(user.id, userId)),
+      ...snapshotUpdates,
+    ]);
 
     // Refresh Better Auth's signed session cookie cache so subsequent requests see the new currency.
     try {
