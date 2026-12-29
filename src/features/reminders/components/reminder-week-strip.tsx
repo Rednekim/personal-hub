@@ -134,7 +134,7 @@ export function ReminderWeekStrip({
                 .join(", ")}
               onClick={() => onSelectDay(isSelected ? null : day.isoDate)}
               className={cn(
-                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-1.5",
+                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-sm px-1 py-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-1.5",
                 isSelected
                   ? "bg-primary text-primary-foreground"
                   : isHydrated && day.isToday

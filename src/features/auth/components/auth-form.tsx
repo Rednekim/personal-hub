@@ -292,7 +292,7 @@ export function AuthForm({
           {mode === "sign-in" && showRecoveryHelp ? (
             <p
               id="auth-recovery-help"
-              className="rounded-[var(--radius-sm)] border border-border bg-muted/50 px-3.5 py-2.5 text-[13px] text-muted-foreground"
+              className="rounded-sm border border-border bg-muted/50 px-3.5 py-2.5 text-[13px] text-muted-foreground"
             >
               {googleEnabled ? t.auth.recoveryHelpWithGoogle : t.auth.recoveryHelpLocal}
             </p>

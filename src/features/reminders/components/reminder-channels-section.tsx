@@ -126,7 +126,7 @@ export function ReminderChannelsSection({
             tabIndex={-1}
           />
           {selectedFilename ? (
-            <div className="flex min-h-11 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-background px-3.5 py-2 text-[13px]">
+            <div className="flex min-h-11 items-center justify-between gap-2 rounded-sm border border-border bg-background px-3.5 py-2 text-[13px]">
               <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
                 <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">{selectedFilename}</span>
@@ -149,7 +149,7 @@ export function ReminderChannelsSection({
             <button
               type="button"
               onClick={() => attachmentInputRef.current?.click()}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-dashed border-input bg-background px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border border-dashed border-input bg-background px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="inline-flex items-center gap-2 text-[13.5px] font-medium text-foreground">
                 <Paperclip className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

@@ -99,7 +99,7 @@ export function ConfirmDeleteBanner({
       role="alertdialog"
       aria-label={ariaLabel ?? confirmLabel}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-[13px]",
+        "flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-[13px]",
         className,
       )}
     >

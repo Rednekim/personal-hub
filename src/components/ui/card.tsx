@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared surface styling for cards, grouped lists, and elevated panels. */
 export const cardSurfaceClass =
-  "rounded-[var(--radius)] border border-border bg-card text-card-foreground shadow-xs";
+  "rounded-md border border-border bg-card text-card-foreground shadow-xs";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn(cardSurfaceClass, className)} {...props} />;

@@ -241,7 +241,7 @@ export function ReminderAttachments({
                 </div>
 
                 {isPreviewOpen && isImage ? (
-                  <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-background p-2">
+                  <div className="overflow-hidden rounded-md border border-border bg-background p-2">
                     <Image
                       src={fileUrl}
                       alt={att.filename}
@@ -254,7 +254,7 @@ export function ReminderAttachments({
                 ) : null}
 
                 {isPreviewOpen && isPdf ? (
-                  <div className="hidden overflow-hidden rounded-[var(--radius)] border border-border bg-background sm:block">
+                  <div className="hidden overflow-hidden rounded-md border border-border bg-background sm:block">
                     {/* oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium blocks its built-in PDF viewer inside sandboxed iframes; src is a same-origin authenticated PDF with nosniff. */}
                     <iframe
                       src={pdfEmbedUrl}

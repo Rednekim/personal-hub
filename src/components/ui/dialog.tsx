@@ -4,7 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type * as React from "react";
 import { useRef } from "react";
 
-import { isToastTarget, useReturnFocus } from "@/components/ui/overlay";
+import { backdropClass, isToastTarget, useReturnFocus } from "@/components/ui/overlay";
 import { useCloseWatcher } from "@/lib/use-close-watcher";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ type DialogContentProps = Omit<
 export function DialogContent(props: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px] transition-opacity duration-150 dark:bg-black/65" />
+      <DialogPrimitive.Overlay className={backdropClass} />
       <DialogPanel {...props} />
     </DialogPrimitive.Portal>
   );
@@ -43,7 +43,7 @@ function DialogPanel({ className, children, ...props }: DialogContentProps) {
         }
       }}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--radius)] border border-border bg-card text-foreground shadow-xl outline-none",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-md border border-border bg-card text-foreground shadow-xl outline-none",
         className,
       )}
       {...props}

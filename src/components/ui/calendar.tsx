@@ -51,7 +51,7 @@ export function Calendar({
         caption_label: "inline-flex items-center gap-1 text-[14px] font-medium text-foreground",
         dropdowns: "flex items-center justify-center gap-1.5",
         dropdown_root:
-          "relative inline-flex items-center rounded-[var(--radius-sm)] border border-input bg-background px-2 py-1 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring",
+          "relative inline-flex items-center rounded-sm border border-input bg-background px-2 py-1 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring",
         dropdown: "absolute inset-0 cursor-pointer bg-popover text-popover-foreground opacity-0",
         nav: "pointer-events-none absolute inset-x-0 top-0 z-10 flex h-9 items-center justify-between",
         button_previous: navButtonClass,
@@ -62,7 +62,7 @@ export function Calendar({
         week: "mt-1 flex w-full",
         day: "relative p-0 text-center text-[13px] tabular-nums",
         day_button:
-          "inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] text-[13px] font-normal text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9",
+          "inline-flex h-10 w-10 items-center justify-center rounded-sm text-[13px] font-normal text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9",
         today:
           "[&:not([aria-selected=true])>button]:bg-secondary [&:not([aria-selected=true])>button]:font-semibold [&:not([aria-selected=true])>button]:text-secondary-foreground",
         selected:

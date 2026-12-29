@@ -9,7 +9,7 @@ export const inputVariants = cva(
   {
     variants: {
       shape: {
-        default: "rounded-[var(--radius-sm)]",
+        default: "rounded-sm",
         pill: "rounded-full",
       },
       controlSize: {
@@ -66,7 +66,7 @@ export function Textarea({ className, ...props }: TextareaProps) {
   return (
     <textarea
       className={cn(
-        "w-full rounded-[var(--radius-sm)] border border-input bg-background px-3 py-2 text-[15px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "w-full rounded-sm border border-input bg-background px-3 py-2 text-[15px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

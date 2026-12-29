@@ -116,7 +116,7 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
         className={cn(
-          "flex flex-col items-center justify-center gap-3 rounded-[var(--radius)] border border-dashed px-4 py-7 text-center transition-colors duration-150",
+          "flex flex-col items-center justify-center gap-3 rounded-md border border-dashed px-4 py-7 text-center transition-colors duration-150",
           dragActive ? "border-foreground bg-muted/80" : "border-input bg-background/70",
         )}
       >
