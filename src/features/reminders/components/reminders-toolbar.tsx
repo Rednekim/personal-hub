@@ -19,6 +19,7 @@ interface RemindersToolbarProps {
   mobileSearchInputRef: React.RefObject<HTMLInputElement | null>;
   onTabChange: (nextTab: ReminderFilterTab) => void;
   onSearchQueryChange: (nextQuery: string) => void;
+  onSearchBlur: () => void;
   onToggleMobileSearch: () => void;
 }
 
@@ -32,6 +33,7 @@ export function RemindersToolbar({
   mobileSearchInputRef,
   onTabChange,
   onSearchQueryChange,
+  onSearchBlur,
   onToggleMobileSearch,
 }: RemindersToolbarProps) {
   const { t } = useLocale();
@@ -81,6 +83,7 @@ export function RemindersToolbar({
             shape="pill"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
+            onBlur={onSearchBlur}
             placeholder={t.reminders.searchPlaceholder}
             aria-label={t.reminders.searchPlaceholder}
             className="w-full pl-9 pr-9 text-[13px]"
@@ -102,6 +105,7 @@ export function RemindersToolbar({
             controlSize="lg"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
+            onBlur={onSearchBlur}
             placeholder={t.reminders.searchPlaceholder}
             aria-label={t.reminders.searchPlaceholder}
             className="w-full pl-9 pr-10 text-[14px]"

@@ -98,9 +98,14 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   // The input needs its own state: the URL reaches React a moment after each keystroke.
   const [searchQuery, setSearchQuery] = useState(view.q);
   const [prevUrlQuery, setPrevUrlQuery] = useState(view.q);
+  /** The search this input last wrote. Its arrival must not undo what was typed since. */
+  const [writtenQuery, setWrittenQuery] = useState<string | null>(null);
   if (prevUrlQuery !== view.q) {
     setPrevUrlQuery(view.q);
-    setSearchQuery(view.q);
+    setWrittenQuery(null);
+    if (view.q !== writtenQuery) {
+      setSearchQuery(view.q);
+    }
   }
 
   const [mobileSearchOpen, setMobileSearchOpen] = useState(Boolean(view.q));
@@ -124,9 +129,23 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     if (searchQuery === view.q) {
       return;
     }
-    const timer = setTimeout(() => writeViewParams({ q: searchQuery }), 250);
+    const timer = setTimeout(() => {
+      setWrittenQuery(searchQuery);
+      writeViewParams({ q: searchQuery });
+    }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery, view.q]);
+
+  /**
+   * Writes at once when the input loses focus, as it does on a click on a link. A write that
+   * lands after the click would cancel that navigation.
+   */
+  function flushSearchQuery() {
+    if (searchQuery !== view.q) {
+      setWrittenQuery(searchQuery);
+      writeViewParams({ q: searchQuery });
+    }
+  }
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -404,6 +423,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
             mobileSearchInputRef={mobileSearchInputRef}
             onTabChange={selectFilter}
             onSearchQueryChange={setSearchQuery}
+            onSearchBlur={flushSearchQuery}
             onToggleMobileSearch={() => {
               setMobileSearchOpen((prev) => {
                 const next = !prev;
