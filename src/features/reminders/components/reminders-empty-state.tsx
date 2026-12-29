@@ -53,6 +53,7 @@ export function RemindersEmptyState({
       formData.set("notifyEmail", "true");
       formData.set("notifyPush", "true");
       formData.set("alertsJson", JSON.stringify([AT_DUE_TIME_ALERT]));
+      formData.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
 
       const result = await createReminderAction(formData);
       if (!result.ok) {

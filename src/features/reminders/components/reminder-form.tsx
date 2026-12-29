@@ -199,6 +199,7 @@ export function ReminderForm({
     formData.set("notifyEmail", String(notifyEmail));
     formData.set("notifyPush", String(notifyPush));
     formData.set("alertsJson", JSON.stringify(alerts));
+    formData.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
 
     if (mode === "create") {
       const file = attachmentInputRef.current?.files?.[0];

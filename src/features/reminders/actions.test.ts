@@ -141,6 +141,22 @@ describe("reminders actions", () => {
     expect(insertedAlerts()).toEqual(["2026-12-29T09:00:00.000Z"]);
   });
 
+  it("stores the browser's timezone with the language, unless it is unknown", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
+    const { createReminderAction } = await import("./actions");
+    const formData = newReminderForm("2027-02-20", "09:00", [
+      { offsetValue: 1, offsetUnit: "days" },
+    ]);
+
+    formData.set("timeZone", "Europe/Rome");
+    await createReminderAction(formData);
+    expect(updateSetMock).toHaveBeenLastCalledWith({ locale: "en", timeZone: "Europe/Rome" });
+
+    formData.set("timeZone", "Mars/Olympus");
+    expect((await createReminderAction(formData)).ok).toBe(true);
+    expect(updateSetMock).toHaveBeenLastCalledWith({ locale: "en", timeZone: undefined });
+  });
+
   it("saves a reminder that is already past without alerts", async () => {
     getSessionMock.mockResolvedValue({ user: { id: "user-1" } });
     const { createReminderAction } = await import("./actions");
