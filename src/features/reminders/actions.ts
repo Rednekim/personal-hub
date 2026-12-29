@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { type ActionResult, requireActionSession } from "@/server/action-utils";
@@ -11,6 +11,7 @@ import { deleteAttachmentObject, putAttachmentObject } from "@/server/storage/at
 
 import { ATTACHMENT_EXTENSIONS, type ReminderKind } from "./constants";
 import { dispatchPendingDueAlerts, dispatchTestNotificationForReminder } from "./dispatch";
+import type { ScheduledAlertSpec } from "./lib/alert-schedule";
 import {
   type AlertOffsetInput,
   attachmentIdSchema,
@@ -77,6 +78,15 @@ async function discardStoredFile(storageKey: string): Promise<void> {
   }
 }
 
+/** Alerts with the same offset and trigger time are the same alert. */
+function scheduleKey(alert: { offsetValue: number; offsetUnit: string; triggerAt: Date }): string {
+  return `${alert.offsetValue}:${alert.offsetUnit}:${alert.triggerAt.getTime()}`;
+}
+
+function toAlertRows(reminderId: string, userId: string, alerts: ScheduledAlertSpec[]) {
+  return alerts.map((alert) => ({ id: crypto.randomUUID(), reminderId, userId, ...alert }));
+}
+
 /** Creates a deadline or one-off reminder with scheduled alerts and optional initial attachment. */
 export async function createReminderAction(
   formData: FormData,
@@ -111,17 +121,7 @@ export async function createReminderAction(
           notifyEmail: plan.notifyEmail,
           notifyPush: plan.notifyPush,
         }),
-        db.insert(reminderAlert).values(
-          plan.alerts.map((alert) => ({
-            id: crypto.randomUUID(),
-            reminderId,
-            userId,
-            offsetValue: alert.offsetValue,
-            offsetUnit: alert.offsetUnit,
-            label: alert.label,
-            triggerAt: alert.triggerAt,
-          })),
-        ),
+        db.insert(reminderAlert).values(toAlertRows(reminderId, userId, plan.alerts)),
         ...(attachment ? [db.insert(reminderAttachment).values(attachment)] : []),
       ]);
     } catch (error) {
@@ -142,7 +142,7 @@ export async function createReminderAction(
   }
 }
 
-/** Updates an existing reminder's metadata and replaces its scheduled alerts, keeping attachments intact. */
+/** Updates a reminder and its alert schedule. Unchanged alerts keep their sent state. */
 export async function updateReminderAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
@@ -161,39 +161,49 @@ export async function updateReminderAction(
 
     const plan = parseReminderFormData(formData);
 
-    const updated = await db
-      .update(reminder)
-      .set({
-        title: plan.title,
-        notes: plan.notes,
-        kind: plan.kind,
-        dueAt: plan.dueAt,
-        notifyEmail: plan.notifyEmail,
-        notifyPush: plan.notifyPush,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(reminder.id, reminderId), eq(reminder.userId, userId)))
-      .returning({ id: reminder.id });
-
-    if (!updated[0]) {
+    const ownsReminder = and(eq(reminder.id, reminderId), eq(reminder.userId, userId));
+    // Must run before the batch: there the insert would run even if the update matched no row.
+    const owned = await db.select({ id: reminder.id }).from(reminder).where(ownsReminder).limit(1);
+    if (!owned[0]) {
       return { ok: false, error: "Reminder not found." };
     }
 
-    await db
-      .delete(reminderAlert)
-      .where(and(eq(reminderAlert.reminderId, reminderId), eq(reminderAlert.userId, userId)));
+    const current = await db
+      .select({
+        id: reminderAlert.id,
+        offsetValue: reminderAlert.offsetValue,
+        offsetUnit: reminderAlert.offsetUnit,
+        triggerAt: reminderAlert.triggerAt,
+      })
+      .from(reminderAlert)
+      .where(eq(reminderAlert.reminderId, reminderId));
 
-    await db.insert(reminderAlert).values(
-      plan.alerts.map((alert) => ({
-        id: crypto.randomUUID(),
-        reminderId,
-        userId,
-        offsetValue: alert.offsetValue,
-        offsetUnit: alert.offsetUnit,
-        label: alert.label,
-        triggerAt: alert.triggerAt,
-      })),
-    );
+    const added = new Map(plan.alerts.map((alert) => [scheduleKey(alert), alert]));
+    // Each match leaves `added`; a current alert with no match is no longer wanted.
+    const removedIds = current
+      .filter((alert) => !added.delete(scheduleKey(alert)))
+      .map((a) => a.id);
+
+    await db.batch([
+      db
+        .update(reminder)
+        .set({
+          title: plan.title,
+          notes: plan.notes,
+          kind: plan.kind,
+          dueAt: plan.dueAt,
+          notifyEmail: plan.notifyEmail,
+          notifyPush: plan.notifyPush,
+          updatedAt: new Date(),
+        })
+        .where(ownsReminder),
+      ...(removedIds.length > 0
+        ? [db.delete(reminderAlert).where(inArray(reminderAlert.id, removedIds))]
+        : []),
+      ...(added.size > 0
+        ? [db.insert(reminderAlert).values(toAlertRows(reminderId, userId, [...added.values()]))]
+        : []),
+    ]);
 
     revalidatePath("/reminders");
     return { ok: true, data: { id: reminderId } };
