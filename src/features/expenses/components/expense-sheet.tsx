@@ -18,14 +18,13 @@ import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/features/expenses/co
 import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { ExpenseRecord } from "@/features/expenses/types";
 import { normalizeCurrency, SUPPORTED_CURRENCIES } from "@/lib/currency";
-import { getLocalIsoDateOffset, resolveDefaultExpenseDate } from "@/lib/date";
+import { getLocalIsoDateOffset } from "@/lib/date";
 import { formatFxRateLabel, formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 
 interface ExpenseSheetProps {
   mode: "create" | "edit";
   expense: ExpenseRecord | null;
-  activeMonth: string;
   defaultCurrency: string;
   onCancel: () => void;
   onSaved: (savedMonthKey: string) => void;
@@ -40,7 +39,6 @@ function isExpenseCategory(value: string): value is ExpenseCategory {
 export function ExpenseSheet({
   mode,
   expense,
-  activeMonth,
   defaultCurrency,
   onCancel,
   onSaved,
@@ -52,10 +50,7 @@ export function ExpenseSheet({
     mode === "edit" && expense && isExpenseCategory(expense.category)
       ? expense.category
       : "Groceries";
-  const initialDate =
-    mode === "edit" && expense
-      ? expense.occurredDate
-      : resolveDefaultExpenseDate(activeMonth, getLocalIsoDateOffset(0));
+  const initialDate = mode === "edit" && expense ? expense.occurredDate : getLocalIsoDateOffset(0);
   const initialDescription =
     mode === "edit" && expense && expense.description !== expense.merchant
       ? expense.description

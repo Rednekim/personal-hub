@@ -1,5 +1,5 @@
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
-import { daysInMonth, resolveDefaultExpenseDate } from "@/lib/date";
+import { daysInMonth } from "@/lib/date";
 import { formatMonthLabel } from "@/lib/format";
 import { type AppLocale, DEFAULT_LOCALE, getDictionary } from "@/lib/i18n";
 
@@ -21,7 +21,6 @@ import type {
   PeriodBucket,
 } from "./types";
 
-export { resolveDefaultExpenseDate };
 export type {
   ActiveMonthResolution,
   BreakdownItem,

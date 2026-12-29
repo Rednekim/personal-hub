@@ -9,7 +9,6 @@ import {
   localDateTimeToUtcParts,
   parseLocalIsoDate,
   parseTimeParts,
-  resolveDefaultExpenseDate,
   toLocalIsoDate,
 } from "./date";
 
@@ -74,12 +73,6 @@ describe("src/lib/date", () => {
     expect(daysInMonth("2028-02")).toBe(29);
     expect(daysInMonth("2026-11")).toBe(30);
     expect(daysInMonth("invalid")).toBe(30);
-  });
-
-  it("resolves default expense dates inside the active month or falls back cleanly", () => {
-    expect(resolveDefaultExpenseDate("2026-12", "2026-12-15")).toBe("2026-12-15");
-    expect(resolveDefaultExpenseDate("2026-11", "2026-12-15")).toBe("2026-11-30");
-    expect(resolveDefaultExpenseDate("invalid", "2026-12-15")).toBe("2026-12-15");
   });
 
   it("converts local date and time parts into UTC parts and falls back on malformed input", () => {

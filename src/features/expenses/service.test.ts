@@ -15,7 +15,6 @@ import {
   getEffectiveAmount,
   getPreviousMonthKey,
   resolveActiveMonth,
-  resolveDefaultExpenseDate,
   sortExpensesList,
 } from "./service";
 
@@ -430,10 +429,6 @@ describe("expenses domain service", () => {
       deltaPercent: -6,
     });
     expect(computeMonthOverMonthDelta(records, "2026-10", 200000, "CHF")).toBeNull();
-
-    expect(resolveDefaultExpenseDate("2026-12", "2026-12-25")).toBe("2026-12-25");
-    expect(resolveDefaultExpenseDate("2026-11", "2026-12-25")).toBe("2026-11-30");
-    expect(resolveDefaultExpenseDate("2026-02", "2026-12-25")).toBe("2026-02-28");
 
     expect(computeCategoryCounts(novRecords)).toEqual([
       { category: "Groceries", count: 2 },
