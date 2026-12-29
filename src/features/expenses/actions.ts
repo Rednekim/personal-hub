@@ -18,6 +18,7 @@ import {
 } from "@/server/fx/frankfurter";
 import { logger } from "@/server/logger";
 
+import { MAX_STATEMENT_BYTES } from "./constants";
 import { parseAmountCents } from "./lib/amount";
 import {
   type CreateManualExpenseInput,
@@ -39,7 +40,6 @@ export interface ImportOutcome {
   latestMonth: string | null;
 }
 
-const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
 const INSERT_CHUNK_SIZE = 300;
 
 async function getUserDefaultCurrency(userId: string): Promise<string> {

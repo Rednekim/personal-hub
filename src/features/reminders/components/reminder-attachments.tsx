@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { deleteAttachmentAction, uploadAttachmentAction } from "@/features/reminders/actions";
-import { ALLOWED_ATTACHMENT_MIMES } from "@/features/reminders/constants";
+import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "@/features/reminders/constants";
 import type { ReminderView } from "@/features/reminders/queries";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,15 @@ export function ReminderAttachments({
     }
     onError(null);
     onStatusMessage(null);
+
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      const message = `${file.name} ${t.reminders.fileTooLarge}`;
+      onError(message);
+      toast.error(message);
+      event.target.value = "";
+      return;
+    }
+
     onBusyChange(true);
 
     try {

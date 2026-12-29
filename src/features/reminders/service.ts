@@ -1,7 +1,7 @@
 import type { EmailAttachment } from "@/server/notifications/email";
 import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
 
-import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "./constants";
+import { type AttachmentMime, isAttachmentMime, MAX_ATTACHMENT_BYTES } from "./constants";
 import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-schedule";
 import { type CreateReminderInput, createReminderInputSchema } from "./schemas";
 
@@ -55,10 +55,9 @@ export function validateAttachmentMetadata(params: {
   filename: string;
   contentType: string;
   sizeBytes: number;
-}): { filename: string; contentType: string; sizeBytes: number } {
+}): { filename: string; contentType: AttachmentMime; sizeBytes: number } {
   const cleanName = params.filename.trim() || "attachment";
-  const allowedSet = new Set<string>(ALLOWED_ATTACHMENT_MIMES);
-  if (!allowedSet.has(params.contentType)) {
+  if (!isAttachmentMime(params.contentType)) {
     throw new ReminderValidationError(
       "Unsupported file type. Upload a JPEG, PNG, WebP image or a PDF document.",
     );

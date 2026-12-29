@@ -9,7 +9,7 @@ import { pushSubscription, reminder, reminderAlert, reminderAttachment } from "@
 import { logger } from "@/server/logger";
 import { deleteAttachmentObject, putAttachmentObject } from "@/server/storage/attachments";
 
-import type { ReminderKind } from "./constants";
+import { ATTACHMENT_EXTENSIONS, type ReminderKind } from "./constants";
 import { dispatchPendingDueAlerts, dispatchTestNotificationForReminder } from "./dispatch";
 import {
   type AlertOffsetInput,
@@ -62,8 +62,8 @@ async function saveAttachmentForReminder(params: {
   });
 
   const attachmentId = crypto.randomUUID();
-  const safeFilename = validated.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const storageKey = `${params.userId}/${params.reminderId}/${attachmentId}-${safeFilename}`;
+  const extension = ATTACHMENT_EXTENSIONS[validated.contentType];
+  const storageKey = `${params.userId}/${params.reminderId}/${attachmentId}.${extension}`;
 
   await putAttachmentObject(storageKey, params.bytes, validated.contentType);
 
@@ -117,10 +117,10 @@ export async function createReminderAction(
         sizeBytes: bytes.byteLength,
       });
       const attachmentId = crypto.randomUUID();
-      const safeFilename = validated.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const extension = ATTACHMENT_EXTENSIONS[validated.contentType];
       preparedAttachment = {
         id: attachmentId,
-        storageKey: `${userId}/${reminderId}/${attachmentId}-${safeFilename}`,
+        storageKey: `${userId}/${reminderId}/${attachmentId}.${extension}`,
         filename: validated.filename,
         contentType: validated.contentType,
         sizeBytes: validated.sizeBytes,

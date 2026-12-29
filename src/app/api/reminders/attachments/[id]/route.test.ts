@@ -1,16 +1,24 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetServerSession, mockSelectResult, mockGetAttachmentStream } = vi.hoisted(() => ({
-  mockGetServerSession: vi.fn(),
-  mockSelectResult: [] as unknown[][],
-  mockGetAttachmentStream: vi.fn(),
-}));
+const { mockGetServerSession, mockSelectResult, mockWhere, mockGetAttachmentStream } = vi.hoisted(
+  () => ({
+    mockWhere: vi.fn(),
+    mockGetServerSession: vi.fn(),
+    mockSelectResult: [] as unknown[][],
+    mockGetAttachmentStream: vi.fn(),
+  }),
+);
 
 function makeQueryChain(rows: unknown[]) {
   const promise = Promise.resolve(rows);
   const chain = Object.assign(promise, {
     from: () => chain,
-    where: () => chain,
+    where: (condition: unknown) => {
+      mockWhere(condition);
+      return chain;
+    },
     limit: () => promise,
   });
   return chain;
@@ -96,11 +104,38 @@ describe("GET /api/reminders/attachments/[id]", () => {
     expect(response.headers.get("content-length")).toBe(String(pdfPayload.byteLength));
     expect(response.headers.get("etag")).toBe('"etag-abc123"');
     expect(response.headers.get("content-disposition")).toBe(
-      'attachment; filename="bill _2026_.pdf"',
+      "attachment; filename=\"bill _2026_.pdf\"; filename*=UTF-8''bill%20%222026%22.pdf",
     );
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
     expect(await response.text()).toBe("%PDF-1.4\nhello");
+  });
+
+  it("serves names outside Latin-1 and only queries the signed-in user's rows", async () => {
+    mockGetServerSession.mockResolvedValueOnce({ user: { id: "user-1" } });
+    mockSelectResult.push([
+      {
+        storageKey: "user-1/rem-1/att-1.pdf",
+        filename: "scontrino – 'luglio' €(1).pdf",
+        contentType: "application/pdf",
+        sizeBytes: 1,
+      },
+    ]);
+    mockGetAttachmentStream.mockResolvedValueOnce({ body: createStream([new Uint8Array([1])]) });
+
+    const response = await GET(
+      new Request("https://hub.example.ch/api/reminders/attachments/att-1"),
+      { params: Promise.resolve({ id: "att-1" }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toBe(
+      "inline; filename=\"scontrino _ 'luglio' _(1).pdf\"; " +
+        "filename*=UTF-8''scontrino%20%E2%80%93%20%27luglio%27%20%E2%82%AC%281%29.pdf",
+    );
+    const condition = new PgDialect().sqlToQuery(mockWhere.mock.calls[0]?.[0] as SQL);
+    expect(condition.sql).toContain('"reminder_attachment"."user_id" = $2');
+    expect(condition.params).toEqual(["att-1", "user-1"]);
   });
 
   it("returns 304 Not Modified and cancels the R2 stream when If-None-Match matches ETag", async () => {

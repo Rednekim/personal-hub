@@ -308,6 +308,7 @@ export const enDictionary = {
     chooseFile: "Choose a CSV or PDF file",
     fileHelp:
       "Supports comma or semicolon CSVs, Swiss apostrophe numbers, and text-based PDFs up to 10 MB.",
+    fileTooLarge: "is larger than the 10 MB limit.",
     browseFile: "Browse file",
     importedCount: "imported",
     duplicatesSkipped: "duplicates skipped",
@@ -416,6 +417,7 @@ export const enDictionary = {
     openInNewTab: "Open in new tab",
     openPdf: "Open PDF",
     download: "Download",
+    fileTooLarge: "is larger than the 10 MB limit.",
     removeAttachment: "Remove",
     pdfPreviewHint: "Having trouble viewing this PDF?",
     openPrefix: "Open",

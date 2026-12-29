@@ -310,6 +310,7 @@ export const itDictionary: Dictionary = {
     chooseFile: "Scegli un file CSV o PDF",
     fileHelp:
       "Supporta CSV con virgola o punto e virgola, numeri svizzeri con apostrofo e PDF testuali fino a 10 MB.",
+    fileTooLarge: "supera il limite di 10 MB.",
     browseFile: "Sfoglia file",
     importedCount: "importate",
     duplicatesSkipped: "duplicati saltati",
@@ -419,6 +420,7 @@ export const itDictionary: Dictionary = {
     openInNewTab: "Apri in nuova scheda",
     openPdf: "Apri PDF",
     download: "Scarica",
+    fileTooLarge: "supera il limite di 10 MB.",
     removeAttachment: "Rimuovi",
     pdfPreviewHint: "Problemi a visualizzare questo PDF?",
     openPrefix: "Apri",

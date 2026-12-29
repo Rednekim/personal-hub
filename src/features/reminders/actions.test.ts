@@ -205,12 +205,14 @@ describe("reminders actions", () => {
     createForm.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "months" }]));
     createForm.set(
       "attachment",
-      new File([new Uint8Array([37, 80, 68, 70])], "slip.pdf", { type: "application/pdf" }),
+      new File([new Uint8Array([37, 80, 68, 70])], "invoice..pdf", { type: "application/pdf" }),
     );
 
     const created = await createReminderAction(createForm);
     expect(created.ok).toBe(true);
     expect(putAttachmentObjectMock).toHaveBeenCalledTimes(1);
+    // Keys come from ids and the MIME type, so a name like "invoice..pdf" cannot break them.
+    expect(putAttachmentObjectMock.mock.calls[0]?.[0]).toMatch(/^user-1\/[\w-]+\/[\w-]+\.pdf$/);
     expect(revalidatePathMock).toHaveBeenCalledWith("/reminders");
 
     const badUpdateForm = new FormData();

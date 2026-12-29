@@ -3,7 +3,7 @@
 import { CheckCircle2, Circle, Paperclip, X } from "lucide-react";
 import type * as React from "react";
 
-import { ALLOWED_ATTACHMENT_MIMES } from "@/features/reminders/constants";
+import { ALLOWED_ATTACHMENT_MIMES, MAX_ATTACHMENT_BYTES } from "@/features/reminders/constants";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,7 @@ interface ReminderChannelsSectionProps {
   attachmentInputRef: React.RefObject<HTMLInputElement | null>;
   selectedFilename: string | null;
   onSelectedFilenameChange: (filename: string | null) => void;
+  onFileError: (message: string | null) => void;
 }
 
 /** Notification channel toggles (email/push) and optional create-time file attachment picker. */
@@ -35,6 +36,7 @@ export function ReminderChannelsSection({
   attachmentInputRef,
   selectedFilename,
   onSelectedFilenameChange,
+  onFileError,
 }: ReminderChannelsSectionProps) {
   const { t } = useLocale();
 
@@ -114,7 +116,17 @@ export function ReminderChannelsSection({
             id="sheet-composer-attachment"
             type="file"
             accept={ALLOWED_ATTACHMENT_MIMES.join(",")}
-            onChange={(event) => onSelectedFilenameChange(event.target.files?.[0]?.name ?? null)}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file && file.size > MAX_ATTACHMENT_BYTES) {
+                onFileError(`${file.name} ${t.reminders.fileTooLarge}`);
+                onSelectedFilenameChange(null);
+                event.target.value = "";
+                return;
+              }
+              onFileError(null);
+              onSelectedFilenameChange(file?.name ?? null);
+            }}
             className="sr-only"
           />
           {selectedFilename ? (
