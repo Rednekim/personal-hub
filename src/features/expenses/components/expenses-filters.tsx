@@ -201,7 +201,7 @@ export function ExpensesFilters({
               className={isActive ? undefined : "border-border bg-card text-muted-foreground"}
             >
               <span>{label}</span>
-              <span className="tabular-nums text-[11.5px] opacity-75">{count}</span>
+              <span className="tabular-nums text-[11.5px]">{count}</span>
             </ToggleChip>
           );
         })}

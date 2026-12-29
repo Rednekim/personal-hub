@@ -18,12 +18,12 @@ All tokens map to Tailwind CSS v4 `@theme inline` and CSS custom properties in `
 | Sidebar rule         | `--sidebar-border`          | `#d5cbb8`                | `#2c2825`                          | Rail divider and footer rules                                             |
 | Recessed surface     | `--muted`, `--secondary`    | `#e7dec9`                | `#24211e`                          | Segmented control tracks, subtle hover rows                               |
 | Hairline border      | `--border`                  | `#d5cbb8`                | `#2c2825`                          | 1px section dividers, table rules, card edges                             |
-| Input border         | `--input`                   | `#c9bea9`                | `#3d3834`                          | Form fields and select controls                                           |
+| Input border         | `--input`                   | `#8d8576`                | `#686461`                          | Borders of form fields and controls, 3:1 on the canvas and on cards       |
 | Primary ink          | `--foreground`, `--primary` | `#20201e`                | `#f5f2eb` / `#f2ede4`              | Headings, body copy, and primary buttons                                  |
 | Primary button ink   | `--primary-foreground`      | `#f2ebdd`                | `#121110`                          | Text and icons on primary buttons                                         |
 | Muted ink            | `--muted-foreground`        | `#5c5952`                | `#a8a29e`                          | Secondary labels and axis ticks                                           |
 | Accent red           | `--accent-red`              | `#e52620`                | `#f87171`                          | Reserved for overdue alerts, destructive actions, and peak chart bar only |
-| Accessible alert ink | `--destructive`             | `#b81d18`                | `#f87171`                          | Small-text error messages, overdue chips, and delete actions              |
+| Accessible alert ink | `--destructive`             | `#b01b16`                | `#f87171`                          | Small-text error messages, overdue chips, and delete actions              |
 | Alert foreground     | `--destructive-foreground`  | `#ffffff`                | `#121110`                          | Text on destructive buttons                                               |
 | Soft danger tint     | `--danger-soft`             | `rgba(229, 38, 32, 0.1)` | `rgba(248, 113, 113, 0.14)`        | Overdue badge pills and danger-zone backgrounds                           |
 
