@@ -11,6 +11,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { TimePicker } from "@/components/ui/time-picker";
 import { createReminderAction, updateReminderAction } from "@/features/reminders/actions";
 import type { ReminderKind } from "@/features/reminders/constants";
+import { AT_DUE_TIME_ALERT, resolveDefaultAlerts } from "@/features/reminders/lib/alert-schedule";
 import type { ReminderView } from "@/features/reminders/queries";
 import type { AlertOffsetInput } from "@/features/reminders/schemas";
 import {
@@ -21,6 +22,7 @@ import {
   toLocalIsoDate,
 } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
+import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 import { AlertSchedulePicker, isOneOffPreset } from "./alert-schedule-picker";
@@ -32,6 +34,13 @@ import {
 } from "./reminder-quick-templates";
 
 const REMINDER_TIME_PRESETS = ["08:00", "09:00", "12:00", "18:00"] as const;
+
+/** Offsets a new deadline starts from, before the already passed ones are left out. */
+const DEADLINE_DEFAULTS: AlertOffsetInput[] = [
+  { offsetValue: 1, offsetUnit: "months" },
+  { offsetValue: 1, offsetUnit: "weeks" },
+  { offsetValue: 2, offsetUnit: "days" },
+];
 
 interface ReminderFormProps {
   mode: "create" | "edit";
@@ -85,35 +94,31 @@ export function ReminderForm({
   const [notifyEmail, setNotifyEmail] = useState(initialReminder?.notifyEmail ?? true);
   const [notifyPush, setNotifyPush] = useState(initialReminder?.notifyPush ?? true);
 
-  const initialDeadlineAlerts: AlertOffsetInput[] =
-    initialReminder && initialReminder.kind === "deadline" && initialReminder.alerts.length > 0
-      ? initialReminder.alerts.map((a) => ({
-          offsetValue: a.offsetValue,
-          offsetUnit: a.offsetUnit,
-        }))
-      : initialDraft?.kind === "deadline" && initialDraft.alerts && initialDraft.alerts.length > 0
-        ? initialDraft.alerts
-        : [
-            { offsetValue: 1, offsetUnit: "months" },
-            { offsetValue: 1, offsetUnit: "weeks" },
-            { offsetValue: 2, offsetUnit: "days" },
-          ];
+  const storedAlerts: AlertOffsetInput[] = (initialReminder?.alerts ?? []).map((alert) => ({
+    offsetValue: alert.offsetValue,
+    offsetUnit: alert.offsetUnit,
+  }));
+  const storedDeadlineAlerts =
+    initialReminder?.kind === "deadline" && storedAlerts.length > 0 ? storedAlerts : null;
+  const storedOneOffAlert = initialReminder?.kind === "one_off" ? (storedAlerts[0] ?? null) : null;
 
-  const initialOneOffAlert: AlertOffsetInput =
-    initialReminder && initialReminder.kind === "one_off" && initialReminder.alerts[0]
-      ? {
-          offsetValue: initialReminder.alerts[0].offsetValue,
-          offsetUnit: initialReminder.alerts[0].offsetUnit,
-        }
-      : initialDraft?.kind === "one_off" && initialDraft.alerts?.[0]
-        ? initialDraft.alerts[0]
-        : { offsetValue: 1, offsetUnit: "days" };
-
-  const [deadlineAlerts, setDeadlineAlerts] = useState<AlertOffsetInput[]>(initialDeadlineAlerts);
-  const [oneOffAlert, setOneOffAlert] = useState<AlertOffsetInput>(initialOneOffAlert);
-  const [oneOffCustomOpen, setOneOffCustomOpen] = useState(
-    () => !isOneOffPreset(initialOneOffAlert),
+  // Until the user picks alerts, they follow the date, the time and the mode. The candidates are
+  // what that default is built from, and a template replaces them.
+  const [deadlineCandidates, setDeadlineCandidates] = useState(
+    initialDraft?.kind === "deadline" && initialDraft.alerts?.length
+      ? initialDraft.alerts
+      : DEADLINE_DEFAULTS,
   );
+  const [oneOffCandidate, setOneOffCandidate] = useState(
+    (initialDraft?.kind === "one_off" && initialDraft.alerts?.[0]) || AT_DUE_TIME_ALERT,
+  );
+  const [chosenDeadlineAlerts, setDeadlineAlerts] = useState(storedDeadlineAlerts);
+  const [chosenOneOffAlert, setOneOffAlert] = useState(storedOneOffAlert);
+  const [oneOffCustomOpen, setOneOffCustomOpen] = useState(
+    () => storedOneOffAlert !== null && !isOneOffPreset(storedOneOffAlert),
+  );
+  const [openedAtMs] = useState(() => Date.now());
+  const nowMs = useNow(openedAtMs, () => {});
   const [selectedFilename, setSelectedFilename] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +129,20 @@ export function ReminderForm({
     }
   }, [mode]);
 
-  const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];
+  const utcDue = localDateTimeToUtcParts(dueDate, dueTime);
+  const dueAt = new Date(`${utcDue.dueDate}T${utcDue.dueTime}:00.000Z`);
+
+  /** The alerts for the current mode: the user's choice, or else the default as of `atMs`. */
+  function deadlineAlertsAt(atMs: number) {
+    return chosenDeadlineAlerts ?? resolveDefaultAlerts(deadlineCandidates, dueAt, atMs);
+  }
+  function oneOffAlertAt(atMs: number) {
+    return (
+      chosenOneOffAlert ??
+      resolveDefaultAlerts([oneOffCandidate], dueAt, atMs)[0] ??
+      AT_DUE_TIME_ALERT
+    );
+  }
 
   function applyTemplatePreset(preset: ReminderDraftPreset) {
     setActiveTemplateId(preset.templateId ?? null);
@@ -133,10 +151,12 @@ export function ReminderForm({
     setDueDate(preset.dueDate);
     setDueTime(preset.dueTime);
     if (preset.kind === "deadline" && preset.alerts.length > 0) {
-      setDeadlineAlerts(preset.alerts);
+      setDeadlineCandidates(preset.alerts);
+      setDeadlineAlerts(null);
     } else if (preset.alerts[0]) {
-      setOneOffAlert(preset.alerts[0]);
-      setOneOffCustomOpen(!isOneOffPreset(preset.alerts[0]));
+      setOneOffCandidate(preset.alerts[0]);
+      setOneOffAlert(null);
+      setOneOffCustomOpen(false);
     }
     titleInputRef.current?.focus();
   }
@@ -146,7 +166,10 @@ export function ReminderForm({
     setError(null);
     setBusy(true);
 
-    const utcParts = localDateTimeToUtcParts(dueDate, dueTime);
+    // Read the clock again, so a default that has just passed is not sent.
+    const submittedAtMs = Date.now();
+    const alerts =
+      kind === "deadline" ? deadlineAlertsAt(submittedAtMs) : [oneOffAlertAt(submittedAtMs)];
     const formData = new FormData();
     if (mode === "edit" && initialReminder) {
       formData.set("id", initialReminder.id);
@@ -154,11 +177,11 @@ export function ReminderForm({
     formData.set("title", title);
     formData.set("notes", notes);
     formData.set("kind", kind);
-    formData.set("dueDate", utcParts.dueDate);
-    formData.set("dueTime", utcParts.dueTime);
+    formData.set("dueDate", utcDue.dueDate);
+    formData.set("dueTime", utcDue.dueTime);
     formData.set("notifyEmail", String(notifyEmail));
     formData.set("notifyPush", String(notifyPush));
-    formData.set("alertsJson", JSON.stringify(activeAlerts));
+    formData.set("alertsJson", JSON.stringify(alerts));
 
     if (mode === "create") {
       const file = attachmentInputRef.current?.files?.[0];
@@ -335,10 +358,11 @@ export function ReminderForm({
 
         <AlertSchedulePicker
           kind={kind}
-          dueDate={dueDate}
-          dueTime={dueTime}
-          deadlineAlerts={deadlineAlerts}
-          oneOffAlert={oneOffAlert}
+          dueAt={dueAt}
+          nowMs={nowMs}
+          storedAlerts={initialReminder?.alerts}
+          deadlineAlerts={deadlineAlertsAt(nowMs)}
+          oneOffAlert={oneOffAlertAt(nowMs)}
           oneOffCustomOpen={oneOffCustomOpen}
           onDeadlineAlertsChange={setDeadlineAlerts}
           onOneOffAlertChange={setOneOffAlert}

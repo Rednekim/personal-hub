@@ -13,16 +13,18 @@ import {
   type ReminderKind,
 } from "@/features/reminders/constants";
 import {
+  AT_DUE_TIME_ALERT,
   buildScheduledAlerts,
   formatAlertOffsetLabel,
 } from "@/features/reminders/lib/alert-schedule";
+import type { ReminderAlertView } from "@/features/reminders/queries";
 import type { AlertOffsetInput } from "@/features/reminders/schemas";
-import { localDateTimeToUtcParts } from "@/lib/date";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 const DEADLINE_PRESETS: readonly AlertOffsetInput[] = [
+  AT_DUE_TIME_ALERT,
   { offsetValue: 2, offsetUnit: "months" },
   { offsetValue: 1, offsetUnit: "months" },
   { offsetValue: 2, offsetUnit: "weeks" },
@@ -31,6 +33,7 @@ const DEADLINE_PRESETS: readonly AlertOffsetInput[] = [
 ];
 
 const ONE_OFF_PRESETS: readonly AlertOffsetInput[] = [
+  AT_DUE_TIME_ALERT,
   { offsetValue: 2, offsetUnit: "hours" },
   { offsetValue: 1, offsetUnit: "days" },
   { offsetValue: 3, offsetUnit: "days" },
@@ -117,8 +120,10 @@ function CustomOffsetInputs({
 
 interface AlertSchedulePickerProps {
   kind: ReminderKind;
-  dueDate: string;
-  dueTime: string;
+  dueAt: Date;
+  nowMs: number;
+  /** The alerts saved on the reminder being edited. */
+  storedAlerts?: ReminderAlertView[];
   deadlineAlerts: AlertOffsetInput[];
   oneOffAlert: AlertOffsetInput;
   oneOffCustomOpen: boolean;
@@ -131,8 +136,9 @@ interface AlertSchedulePickerProps {
 /** Advance-alert offset selector with preset chips, shared custom offset inputs, and live schedule preview. */
 export function AlertSchedulePicker({
   kind,
-  dueDate,
-  dueTime,
+  dueAt,
+  nowMs,
+  storedAlerts,
   deadlineAlerts,
   oneOffAlert,
   oneOffCustomOpen,
@@ -145,18 +151,14 @@ export function AlertSchedulePicker({
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState(3);
   const [customUnit, setCustomUnit] = useState<AlertOffsetUnit>("days");
-  const [nowMs] = useState(() => Date.now());
 
   const customDeadlineAlerts = deadlineAlerts.filter((alert) => !isDeadlinePreset(alert));
   const activeAlerts = kind === "deadline" ? deadlineAlerts : [oneOffAlert];
 
-  const utcPreviewParts = localDateTimeToUtcParts(dueDate, dueTime);
-  const previewDueDateObj = new Date(
-    `${utcPreviewParts.dueDate}T${utcPreviewParts.dueTime}:00.000Z`,
-  );
-  const previewSchedule = Number.isNaN(previewDueDateObj.getTime())
+  const previewSchedule = Number.isNaN(dueAt.getTime())
     ? []
-    : buildScheduledAlerts(previewDueDateObj, activeAlerts);
+    : buildScheduledAlerts(dueAt, activeAlerts);
+  const atDueTimeSelected = activeAlerts.some((alert) => alert.offsetValue === 0);
 
   function toggleDeadlineAlert(target: AlertOffsetInput) {
     onManualEdit();
@@ -323,6 +325,11 @@ export function AlertSchedulePicker({
               dashed={!oneOffCustomOpen}
               onClick={() => {
                 onManualEdit();
+                // The field starts at 1, so "At due time" cannot carry over into it.
+                onOneOffAlertChange({
+                  ...oneOffAlert,
+                  offsetValue: Math.max(1, oneOffAlert.offsetValue),
+                });
                 onOneOffCustomOpenChange(true);
               }}
             >
@@ -334,7 +341,7 @@ export function AlertSchedulePicker({
           {oneOffCustomOpen ? (
             <CustomOffsetInputs
               inputId="sheet-oneoff-value"
-              value={oneOffAlert.offsetValue}
+              value={Math.max(1, oneOffAlert.offsetValue)}
               unit={oneOffAlert.offsetUnit}
               unitOrder={["hours", "days", "weeks", "months"]}
               onValueChange={(nextValue) =>
@@ -348,6 +355,10 @@ export function AlertSchedulePicker({
         </div>
       )}
 
+      {atDueTimeSelected ? (
+        <p className="text-[12.5px] text-muted-foreground">{t.reminders.atDueTimeHint}</p>
+      ) : null}
+
       {/* Live send-schedule preview */}
       {previewSchedule.length > 0 ? (
         <div className="space-y-1.5 pt-1">
@@ -357,12 +368,20 @@ export function AlertSchedulePicker({
           <ul className="space-y-1.5">
             {previewSchedule.map((spec) => {
               const localTrigger = formatLocalDateTime(spec.triggerAt, locale);
-              const isPast = spec.triggerAt.getTime() < nowMs;
-              const localizedOffset = formatAlertOffsetLabel(
-                spec.offsetValue,
-                spec.offsetUnit,
-                locale,
+              // A saved alert that is unchanged is kept, so it was sent or still will be.
+              const kept = storedAlerts?.find(
+                (stored) =>
+                  stored.offsetValue === spec.offsetValue &&
+                  stored.offsetUnit === spec.offsetUnit &&
+                  stored.triggerAt === spec.triggerAt.toISOString(),
               );
+              const isPast = spec.triggerAt.getTime() < nowMs;
+              const willNotSend = isPast && !kept;
+              const pastLabel = kept?.sentAt
+                ? t.reminders.sentPrefix
+                : kept
+                  ? t.reminders.pendingDispatchStatus
+                  : t.reminders.pastAlertWarning;
 
               return (
                 <li
@@ -374,7 +393,7 @@ export function AlertSchedulePicker({
                       aria-hidden="true"
                       className={cn(
                         "h-2 w-2 shrink-0 rounded-full",
-                        isPast ? "bg-accent-red" : "bg-primary",
+                        willNotSend ? "bg-accent-red" : "bg-primary",
                       )}
                     />
                     <span className="tabular-nums font-medium text-foreground">
@@ -384,10 +403,12 @@ export function AlertSchedulePicker({
                   <span
                     className={cn(
                       "text-[12.5px]",
-                      isPast ? "font-medium text-destructive" : "text-muted-foreground",
+                      willNotSend ? "font-medium text-destructive" : "text-muted-foreground",
                     )}
                   >
-                    {isPast ? t.reminders.pastAlertWarning : localizedOffset}
+                    {isPast
+                      ? pastLabel
+                      : formatAlertOffsetLabel(spec.offsetValue, spec.offsetUnit, locale)}
                   </span>
                 </li>
               );

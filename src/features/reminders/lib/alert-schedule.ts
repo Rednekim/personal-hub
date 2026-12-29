@@ -3,12 +3,19 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/lib/i18n";
 import type { AlertOffsetUnit } from "../constants";
 import type { AlertOffsetInput } from "../schemas";
 
-/** Formats an alert offset like "2 months before" or "2 mesi prima". */
+/** The alert at the due time itself. Offset zero is only allowed in hours. */
+export const AT_DUE_TIME_ALERT: AlertOffsetInput = { offsetValue: 0, offsetUnit: "hours" };
+
+/** Formats an alert offset like "2 months before", "2 mesi prima" or "At due time". */
 export function formatAlertOffsetLabel(
   offsetValue: number,
   offsetUnit: AlertOffsetUnit,
   locale: AppLocale = DEFAULT_LOCALE,
 ): string {
+  if (offsetValue === 0) {
+    return locale === "it" ? "All'ora di scadenza" : "At due time";
+  }
+
   if (locale === "it") {
     const singularIt: Record<AlertOffsetUnit, string> = {
       months: "mese",
@@ -71,6 +78,19 @@ export function computeAlertTriggerAt(
   };
 
   return new Date(dueAt.getTime() - offsetValue * msPerUnit[offsetUnit]);
+}
+
+/** Default alerts for a due time: the candidates still ahead, or "At due time" when none is. */
+export function resolveDefaultAlerts(
+  candidates: AlertOffsetInput[],
+  dueAt: Date,
+  nowMs: number,
+): AlertOffsetInput[] {
+  const upcoming = candidates.filter(
+    ({ offsetValue, offsetUnit }) =>
+      computeAlertTriggerAt(dueAt, offsetValue, offsetUnit).getTime() >= nowMs,
+  );
+  return upcoming.length > 0 ? upcoming : [AT_DUE_TIME_ALERT];
 }
 
 export interface ScheduledAlertSpec {

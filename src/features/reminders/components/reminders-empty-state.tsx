@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { createReminderAction } from "@/features/reminders/actions";
+import { AT_DUE_TIME_ALERT } from "@/features/reminders/lib/alert-schedule";
 import { getLocalIsoDateOffset, localDateTimeToUtcParts } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ export function RemindersEmptyState({
       formData.set("dueTime", utcParts.dueTime);
       formData.set("notifyEmail", "true");
       formData.set("notifyPush", "true");
-      formData.set("alertsJson", JSON.stringify([{ offsetValue: 1, offsetUnit: "days" }]));
+      formData.set("alertsJson", JSON.stringify([AT_DUE_TIME_ALERT]));
 
       const result = await createReminderAction(formData);
       if (!result.ok) {
