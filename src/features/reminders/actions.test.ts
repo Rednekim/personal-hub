@@ -195,7 +195,10 @@ describe("reminders actions", () => {
     // Moved to tomorrow, so the alert two days before has passed.
     formData.set("dueDate", "2026-12-29");
 
-    expect(await updateReminderAction(formData)).toMatchObject({ ok: false });
+    expect(await updateReminderAction(formData)).toEqual({
+      ok: false,
+      error: expect.stringContaining("already passed"),
+    });
     expect(batchMock).not.toHaveBeenCalled();
   });
 

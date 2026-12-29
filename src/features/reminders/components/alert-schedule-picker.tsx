@@ -166,6 +166,9 @@ export function AlertSchedulePicker({
   const previewSchedule = Number.isNaN(dueAt.getTime()) ? [] : buildScheduledAlerts(dueAt, alerts);
   const atDueTimeSelected = alerts.some((alert) => alert.offsetValue === 0);
 
+  // An open custom row holds one of the six slots, so its value is never left out.
+  const deadlineSlotsFull = deadlineAlerts.length + (deadlineCustom ? 1 : 0) >= 6;
+
   function toggleDeadlineAlert(target: AlertOffsetInput) {
     onManualEdit();
     const exists = deadlineAlerts.some(
@@ -181,10 +184,6 @@ export function AlertSchedulePicker({
             !(item.offsetValue === target.offsetValue && item.offsetUnit === target.offsetUnit),
         ),
       );
-      return;
-    }
-    // An open custom row holds one of the six slots, so its value is never left out.
-    if (deadlineAlerts.length + (deadlineCustom ? 1 : 0) >= 6) {
       return;
     }
     onDeadlineAlertsChange([...deadlineAlerts, target]);
@@ -235,6 +234,7 @@ export function AlertSchedulePicker({
                   key={label}
                   size="md"
                   active={active}
+                  disabled={!active && deadlineSlotsFull}
                   onClick={() => toggleDeadlineAlert(preset)}
                 >
                   {active ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}

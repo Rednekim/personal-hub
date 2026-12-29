@@ -158,8 +158,8 @@ export function ReminderForm({
     if (kind === "deadline") {
       return withPendingCustomAlert(deadlineAlertsAt(atMs), deadlineCustom);
     }
-    const typed = withPendingCustomAlert([], oneOffCustom);
-    return typed.length > 0 ? typed : [oneOffAlertAt(atMs)];
+    // An emptied custom field leaves no alert, and the field is required.
+    return oneOffCustom ? withPendingCustomAlert([], oneOffCustom) : [oneOffAlertAt(atMs)];
   }
 
   function applyTemplatePreset(preset: ReminderDraftPreset) {
