@@ -74,6 +74,40 @@ describe("reminders domain service", () => {
     ).toBe("application/pdf");
   });
 
+  it("names the translated message for each rejected input", () => {
+    const valid = {
+      title: "Electricity bill",
+      notes: "",
+      kind: "deadline" as const,
+      dueDate: "2026-12-22",
+      dueTime: "09:00",
+      alerts: [{ offsetValue: 1, offsetUnit: "days" as const }],
+      notifyEmail: true,
+      notifyPush: false,
+    };
+    const pdf = { filename: "slip.pdf", contentType: "application/pdf", sizeBytes: 2048 };
+
+    expect(() => prepareReminderPlan({ ...valid, title: "x" })).toThrow(
+      expect.objectContaining({ key: "invalidReminder" }),
+    );
+    expect(() => prepareReminderPlan({ ...valid, dueDate: "2026-99-99" })).toThrow(
+      expect.objectContaining({ key: "invalidDueDate" }),
+    );
+    expect(() =>
+      prepareReminderPlan({
+        ...valid,
+        kind: "one_off",
+        alerts: [...valid.alerts, ...valid.alerts],
+      }),
+    ).toThrow(expect.objectContaining({ key: "oneOffSingleAlert" }));
+    expect(() => validateAttachmentMetadata({ ...pdf, contentType: "text/plain" })).toThrow(
+      expect.objectContaining({ key: "attachmentType" }),
+    );
+    expect(() => validateAttachmentMetadata({ ...pdf, sizeBytes: 0 })).toThrow(
+      expect.objectContaining({ key: "attachmentSize" }),
+    );
+  });
+
   it("keeps going when alerts throw and closes only the delivered one", async () => {
     const closed: string[] = [];
     const alerts = [1, 2, 3, 4, 5, 6].map((n) => ({
