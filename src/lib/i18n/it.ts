@@ -233,6 +233,7 @@ export const itDictionary: Dictionary = {
     deletingButton: "Eliminazione...",
     deleteErrorConfirm: 'Digita "DELETE" per confermare la rimozione permanente.',
     deleteError: "Impossibile eliminare l'account.",
+    deleteNeedsSignIn: "Per sicurezza, esci e accedi di nuovo prima di eliminare l'account.",
     accountDeleted: "Account eliminato.",
   },
   categories: {

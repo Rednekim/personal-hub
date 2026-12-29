@@ -231,6 +231,7 @@ export const enDictionary = {
     deletingButton: "Deleting...",
     deleteErrorConfirm: 'Type "DELETE" to confirm permanent account removal.',
     deleteError: "Could not delete account.",
+    deleteNeedsSignIn: "For your security, sign out and back in before deleting your account.",
     accountDeleted: "Account deleted.",
   },
   categories: {
