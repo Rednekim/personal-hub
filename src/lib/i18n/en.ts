@@ -543,6 +543,18 @@ export const enDictionary = {
     deleteAttachmentError: "Could not delete attachment. Please try again.",
     dispatchAlertsError: "Could not dispatch due alerts. Please try again.",
   },
+  reminderEmail: {
+    reminder: "Reminder",
+    testAlert: "Test alert",
+    testBadge: "Test",
+    dueDate: "Due date",
+    notes: "Notes",
+    attached: "Attached",
+    viewInApp: "View in app (size limit)",
+    openReminders: "Open reminders",
+    sentBy: "Sent by PersonalHub reminder alerts.",
+    deliveryError: "Delivery stopped with an error.",
+  },
   datePicker: {
     placeholder: "Pick a date",
     presetToday: "Today",

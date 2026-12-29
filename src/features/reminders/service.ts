@@ -1,14 +1,27 @@
+import { resolveIntlLocale } from "@/lib/format";
+import { DEFAULT_LOCALE, getDictionary, normalizeLocale } from "@/lib/i18n";
 import { logger } from "@/server/logger";
 import type { EmailAttachment } from "@/server/notifications/email";
 import { renderReminderEmail } from "@/server/notifications/reminder-email-template";
 
 import { type AttachmentMime, isAttachmentMime, MAX_ATTACHMENT_BYTES } from "./constants";
-import { buildScheduledAlerts, type ScheduledAlertSpec } from "./lib/alert-schedule";
+import {
+  buildScheduledAlerts,
+  formatAlertOffsetLabel,
+  type ScheduledAlertSpec,
+} from "./lib/alert-schedule";
 import { PUSH_PREVIEW_ENDPOINT_PREFIX } from "./lib/push-device";
-import { type CreateReminderInput, createReminderInputSchema } from "./schemas";
+import {
+  type AlertOffsetInput,
+  type CreateReminderInput,
+  createReminderInputSchema,
+} from "./schemas";
 
 /** An alert still failing this long after its first failed attempt is closed. */
 const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** Used until the owner has saved a reminder, which records their own timezone. */
+const DEFAULT_TIME_ZONE = "Europe/Rome";
 
 export class ReminderValidationError extends Error {
   constructor(message: string) {
@@ -125,16 +138,20 @@ export interface ReminderDeliveryItem {
   reminderTitle: string;
   reminderNotes: string;
   dueAt: Date;
-  alertLabel: string;
+  /** The alert being delivered, or null for a test send. */
+  alert: AlertOffsetInput | null;
+  /** The owner's timezone and language, null until they save a reminder. */
+  timeZone: string | null;
+  locale: string | null;
   notifyEmail: boolean;
   notifyPush: boolean;
   pushEndpoints: string[];
-  isTest?: boolean;
   loadAttachments?: () => Promise<LoadedEmailAttachments>;
 }
 
 export interface DueAlertRecord extends ReminderDeliveryItem {
   alertId: string;
+  alert: AlertOffsetInput;
   /** When an earlier run first failed to deliver it. */
   firstFailedAt?: Date;
 }
@@ -186,22 +203,34 @@ export function deviceEndpoints(endpoints: string[]): string[] {
   return endpoints.filter((endpoint) => !endpoint.startsWith(PUSH_PREVIEW_ENDPOINT_PREFIX));
 }
 
+/** Language, alert label and subject in the owner's language. Formats no date. */
+function describeAlert(item: ReminderDeliveryItem) {
+  const locale = normalizeLocale(item.locale) ?? DEFAULT_LOCALE;
+  const copy = getDictionary(locale).reminderEmail;
+  const label = item.alert
+    ? formatAlertOffsetLabel(item.alert.offsetValue, item.alert.offsetUnit, locale)
+    : copy.testAlert;
+  const subject = item.alert
+    ? `${copy.reminder}: ${item.reminderTitle} (${label})`
+    : `${copy.testAlert}: ${item.reminderTitle}`;
+  return { locale, copy, label, subject };
+}
+
 /** Delivers one notification (scheduled or test) across its enabled channels. Saves nothing. */
 export async function deliverReminderNotification(
   item: ReminderDeliveryItem,
   deps: DeliveryDependencies,
 ): Promise<DeliveryResult> {
-  const dueIso = item.dueAt.toISOString().slice(0, 10);
-  const subject = item.isTest
-    ? `Test alert: ${item.reminderTitle}`
-    : `Reminder: ${item.reminderTitle} (${item.alertLabel})`;
-  const bodyPreview = item.isTest
-    ? `Test delivery for "${item.reminderTitle}" due ${dueIso}.${
-        item.reminderNotes ? ` ${item.reminderNotes}` : ""
-      }`
-    : `${item.reminderTitle} is due on ${dueIso} (${item.alertLabel}).${
-        item.reminderNotes ? ` ${item.reminderNotes}` : ""
-      }`;
+  const { locale, copy, label, subject } = describeAlert(item);
+  const due = new Intl.DateTimeFormat(resolveIntlLocale(locale), {
+    timeZone: item.timeZone ?? DEFAULT_TIME_ZONE,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(item.dueAt);
+  const summary = item.alert
+    ? `${item.reminderTitle} · ${copy.dueDate}: ${due} (${label})`
+    : `${subject} · ${copy.dueDate}: ${due}`;
+  const bodyPreview = [summary, item.reminderNotes].filter(Boolean).join(" · ");
   const logBase = {
     userId: item.userId,
     reminderId: item.reminderId,
@@ -221,11 +250,12 @@ export async function deliverReminderNotification(
     const loaded = await item.loadAttachments?.();
     const rendered = renderReminderEmail({
       title: item.reminderTitle,
-      dueDate: dueIso,
-      alertLabel: item.isTest ? "Test alert" : item.alertLabel,
+      dueDate: due,
+      alertLabel: label,
+      locale,
       notes: item.reminderNotes,
       appUrl: deps.appUrl,
-      isTest: item.isTest,
+      isTest: item.alert === null,
       attachedFilenames: loaded?.attachments.map((attachment) => attachment.filename),
       skippedFilenames: loaded?.skippedFilenames,
     });
@@ -307,6 +337,7 @@ export async function deliverReminderNotification(
 
 /** Log row for an alert whose delivery threw, so the next runs hold it back for a while. */
 function failedAttemptLog(item: DueAlertRecord): NotificationLogEntry {
+  const { copy, subject } = describeAlert(item);
   return {
     userId: item.userId,
     reminderId: item.reminderId,
@@ -315,8 +346,8 @@ function failedAttemptLog(item: DueAlertRecord): NotificationLogEntry {
     mode: "live",
     status: "failed",
     recipient: item.notifyEmail ? item.userEmail : "Unknown push host",
-    subject: `Reminder: ${item.reminderTitle} (${item.alertLabel})`,
-    bodyPreview: "Delivery stopped with an error.",
+    subject,
+    bodyPreview: copy.deliveryError,
   };
 }
 

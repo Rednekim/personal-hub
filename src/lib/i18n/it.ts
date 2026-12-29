@@ -547,6 +547,18 @@ export const itDictionary: Dictionary = {
     deleteAttachmentError: "Impossibile eliminare l'allegato. Riprova.",
     dispatchAlertsError: "Impossibile inviare gli avvisi in scadenza. Riprova.",
   },
+  reminderEmail: {
+    reminder: "Promemoria",
+    testAlert: "Avviso di prova",
+    testBadge: "Prova",
+    dueDate: "Scadenza",
+    notes: "Note",
+    attached: "Allegati",
+    viewInApp: "Da aprire nell'app (troppo grandi)",
+    openReminders: "Apri i promemoria",
+    sentBy: "Inviato dagli avvisi promemoria di PersonalHub.",
+    deliveryError: "Invio interrotto da un errore.",
+  },
   datePicker: {
     placeholder: "Scegli una data",
     presetToday: "Oggi",
