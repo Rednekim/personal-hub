@@ -173,7 +173,7 @@ export function ExpenseSheet({
                   setFieldErrors((prev) => ({ ...prev, amount: "" }));
                 }
               }}
-              placeholder="0.00"
+              placeholder={t.expenses.amountPlaceholder}
               aria-invalid={Boolean(fieldErrors.amount)}
               className="tabular-nums w-full font-display text-lg font-semibold"
             />

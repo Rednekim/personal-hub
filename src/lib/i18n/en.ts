@@ -261,6 +261,7 @@ export const enDictionary = {
     fieldDescription: "Description (optional)",
     fieldDescriptionPlaceholder: "Extra note or receipt reference",
     fieldCategory: "Category",
+    amountPlaceholder: "0.00",
     fieldAmount: "Amount",
     fieldCurrency: "Currency",
     fxRateApplied: "Historical FX snapshot",

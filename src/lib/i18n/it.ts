@@ -263,6 +263,7 @@ export const itDictionary: Dictionary = {
     fieldDescription: "Descrizione (opzionale)",
     fieldDescriptionPlaceholder: "Nota aggiuntiva o riferimento ricevuta",
     fieldCategory: "Categoria",
+    amountPlaceholder: "0,00",
     fieldAmount: "Importo",
     fieldCurrency: "Valuta",
     fxRateApplied: "Tasso storico applicato",
