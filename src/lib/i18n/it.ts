@@ -536,6 +536,8 @@ export const itDictionary: Dictionary = {
     deliverySetupNotice:
       "Gli avvisi push sono attivi sui promemoria, ma nessun dispositivo è ancora registrato.",
     deliverySetupAction: "Configura invio",
+    noUpcomingAlert:
+      "Tutti gli avvisi scelti sono già passati. Aggiungine uno successivo, ad esempio All'ora di scadenza.",
     saveReminderError: "Impossibile salvare il promemoria. Riprova.",
     updateStatusError: "Impossibile aggiornare lo stato del promemoria. Riprova.",
     undoStatusError: "Impossibile annullare la modifica dello stato. Riprova.",

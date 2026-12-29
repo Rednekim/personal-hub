@@ -532,6 +532,8 @@ export const enDictionary = {
     modeSelectorLabel: "Reminder type",
     deliverySetupNotice: "Push alerts are enabled on reminders, but no device is registered yet.",
     deliverySetupAction: "Set up delivery",
+    noUpcomingAlert:
+      "All the chosen alerts have already passed. Add a later one, such as At due time.",
     saveReminderError: "Could not save reminder. Please try again.",
     updateStatusError: "Could not update reminder status. Please try again.",
     undoStatusError: "Could not undo status change. Please try again.",

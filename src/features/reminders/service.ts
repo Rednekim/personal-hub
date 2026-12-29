@@ -53,6 +53,30 @@ export function prepareReminderPlan(rawInput: CreateReminderInput): PreparedRemi
   };
 }
 
+/** Alerts with the same offset and trigger time are the same alert. */
+function scheduleKey(alert: { offsetValue: number; offsetUnit: string; triggerAt: Date }): string {
+  return `${alert.offsetValue}:${alert.offsetUnit}:${alert.triggerAt.getTime()}`;
+}
+
+/**
+ * How saving `planned` changes the `current` alerts of a reminder. An unchanged alert is kept, with
+ * its sent state. A new alert whose time has already passed is not added, so it is never sent.
+ */
+export function diffAlertSchedule(
+  current: Array<{ id: string; offsetValue: number; offsetUnit: string; triggerAt: Date }>,
+  planned: ScheduledAlertSpec[],
+  now: Date,
+): { removedIds: string[]; added: ScheduledAlertSpec[]; remaining: number } {
+  const unmatched = new Map(planned.map((alert) => [scheduleKey(alert), alert]));
+  // Each match leaves `unmatched`; a current alert with no match is no longer wanted.
+  const removedIds = current
+    .filter((alert) => !unmatched.delete(scheduleKey(alert)))
+    .map((alert) => alert.id);
+  const added = [...unmatched.values()].filter((alert) => alert.triggerAt >= now);
+
+  return { removedIds, added, remaining: current.length - removedIds.length + added.length };
+}
+
 /** Validates attachment MIME type and maximum 10 MB size limit. */
 export function validateAttachmentMetadata(params: {
   filename: string;
