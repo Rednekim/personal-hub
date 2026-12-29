@@ -295,10 +295,7 @@ export function NotificationCenter({
                       )}
                       <span className="truncate font-medium text-foreground">{entry.subject}</span>
                     </div>
-                    <span
-                      suppressHydrationWarning
-                      className="tabular-nums shrink-0 text-[13px] text-muted-foreground"
-                    >
+                    <span className="tabular-nums shrink-0 text-[13px] text-muted-foreground">
                       {entry.channel.toUpperCase()} · {entry.mode} ({entry.status}) ·{" "}
                       {localCreated.dateLabel} {localCreated.timeLabel}
                     </span>

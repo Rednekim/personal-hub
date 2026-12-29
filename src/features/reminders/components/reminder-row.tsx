@@ -8,6 +8,7 @@ import { getCountdownBadgeClass } from "@/features/reminders/lib/countdown";
 import type { ReminderView } from "@/features/reminders/queries";
 import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
 interface ReminderRowProps {
@@ -33,6 +34,7 @@ export function ReminderRow({
   onOpenDetail,
 }: ReminderRowProps) {
   const { locale, t } = useLocale();
+  const isHydrated = useHydrated();
   const isDone = item.status === "completed";
   const localDue = formatLocalDateTime(item.dueAt, locale);
   const countdown = formatRelativeCountdown(new Date(item.dueAt), new Date(nowMs), locale);
@@ -99,9 +101,13 @@ export function ReminderRow({
           </div>
 
           <div className="tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-muted-foreground">
-            <span suppressHydrationWarning>
-              {localDue.dateLabel} · {localDue.timeLabel}
-            </span>
+            {isHydrated ? (
+              <span>
+                {localDue.dateLabel} · {localDue.timeLabel}
+              </span>
+            ) : (
+              <span className="invisible">00 Mar 0000 · 00:00</span>
+            )}
             <span aria-hidden="true">·</span>
             <span>
               {item.kind === "deadline" ? t.reminders.kindDeadline : t.reminders.kindOneOff}
@@ -180,8 +186,11 @@ export function ReminderRow({
 
           <span
             id={`reminder-countdown-${item.id}`}
-            suppressHydrationWarning
-            className={cn("shrink-0", getCountdownBadgeClass(item.dueAt, item.status, nowMs))}
+            className={cn(
+              "shrink-0",
+              getCountdownBadgeClass(item.dueAt, item.status, nowMs),
+              !isHydrated && "invisible",
+            )}
           >
             {isDone ? t.reminders.doneLabel : countdown}
           </span>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cardSurfaceClass } from "@/components/ui/card";
 import type { WeekStripModel } from "@/features/reminders/lib/calendar-strip";
 import { useLocale } from "@/lib/i18n/context";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
 interface ReminderWeekStripProps {
@@ -27,6 +28,8 @@ export function ReminderWeekStrip({
   onReset,
 }: ReminderWeekStripProps) {
   const { t } = useLocale();
+  // Dates come from the server's UTC clock until hydration, so they are hidden until then.
+  const isHydrated = useHydrated();
   const showReset = selectedDayIso !== null || weekOffset !== 0;
 
   return (
@@ -48,7 +51,7 @@ export function ReminderWeekStrip({
           </Button>
 
           <span className="tabular-nums min-w-[108px] text-center text-[13px] font-semibold text-foreground sm:min-w-[120px]">
-            {model.monthLabel}
+            {isHydrated ? model.monthLabel : null}
           </span>
 
           <Button
@@ -121,17 +124,18 @@ export function ReminderWeekStrip({
               key={day.isoDate}
               type="button"
               aria-pressed={isSelected}
-              aria-label={
-                statusHint
-                  ? `${day.weekdayShort} ${day.dayNumber}, ${statusHint}`
-                  : `${day.weekdayShort} ${day.dayNumber}`
-              }
+              aria-label={[
+                isHydrated ? `${day.weekdayShort} ${day.dayNumber}` : day.weekdayShort,
+                statusHint,
+              ]
+                .filter(Boolean)
+                .join(", ")}
               onClick={() => onSelectDay(isSelected ? null : day.isoDate)}
               className={cn(
                 "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-sm)] px-1 py-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-1.5",
                 isSelected
                   ? "bg-primary text-primary-foreground"
-                  : day.isToday
+                  : isHydrated && day.isToday
                     ? "bg-muted font-semibold text-foreground hover:bg-muted/80"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
@@ -142,10 +146,11 @@ export function ReminderWeekStrip({
               <span
                 className={cn(
                   "tabular-nums text-[13px] leading-none",
-                  isSelected || day.isToday ? "font-semibold" : "font-medium",
+                  isSelected || (isHydrated && day.isToday) ? "font-semibold" : "font-medium",
+                  !isHydrated && "invisible",
                 )}
               >
-                {day.dayNumber}
+                {isHydrated ? day.dayNumber : "00"}
               </span>
               <span
                 aria-hidden="true"

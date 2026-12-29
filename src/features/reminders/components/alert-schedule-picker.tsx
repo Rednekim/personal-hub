@@ -377,10 +377,7 @@ export function AlertSchedulePicker({
                         isPast ? "bg-accent-red" : "bg-primary",
                       )}
                     />
-                    <span
-                      suppressHydrationWarning
-                      className="tabular-nums font-medium text-foreground"
-                    >
+                    <span className="tabular-nums font-medium text-foreground">
                       {localTrigger.shortDateLabel} · {localTrigger.timeLabel}
                     </span>
                   </div>

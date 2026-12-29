@@ -162,14 +162,11 @@ export function ReminderDetailPanel({
           <p className="tabular-nums text-[14px] text-muted-foreground">
             {reminder.kind === "deadline" ? t.reminders.kindDeadline : t.reminders.kindOneOff} ·{" "}
             {t.reminders.duePrefix}{" "}
-            <span suppressHydrationWarning className="font-medium text-foreground">
+            <span className="font-medium text-foreground">
               {localDue.dateLabel} · {localDue.timeLabel}
             </span>{" "}
             ·{" "}
-            <span
-              suppressHydrationWarning
-              className={getCountdownToneClass(reminder.dueAt, reminder.status, nowMs)}
-            >
+            <span className={getCountdownToneClass(reminder.dueAt, reminder.status, nowMs)}>
               {reminder.status === "completed" ? t.reminders.completedStatus : countdown}
             </span>
           </p>
@@ -307,7 +304,6 @@ export function ReminderDetailPanel({
               >
                 <span className="font-medium text-foreground">{localizedLabel}</span>
                 <span
-                  suppressHydrationWarning
                   className={cn(
                     "tabular-nums text-[13px]",
                     isPastUnsent ? "text-destructive" : "text-muted-foreground",

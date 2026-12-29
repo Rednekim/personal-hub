@@ -2,7 +2,8 @@
 
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -17,8 +18,11 @@ import {
   buildWeekStripDays,
   reminderMatchesCalendarDay,
 } from "@/features/reminders/lib/calendar-strip";
+import { groupReminders } from "@/features/reminders/lib/group-reminders";
 import type { RemindersPageData, ReminderView } from "@/features/reminders/queries";
 import { useLocale } from "@/lib/i18n/context";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useNow } from "@/lib/use-now";
 import { useWorkspaceShortcuts } from "@/lib/use-workspace-shortcuts";
 import { cn } from "@/lib/utils";
 
@@ -47,19 +51,14 @@ interface RemindersWorkspaceProps {
   initialNowMs: number;
 }
 
-const EMPTY_SUBSCRIBE = () => () => {};
-
 /** Unified Reminders workspace with above-the-fold overdue triage, 7-day calendar strip, and lazy overlays. */
 export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspaceProps) {
   const { locale, t } = useLocale();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
   const deliverySectionRef = useRef<HTMLDivElement | null>(null);
-  const isHydrated = useSyncExternalStore(
-    EMPTY_SUBSCRIBE,
-    () => true,
-    () => false,
-  );
+  const isHydrated = useHydrated();
+  const router = useRouter();
 
   const [filterTab, setFilterTab] = useState<ReminderFilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,7 +71,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   const [optimisticStatuses, setOptimisticStatuses] = useState<
     Record<string, "active" | "completed">
   >({});
-  const nowMs = initialNowMs;
+  const nowMs = useNow(initialNowMs, () => router.refresh());
 
   const reminders: ReminderView[] = data.reminders.map((item) => {
     const override = optimisticStatuses[item.id];
@@ -149,22 +148,10 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
         .filter((entry) => entry.match.matchesDue || entry.match.matchingAlertIds.length > 0)
     : null;
 
-  const sevenDaysMs = nowMs + 7 * 24 * 60 * 60 * 1000;
-  const overdueItems =
-    filterTab === "completed" || selectedDayIso !== null
-      ? []
-      : baseFilteredReminders.filter((item) => new Date(item.dueAt).getTime() < nowMs);
-  const next7Items =
-    filterTab === "completed" || selectedDayIso !== null
-      ? []
-      : baseFilteredReminders.filter((item) => {
-          const dueMs = new Date(item.dueAt).getTime();
-          return dueMs >= nowMs && dueMs <= sevenDaysMs;
-        });
-  const laterItems =
-    filterTab === "completed" || selectedDayIso !== null
-      ? []
-      : baseFilteredReminders.filter((item) => new Date(item.dueAt).getTime() > sevenDaysMs);
+  const grouped = groupReminders(
+    filterTab === "completed" || selectedDayIso !== null ? [] : baseFilteredReminders,
+    nowMs,
+  );
 
   const activeSheetReminder =
     sheet.kind === "detail" || sheet.kind === "edit"
@@ -329,7 +316,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       ) : (
         <>
           <OverdueRemindersSection
-            items={overdueItems}
+            items={grouped.overdue}
             nowMs={nowMs}
             onToggleStatus={handleQuickToggleStatus}
             onOpenDetail={(id) => setSheet({ kind: "detail", reminderId: id })}
@@ -381,8 +368,8 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
             selectedDayIso={selectedDayIso}
             dayMatchedEntries={dayMatchedEntries}
             baseFilteredReminders={baseFilteredReminders}
-            next7Items={next7Items}
-            laterItems={laterItems}
+            next7Items={grouped.next7}
+            laterItems={grouped.later}
             normalizedQuery={normalizedQuery}
             nowMs={nowMs}
             onClearSelectedDay={() => setSelectedDayIso(null)}
