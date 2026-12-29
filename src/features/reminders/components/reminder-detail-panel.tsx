@@ -18,6 +18,7 @@ import { getCountdownToneClass } from "@/features/reminders/lib/countdown";
 import type { ReminderView } from "@/features/reminders/queries";
 import { formatLocalDateTime, formatRelativeCountdown } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { useInlineError } from "@/lib/use-inline-error";
 import { cn } from "@/lib/utils";
 
 import { ReminderAttachments } from "./reminder-attachments";
@@ -41,7 +42,7 @@ export function ReminderDetailPanel({
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useInlineError();
   const [nowMs] = useState(() => Date.now());
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const openingConfirmRef = useRef(false);

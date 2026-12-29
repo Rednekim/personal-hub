@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -139,12 +139,13 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     }
   }
 
-  // Shows a new status until the server action ends. Then the reloaded data takes over.
-  const [reminders, showStatus] = useOptimistic(
-    data.reminders,
-    (current: ReminderView[], change: { id: string; status: ReminderStatus }) =>
-      current.map((item) => (item.id === change.id ? { ...item, status: change.status } : item)),
-  );
+  // Statuses the server has not confirmed yet. Plain state and not `useOptimistic`, whose
+  // transition would hold back filter clicks and navigation until the server action ends.
+  const [pendingStatuses, setPendingStatuses] = useState<Record<string, ReminderStatus>>({});
+  const reminders: ReminderView[] = data.reminders.map((item) => {
+    const status = pendingStatuses[item.id];
+    return status ? { ...item, status } : item;
+  });
 
   const activeReminders = reminders.filter((item) => item.status === "active");
   const completedReminders = reminders.filter((item) => item.status === "completed");
@@ -229,17 +230,21 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       ? (reminders.find((item) => item.id === sheet.reminderId) ?? null)
       : null;
 
-  function changeStatus(id: string, status: ReminderStatus, failedMessage: string) {
-    startTransition(async () => {
-      showStatus({ id, status });
-      try {
-        const result = await toggleReminderStatusAction({ id, status });
-        if (!result.ok) {
-          toast.error(result.error);
-        }
-      } catch {
-        toast.error(failedMessage);
+  async function changeStatus(id: string, status: ReminderStatus, failedMessage: string) {
+    setPendingStatuses((prev) => ({ ...prev, [id]: status }));
+    try {
+      const result = await toggleReminderStatusAction({ id, status });
+      if (!result.ok) {
+        toast.error(result.error);
       }
+    } catch {
+      toast.error(failedMessage);
+    }
+    // In a transition, so it appears together with the reloaded data. A newer change stays.
+    startTransition(() => {
+      setPendingStatuses(({ [id]: pending, ...others }) =>
+        pending && pending !== status ? { ...others, [id]: pending } : others,
+      );
     });
   }
 
@@ -250,7 +255,9 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       duration: 5500,
       action: {
         label: t.reminders.undo,
-        onClick: () => changeStatus(item.id, item.status, t.reminders.undoStatusError),
+        onClick: () => {
+          void changeStatus(item.id, item.status, t.reminders.undoStatusError);
+        },
       },
     });
   }
@@ -258,7 +265,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
   function handleQuickToggleStatus(item: ReminderView) {
     const nextStatus = item.status === "completed" ? "active" : "completed";
     showStatusToast(item, nextStatus);
-    changeStatus(item.id, nextStatus, t.reminders.updateStatusError);
+    void changeStatus(item.id, nextStatus, t.reminders.updateStatusError);
   }
 
   const deviceUnit =

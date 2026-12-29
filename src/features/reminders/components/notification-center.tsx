@@ -21,6 +21,7 @@ import type { NotificationLogView } from "@/features/reminders/queries";
 import { decodeBase64Url } from "@/lib/base64url";
 import { formatLocalDateTime } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
+import { useInlineError } from "@/lib/use-inline-error";
 import { cn } from "@/lib/utils";
 
 interface NotificationCenterProps {
@@ -44,7 +45,7 @@ export function NotificationCenter({
   const [busy, setBusy] = useState(false);
   const [currentDeviceRegistered, setCurrentDeviceRegistered] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useInlineError();
 
   const deviceUnit =
     pushSubscriptionCount === 1 ? t.reminders.deviceSingular : t.reminders.devicePlural;

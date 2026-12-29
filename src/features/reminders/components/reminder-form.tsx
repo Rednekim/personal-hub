@@ -28,6 +28,7 @@ import {
   toLocalIsoDate,
 } from "@/lib/date";
 import { useLocale } from "@/lib/i18n/context";
+import { useInlineError } from "@/lib/use-inline-error";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -131,7 +132,7 @@ export function ReminderForm({
   const nowMs = useNow(openedAtMs, () => {});
   const [selectedFilename, setSelectedFilename] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useInlineError();
 
   useEffect(() => {
     if (mode === "create") {
