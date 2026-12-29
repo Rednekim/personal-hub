@@ -62,28 +62,21 @@ export const importIdSchema = z.object({
   id: z.string().min(1),
 });
 
+/** Messages are keys of the `errors` dictionary, so the action can translate them. */
 export const createManualExpenseSchema = z.object({
   occurredDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date (YYYY-MM-DD).")
-    .refine((value) => Boolean(parseLocalIsoDate(value)), "Enter a valid calendar date."),
-  merchant: z
-    .string()
-    .trim()
-    .min(1, "Enter a merchant name.")
-    .max(160, "Merchant name must be 160 characters or fewer."),
-  description: z
-    .string()
-    .trim()
-    .max(300, "Description must be 300 characters or fewer.")
-    .optional(),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "invalidDate")
+    .refine((value) => Boolean(parseLocalIsoDate(value)), "invalidCalendarDate"),
+  merchant: z.string().trim().min(1, "merchantRequired").max(160, "merchantTooLong"),
+  description: z.string().trim().max(300, "descriptionTooLong").optional(),
   category: expenseCategorySchema,
-  amount: z.string().trim().min(1, "Enter an amount."),
+  amount: z.string().trim().min(1, "amountRequired"),
   currency: z
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Select a 3-letter currency code."),
+    .regex(/^[A-Z]{3}$/, "currencyCodeRequired"),
 });
 
 export type CreateManualExpenseInput = z.infer<typeof createManualExpenseSchema>;

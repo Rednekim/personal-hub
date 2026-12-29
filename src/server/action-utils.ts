@@ -1,14 +1,24 @@
 import { headers } from "next/headers";
 import type { z } from "zod";
 
+import { type Dictionary, getDictionary } from "@/lib/i18n";
 import { auth, getServerSession } from "@/server/auth";
+import { getServerLocale } from "@/server/i18n";
 
 export type ActionResult<T = void> =
   | (T extends void ? { ok: true } : { ok: true; data: T })
   | { ok: false; error: string; fieldErrors?: Record<string, string>; code?: string };
 
+/** Names one of the translated Server Action error messages. */
+export type ErrorKey = keyof Dictionary["errors"];
+
+/** Returns an error message in the language of the current request. */
+export async function errorText(key: ErrorKey): Promise<string> {
+  return getDictionary(await getServerLocale()).errors[key];
+}
+
 export interface RequireActionSessionOptions {
-  unauthenticatedError?: string;
+  unauthenticatedError?: ErrorKey;
   disableCookieCache?: boolean;
 }
 
@@ -22,11 +32,10 @@ export type ActionSessionResult =
 
 /** Resolves the authenticated session for a Server Action, reusing getServerSession by default. */
 export async function requireActionSession(
-  options?: string | RequireActionSessionOptions,
+  options?: ErrorKey | RequireActionSessionOptions,
 ): Promise<ActionSessionResult> {
   const normalized =
     typeof options === "string" ? { unauthenticatedError: options } : (options ?? {});
-  const unauthenticatedError = normalized.unauthenticatedError ?? "Authentication required.";
   const requestHeaders = await headers();
   const session = normalized.disableCookieCache
     ? await auth.api.getSession({
@@ -36,7 +45,8 @@ export async function requireActionSession(
     : await getServerSession();
 
   if (!session) {
-    return { ok: false, error: unauthenticatedError };
+    const key = normalized.unauthenticatedError ?? "unauthenticated";
+    return { ok: false, error: await errorText(key) };
   }
 
   return { ok: true, session, headers: requestHeaders };

@@ -3,7 +3,7 @@
 import { isPasswordCompromised } from "better-auth/plugins";
 import { revalidatePath } from "next/cache";
 
-import { type ActionResult, requireActionSession } from "@/server/action-utils";
+import { type ActionResult, errorText, requireActionSession } from "@/server/action-utils";
 import { auth } from "@/server/auth";
 import { logger } from "@/server/logger";
 
@@ -15,9 +15,10 @@ export type AuthActionResult = ActionResult<void>;
 export async function setPasswordAction(input: SetPasswordInput): Promise<AuthActionResult> {
   const parsed = setPasswordSchema.safeParse(input);
   if (!parsed.success) {
+    const mismatch = parsed.error.issues[0]?.path[0] === "confirmPassword";
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid password.",
+      error: await errorText(mismatch ? "passwordMismatch" : "invalidPassword"),
       code: "INVALID_INPUT",
     };
   }
@@ -32,7 +33,7 @@ export async function setPasswordAction(input: SetPasswordInput): Promise<AuthAc
     if (compromised) {
       return {
         ok: false,
-        error: "This password appeared in a data breach. Choose a different password.",
+        error: await errorText("passwordCompromised"),
         code: "PASSWORD_COMPROMISED",
       };
     }
@@ -54,6 +55,6 @@ export async function setPasswordAction(input: SetPasswordInput): Promise<AuthAc
       };
     }
     logger.error("auth.set_password_failed", { userId: authResult.session.user.id, error });
-    return { ok: false, error: "Could not set password." };
+    return { ok: false, error: await errorText("setPasswordFailed") };
   }
 }

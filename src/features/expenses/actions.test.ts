@@ -38,7 +38,10 @@ const {
   },
 }));
 
+const { getLocaleMock } = vi.hoisted(() => ({ getLocaleMock: vi.fn(async () => "en") }));
+
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("@/server/i18n", () => ({ getServerLocale: getLocaleMock }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
@@ -260,6 +263,29 @@ describe("expenses actions", () => {
       }),
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("answers in the request's language", async () => {
+    getLocaleMock.mockResolvedValue("it");
+    try {
+      const res = await createManualExpenseAction({
+        occurredDate: "2026-02-30",
+        merchant: " ",
+        category: "Other",
+        amount: "12",
+        currency: "CHF",
+      });
+      expect(res).toEqual({
+        ok: false,
+        error: "Inserisci una data esistente nel calendario.",
+        fieldErrors: {
+          occurredDate: "Inserisci una data esistente nel calendario.",
+          merchant: "Inserisci il nome dell'esercente.",
+        },
+      });
+    } finally {
+      getLocaleMock.mockResolvedValue("en");
+    }
   });
 
   it("skips FX lookup on updateExpenseAction when amount/date/currency are unchanged and refreshes when changed", async () => {

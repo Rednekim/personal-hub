@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { normalizeCurrency } from "@/lib/currency";
-import { type ActionResult, requireActionSession } from "@/server/action-utils";
+import { type ActionResult, errorText, requireActionSession } from "@/server/action-utils";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import {
@@ -38,7 +38,7 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
   try {
     const authResult = await requireActionSession({
       disableCookieCache: true,
-      unauthenticatedError: "Authentication is required to export user data.",
+      unauthenticatedError: "signInToExport",
     });
     if (!authResult.ok) {
       return authResult;
@@ -135,10 +135,11 @@ export async function exportUserData(): Promise<ActionResult<UserDataExport>> {
     return { ok: true, data };
   } catch (error) {
     if (error instanceof AccountError) {
-      return { ok: false, error: error.message };
+      const key = error.code === "NOT_FOUND" ? "accountNotFound" : "signInToExport";
+      return { ok: false, error: await errorText(key) };
     }
     logger.error("account.data_export_failed", { error });
-    return { ok: false, error: "Could not export account data." };
+    return { ok: false, error: await errorText("exportFailed") };
   }
 }
 
@@ -154,7 +155,7 @@ export async function updateDefaultCurrencyAction(
 
     const parsed = updateDefaultCurrencySchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid currency code." };
+      return { ok: false, error: await errorText("invalidCurrency") };
     }
 
     const targetCurrency = normalizeCurrency(parsed.data.currency);
@@ -247,7 +248,7 @@ export async function updateDefaultCurrencyAction(
     return { ok: true, data: { defaultCurrency: targetCurrency, updatedExpenses } };
   } catch (error) {
     logger.error("account.currency_update_failed", { error });
-    return { ok: false, error: "Could not update default currency." };
+    return { ok: false, error: await errorText("currencyFailed") };
   }
 }
 
@@ -258,7 +259,7 @@ export async function deleteAccount(
   try {
     const authResult = await requireActionSession({
       disableCookieCache: true,
-      unauthenticatedError: "Authentication is required to delete an account.",
+      unauthenticatedError: "signInToDelete",
     });
     if (!authResult.ok) {
       return authResult;
@@ -288,17 +289,18 @@ export async function deleteAccount(
     return { ok: true, data };
   } catch (error) {
     if (error instanceof AccountError) {
-      return { ok: false, error: error.message };
+      const key = error.code === "INVALID_CONFIRMATION" ? "confirmationMismatch" : "signInToDelete";
+      return { ok: false, error: await errorText(key) };
     }
     // Better Auth deletes a passwordless request only from a session younger than a day.
     if (error instanceof APIError && error.body?.code === "SESSION_EXPIRED") {
       return {
         ok: false,
-        error: "Sign in again to delete your account.",
+        error: await errorText("deleteNeedsSignIn"),
         code: "SESSION_NOT_FRESH",
       };
     }
     logger.error("account.delete_failed", { error });
-    return { ok: false, error: "Could not delete account." };
+    return { ok: false, error: await errorText("deleteAccountFailed") };
   }
 }

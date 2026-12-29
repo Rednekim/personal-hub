@@ -43,11 +43,7 @@ export function PasswordCard({ hasPassword, onPasswordSet, onSessionsChanged }: 
       setBusy(false);
 
       if (!result.ok) {
-        setError(
-          result.code === "PASSWORD_COMPROMISED"
-            ? t.security.passwordCompromised
-            : (result.error ?? t.security.passwordSetError),
-        );
+        setError(result.error);
         return;
       }
 

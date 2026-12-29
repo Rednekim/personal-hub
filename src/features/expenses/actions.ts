@@ -2,11 +2,14 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
 
 import { DEFAULT_CURRENCY, normalizeCurrency } from "@/lib/currency";
+import { getDictionary } from "@/lib/i18n";
 import {
   type ActionResult,
   extractZodFieldErrors,
+  errorText,
   requireActionSession,
 } from "@/server/action-utils";
 import { db } from "@/server/db";
@@ -16,6 +19,7 @@ import {
   resolveFxSnapshots,
   resolveSingleFxSnapshot,
 } from "@/server/fx/frankfurter";
+import { getServerLocale } from "@/server/i18n";
 import { logger } from "@/server/logger";
 
 import { MAX_STATEMENT_BYTES } from "./constants";
@@ -56,6 +60,18 @@ async function getUserDefaultCurrency(userId: string): Promise<string> {
   return normalizeCurrency(rows[0]?.defaultCurrency ?? DEFAULT_CURRENCY);
 }
 
+/** The schema's messages are error keys. Zod's own messages get the general one. */
+async function translateFieldErrors(error: z.ZodError): Promise<Record<string, string>> {
+  const { errors } = getDictionary(await getServerLocale());
+  const messages: Partial<Record<string, string>> = errors;
+  return Object.fromEntries(
+    Object.entries(extractZodFieldErrors(error)).map(([field, key]) => [
+      field,
+      messages[key] ?? errors.checkExpense,
+    ]),
+  );
+}
+
 async function persistStatementImport(
   userId: string,
   filename: string,
@@ -77,8 +93,7 @@ async function persistStatementImport(
     });
     return {
       ok: false,
-      error:
-        "No transaction rows were detected in this file. Check that it contains date, description, and amount columns.",
+      error: await errorText("noTransactions"),
     };
   }
 
@@ -189,30 +204,30 @@ export async function importStatementAction(
   formData: FormData,
 ): Promise<ActionResult<ImportOutcome>> {
   try {
-    const authResult = await requireActionSession("Sign in to import statements.");
+    const authResult = await requireActionSession("signInToImport");
     if (!authResult.ok) {
       return authResult;
     }
 
     const file = formData.get("file");
     if (!(file instanceof File)) {
-      return { ok: false, error: "Choose a CSV or PDF file to upload." };
+      return { ok: false, error: await errorText("chooseStatement") };
     }
 
     if (file.size === 0 || file.size > MAX_STATEMENT_BYTES) {
-      return { ok: false, error: "Statement file must be between 1 byte and 10 MB." };
+      return { ok: false, error: await errorText("statementSize") };
     }
 
     const lowerName = file.name.toLowerCase();
     if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".pdf") && !lowerName.endsWith(".txt")) {
-      return { ok: false, error: "Only .csv and .pdf statement files are supported." };
+      return { ok: false, error: await errorText("statementType") };
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     return await persistStatementImport(authResult.session.user.id, file.name, bytes);
   } catch (error) {
     logger.error("expenses.import_failed", { error });
-    return { ok: false, error: "Could not process the uploaded statement." };
+    return { ok: false, error: await errorText("importFailed") };
   }
 }
 
@@ -228,7 +243,7 @@ export async function undoImportAction(input: {
 
     const parsed = importIdSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Import not found." };
+      return { ok: false, error: await errorText("importNotFound") };
     }
     const userId = authResult.session.user.id;
     const importId = parsed.data.id;
@@ -245,7 +260,7 @@ export async function undoImportAction(input: {
         .returning({ id: expenseImport.id }),
     ]);
     if (removedImports.length === 0) {
-      return { ok: false, error: "Import not found." };
+      return { ok: false, error: await errorText("importNotFound") };
     }
 
     logger.info("expenses.import_undone", {
@@ -257,7 +272,7 @@ export async function undoImportAction(input: {
     return { ok: true, data: { deletedExpenses: removedExpenses.length } };
   } catch (error) {
     logger.error("expenses.import_undo_failed", { error });
-    return { ok: false, error: "Could not undo the import." };
+    return { ok: false, error: await errorText("undoImportFailed") };
   }
 }
 
@@ -273,15 +288,14 @@ export async function createManualExpenseAction(
 
     const parsed = createManualExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      const fieldErrors = extractZodFieldErrors(parsed.error);
-      const firstMessage =
-        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      const fieldErrors = await translateFieldErrors(parsed.error);
+      const firstMessage = Object.values(fieldErrors)[0] ?? (await errorText("checkExpense"));
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
     const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
+      const msg = await errorText("unclearAmount");
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
@@ -329,7 +343,7 @@ export async function createManualExpenseAction(
     return { ok: true, data: { id, monthKey } };
   } catch (error) {
     logger.error("expenses.manual_create_failed", { error });
-    return { ok: false, error: "Could not save the expense." };
+    return { ok: false, error: await errorText("saveExpenseFailed") };
   }
 }
 
@@ -345,15 +359,14 @@ export async function updateExpenseAction(
 
     const parsed = updateExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      const fieldErrors = extractZodFieldErrors(parsed.error);
-      const firstMessage =
-        Object.values(fieldErrors)[0] ?? "Check the expense details and try again.";
+      const fieldErrors = await translateFieldErrors(parsed.error);
+      const firstMessage = Object.values(fieldErrors)[0] ?? (await errorText("checkExpense"));
       return { ok: false, error: firstMessage, fieldErrors };
     }
 
     const parsedCents = parseAmountCents(parsed.data.amount);
     if (parsedCents === null) {
-      const msg = "Enter a clear positive amount, such as 1234 or 1234.50.";
+      const msg = await errorText("unclearAmount");
       return { ok: false, error: msg, fieldErrors: { amount: msg } };
     }
 
@@ -375,7 +388,7 @@ export async function updateExpenseAction(
 
     const existing = existingRows[0];
     if (!existing) {
-      return { ok: false, error: "Expense not found." };
+      return { ok: false, error: await errorText("expenseNotFound") };
     }
 
     const userDefaultCurrency = await getUserDefaultCurrency(userId);
@@ -432,7 +445,7 @@ export async function updateExpenseAction(
     return { ok: true, data: { id: parsed.data.id, monthKey } };
   } catch (error) {
     logger.error("expenses.update_failed", { error });
-    return { ok: false, error: "Could not update the expense." };
+    return { ok: false, error: await errorText("updateExpenseFailed") };
   }
 }
 
@@ -448,7 +461,7 @@ export async function deleteExpenseAction(input: {
 
     const parsed = deleteExpenseSchema.safeParse(input);
     if (!parsed.success) {
-      return { ok: false, error: "Invalid expense ID." };
+      return { ok: false, error: await errorText("invalidExpenseId") };
     }
 
     await db
@@ -459,6 +472,6 @@ export async function deleteExpenseAction(input: {
     return { ok: true, data: { id: parsed.data.id } };
   } catch (error) {
     logger.error("expenses.delete_failed", { error });
-    return { ok: false, error: "Could not delete expense." };
+    return { ok: false, error: await errorText("deleteExpenseFailed") };
   }
 }

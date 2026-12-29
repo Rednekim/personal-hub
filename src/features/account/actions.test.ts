@@ -31,7 +31,10 @@ const {
   },
 }));
 
+const { getLocaleMock } = vi.hoisted(() => ({ getLocaleMock: vi.fn(async () => "en") }));
+
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("@/server/i18n", () => ({ getServerLocale: getLocaleMock }));
 vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 
 vi.mock("@/server/auth", () => ({
