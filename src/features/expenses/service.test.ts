@@ -14,11 +14,29 @@ import {
   filterExpensesList,
   getEffectiveAmount,
   getPreviousMonthKey,
+  prepareStatementImport,
   resolveActiveMonth,
   sortExpensesList,
 } from "./service";
 
 describe("expenses domain service", () => {
+  it("leaves out rows too large for the amount column and counts them", async () => {
+    const csv = [
+      "Date,Description,Amount",
+      "2026-12-01,Coffee,4.50",
+      "2026-12-02,Typo,30000000.00",
+    ];
+
+    const { rows, oversizedRows } = await prepareStatementImport({
+      userId: "user-1",
+      filename: "statement.csv",
+      bytes: new TextEncoder().encode(csv.join("\n")),
+    });
+
+    expect(rows.map((row) => row.amountCents)).toEqual([450]);
+    expect(oversizedRows).toBe(1);
+  });
+
   it("parses Swiss semicolon CSV statements, skips credits, and handles Swiss apostrophe amounts", () => {
     const csv = [
       "Account: CH93 0000 0000 1111 2222 3",

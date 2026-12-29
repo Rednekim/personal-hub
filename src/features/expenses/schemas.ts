@@ -58,6 +58,10 @@ export const deleteExpenseSchema = z.object({
   id: z.string().min(1),
 });
 
+export const importIdSchema = z.object({
+  id: z.string().min(1),
+});
+
 export const createManualExpenseSchema = z.object({
   occurredDate: z
     .string()

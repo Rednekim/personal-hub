@@ -369,6 +369,17 @@ export const itDictionary: Dictionary = {
     remove: "Rimuovi",
     daysRangePrefix: "Giorni",
     weekShortPrefix: "S",
+    undoImport: "Annulla importazione",
+    undoImportPrompt: "Eliminare {count} spese di questo file?",
+    undoImportPromptOne: "Eliminare 1 spesa di questo file?",
+    undoImportPromptNone: "Rimuovere questa importazione dall'elenco?",
+    undoImportNote:
+      "Un'importazione successiva potrebbe aver saltato righe già presenti in questa. In tal caso importa di nuovo quel file.",
+    keepImport: "Mantieni",
+    undoingImport: "Annullamento...",
+    importUndone: "Importazione annullata.",
+    undoImportError: "Impossibile annullare l'importazione.",
+    oversizedSkipped: "Righe saltate perché l'importo è troppo alto:",
   },
   reminders: {
     title: "Promemoria",

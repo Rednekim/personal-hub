@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expense, user } from "@/server/db/schema";
@@ -100,6 +102,7 @@ import {
   createManualExpenseAction,
   deleteExpenseAction,
   importStatementAction,
+  undoImportAction,
   updateExpenseAction,
 } from "./actions";
 
@@ -319,5 +322,37 @@ describe("expenses actions", () => {
     expect(deleted).toEqual({ ok: true, data: { id: "exp-1" } });
     expect(mockDeleteWhere).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("undoes only the signed-in user's import, expenses before the record", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockBatch.mockResolvedValue([[{ id: "exp-1" }, { id: "exp-2" }], [{ id: "imp-1" }]]);
+
+    expect(await undoImportAction({ id: "imp-1" })).toEqual({
+      ok: true,
+      data: { deletedExpenses: 2 },
+    });
+    const filters = mockDeleteWhere.mock.calls.map(([where]) =>
+      new PgDialect().sqlToQuery(where as SQL),
+    );
+    expect(filters.map((filter) => filter.params)).toEqual([
+      ["imp-1", "user-1"],
+      ["imp-1", "user-1"],
+    ]);
+    expect(filters[0]?.sql).toContain('"expense"."import_id"');
+    expect(filters[1]?.sql).toContain('"expense_import"."user_id"');
+    expect(mockBatch).toHaveBeenCalledTimes(1);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/expenses");
+  });
+
+  it("reports an import that belongs to someone else as not found", async () => {
+    mockGetSession.mockResolvedValue({ user: { id: "user-2" } });
+    mockBatch.mockResolvedValue([[], []]);
+
+    expect(await undoImportAction({ id: "imp-1" })).toEqual({
+      ok: false,
+      error: "Import not found.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 });

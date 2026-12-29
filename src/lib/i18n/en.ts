@@ -367,6 +367,17 @@ export const enDictionary = {
     remove: "Remove",
     daysRangePrefix: "Days",
     weekShortPrefix: "W",
+    undoImport: "Undo import",
+    undoImportPrompt: "Delete {count} expenses from this file?",
+    undoImportPromptOne: "Delete 1 expense from this file?",
+    undoImportPromptNone: "Remove this import from the list?",
+    undoImportNote:
+      "A later import may have skipped rows because this one had them. Import that file again afterwards.",
+    keepImport: "Keep",
+    undoingImport: "Undoing...",
+    importUndone: "Import undone.",
+    undoImportError: "Could not undo the import.",
+    oversizedSkipped: "Rows skipped because the amount is too large:",
   },
   reminders: {
     title: "Reminders",

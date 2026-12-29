@@ -24,6 +24,7 @@ import {
   type CreateManualExpenseInput,
   createManualExpenseSchema,
   deleteExpenseSchema,
+  importIdSchema,
   type UpdateExpenseInput,
   updateExpenseSchema,
 } from "./schemas";
@@ -212,6 +213,51 @@ export async function importStatementAction(
   } catch (error) {
     logger.error("expenses.import_failed", { error });
     return { ok: false, error: "Could not process the uploaded statement." };
+  }
+}
+
+/** Deletes a statement import and the expenses it added that are still there. */
+export async function undoImportAction(input: {
+  id: string;
+}): Promise<ActionResult<{ deletedExpenses: number }>> {
+  try {
+    const authResult = await requireActionSession();
+    if (!authResult.ok) {
+      return authResult;
+    }
+
+    const parsed = importIdSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false, error: "Import not found." };
+    }
+    const userId = authResult.session.user.id;
+    const importId = parsed.data.id;
+
+    // Expenses first: deleting the import record clears their `importId`.
+    const [removedExpenses, removedImports] = await db.batch([
+      db
+        .delete(expense)
+        .where(and(eq(expense.importId, importId), eq(expense.userId, userId)))
+        .returning({ id: expense.id }),
+      db
+        .delete(expenseImport)
+        .where(and(eq(expenseImport.id, importId), eq(expenseImport.userId, userId)))
+        .returning({ id: expenseImport.id }),
+    ]);
+    if (removedImports.length === 0) {
+      return { ok: false, error: "Import not found." };
+    }
+
+    logger.info("expenses.import_undone", {
+      userId,
+      importId,
+      deletedExpenses: removedExpenses.length,
+    });
+    revalidatePath("/expenses");
+    return { ok: true, data: { deletedExpenses: removedExpenses.length } };
+  } catch (error) {
+    logger.error("expenses.import_undo_failed", { error });
+    return { ok: false, error: "Could not undo the import." };
   }
 }
 

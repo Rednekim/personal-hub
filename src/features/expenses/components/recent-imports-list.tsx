@@ -1,19 +1,53 @@
 "use client";
 
+import { useState } from "react";
+
+import { ConfirmDeleteBanner } from "@/components/ui/confirm-delete-banner";
 import type { ExpenseImportRecord } from "@/features/expenses/types";
 import { formatUtcDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
+import { undoImport } from "./undo-import";
+
 interface RecentImportsListProps {
   imports: ExpenseImportRecord[];
   limit?: number;
   itemClassName?: string;
+  onUndone?: (importId: string) => void;
 }
 
 /** Shared list of recent statement imports used in both the Analytics strip and Import Dialog. */
-export function RecentImportsList({ imports, limit = 6, itemClassName }: RecentImportsListProps) {
+export function RecentImportsList({
+  imports,
+  limit = 6,
+  itemClassName,
+  onUndone,
+}: RecentImportsListProps) {
   const { locale, t } = useLocale();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function undoPrompt(expenseCount: number): string {
+    if (expenseCount === 0) {
+      return t.expenses.undoImportPromptNone;
+    }
+    const question =
+      expenseCount === 1
+        ? t.expenses.undoImportPromptOne
+        : t.expenses.undoImportPrompt.replace("{count}", String(expenseCount));
+    return `${question} ${t.expenses.undoImportNote}`;
+  }
+
+  async function handleUndo(importId: string) {
+    setBusy(true);
+    const undone = await undoImport(importId, t.expenses);
+    setBusy(false);
+    setConfirmingId(null);
+    if (undone) {
+      onUndone?.(importId);
+    }
+  }
 
   return (
     <ul className="divide-y divide-border text-[13px]">
@@ -29,6 +63,33 @@ export function RecentImportsList({ imports, limit = 6, itemClassName }: RecentI
             +{item.insertedRows} {t.expenses.added}, {item.duplicateRows} {t.expenses.skipped} ·{" "}
             {formatUtcDate(item.createdAt, locale)}
           </span>
+          {confirmingId === item.id ? (
+            <ConfirmDeleteBanner
+              className="basis-full"
+              prompt={undoPrompt(item.currentExpenses)}
+              cancelLabel={t.expenses.keepImport}
+              confirmLabel={
+                busy
+                  ? t.expenses.undoingImport
+                  : item.currentExpenses === 0
+                    ? t.expenses.remove
+                    : t.expenses.deleteExpense
+              }
+              ariaLabel={t.expenses.undoImport}
+              busy={busy}
+              onCancel={() => setConfirmingId(null)}
+              onConfirm={() => handleUndo(item.id)}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label={`${t.expenses.undoImport} ${item.filename}`}
+              onClick={() => setConfirmingId(item.id)}
+              className="min-h-11 shrink-0 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground sm:min-h-8"
+            >
+              {t.expenses.undoImport}
+            </button>
+          )}
         </li>
       ))}
     </ul>

@@ -13,6 +13,7 @@ import { useLocale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 import { RecentImportsList } from "./recent-imports-list";
+import { undoImport } from "./undo-import";
 
 interface ImportStatementPanelProps {
   recentImports: ExpenseImportRecord[];
@@ -27,6 +28,20 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
+  const [undoing, setUndoing] = useState(false);
+
+  /** Clears the result box if it describes the import that was just undone. */
+  function forgetOutcome(importId: string) {
+    setOutcome((current) => (current?.importId === importId ? null : current));
+  }
+
+  async function handleUndo(importId: string) {
+    setUndoing(true);
+    if (await undoImport(importId, t.expenses)) {
+      forgetOutcome(importId);
+    }
+    setUndoing(false);
+  }
 
   async function processFile(file: File) {
     setError(null);
@@ -52,9 +67,17 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
         return;
       }
 
+      const { importId, insertedRows, duplicateRows, oversizedRows } = result.data;
       setOutcome(result.data);
+      const counts = `${insertedRows} ${t.expenses.importedCount}, ${duplicateRows} ${t.expenses.duplicatesSkipped}`;
       toast.success(result.data.filename, {
-        description: `${result.data.insertedRows} ${t.expenses.importedCount}, ${result.data.duplicateRows} ${t.expenses.duplicatesSkipped}`,
+        description:
+          oversizedRows > 0 ? `${counts}. ${t.expenses.oversizedSkipped} ${oversizedRows}` : counts,
+        duration: 8000,
+        action:
+          insertedRows > 0
+            ? { label: t.expenses.undoImport, onClick: () => void handleUndo(importId) }
+            : undefined,
       });
       onImportDone?.(result.data.latestMonth);
     } catch {
@@ -138,6 +161,24 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
             {" "}
             ({t.expenses.parsedRowsPrefix} {outcome.totalRows} {t.expenses.parsedRowsSuffix}).
           </span>
+          {outcome.oversizedRows > 0 ? (
+            <span className="block text-destructive">
+              {t.expenses.oversizedSkipped} {outcome.oversizedRows}
+            </span>
+          ) : null}
+          {outcome.insertedRows > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              touch
+              disabled={undoing}
+              onClick={() => void handleUndo(outcome.importId)}
+              className="mt-2 flex"
+            >
+              {undoing ? t.expenses.undoingImport : t.expenses.undoImport}
+            </Button>
+          ) : null}
         </output>
       ) : null}
 
@@ -148,7 +189,12 @@ export function ImportStatementPanel({ recentImports, onImportDone }: ImportStat
           <h3 className="text-[13px] font-medium text-muted-foreground">
             {t.expenses.recentImports}
           </h3>
-          <RecentImportsList imports={recentImports} limit={4} itemClassName="py-2" />
+          <RecentImportsList
+            imports={recentImports}
+            limit={4}
+            itemClassName="py-2"
+            onUndone={forgetOutcome}
+          />
         </div>
       ) : null}
     </section>
