@@ -37,7 +37,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   const locale = useSyncExternalStore(EMPTY_SUBSCRIBE, readDocumentLocale, () => DEFAULT_LOCALE);
 
   useEffect(() => {
-    captureConsentedException(error);
+    void captureConsentedException(error);
   }, [error]);
 
   const copy = ERROR_COPY[locale];
