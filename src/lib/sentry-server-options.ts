@@ -8,7 +8,14 @@ import { cleanErrorMessage } from "./error-message";
  */
 export const sentryServerOptions = {
   tracesSampleRate: 0.1,
-  dataCollection: { userInfo: false, cookies: false, httpBodies: [], urlQueryParams: false },
+  // Headers carry the client IP, location and the referring URL with its query.
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpBodies: [],
+    httpHeaders: false,
+    urlQueryParams: false,
+  },
   beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
     breadcrumb.category === "console" ? null : breadcrumb,
   // Covers unhandled errors, which reach Sentry without passing through the logger.
@@ -19,5 +26,13 @@ export const sentryServerOptions = {
       }
     }
     return event;
+  },
+  // Next.js copies a failed request's error message onto its span.
+  beforeSendSpan: <Span extends { attributes?: Record<string, unknown> }>(span: Span) => {
+    const status = span.attributes?.["sentry.status.message"];
+    if (span.attributes && typeof status === "string") {
+      span.attributes["sentry.status.message"] = cleanErrorMessage(status);
+    }
+    return span;
   },
 };
