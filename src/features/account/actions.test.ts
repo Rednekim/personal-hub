@@ -144,6 +144,34 @@ describe("updateDefaultCurrencyAction", () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
+  it("writes nothing when exchange rates cannot be loaded", async () => {
+    mockHeaders.mockResolvedValue(new Headers());
+    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockSelectRows.push([
+      { id: "exp-1", occurredDate: "2026-12-10", amountCents: 1_000, currency: "CHF" },
+    ]);
+    mockResolveFxSnapshots.mockImplementationOnce(
+      async (
+        _rows: unknown,
+        _currency: string,
+        options: { onRequestFailed: (currency: string) => void },
+      ) => {
+        options.onRequestFailed("CHF");
+        return [
+          { convertedAmountCents: null, convertedCurrency: null, fxRate: null, fxRateDate: null },
+        ];
+      },
+    );
+
+    expect(await updateDefaultCurrencyAction({ currency: "USD" })).toEqual({
+      ok: false,
+      error: expect.stringContaining("Your currency was not changed"),
+    });
+    expect(mockBatch).not.toHaveBeenCalled();
+    expect(mockUpdateSet).not.toHaveBeenCalled();
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
   it("rejects unauthenticated requests and unsupported currency codes", async () => {
     mockHeaders.mockResolvedValue(new Headers());
     mockGetSession.mockResolvedValueOnce(null);

@@ -263,6 +263,7 @@ export const notificationLog = pgTable(
   ],
 );
 
+/** Unused since the rate cache was removed. A later migration drops it. */
 export const exchangeRate = pgTable(
   "exchange_rate",
   {

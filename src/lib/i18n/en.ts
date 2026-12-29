@@ -646,6 +646,8 @@ export const enDictionary = {
     accountNotFound: "User account could not be found.",
     invalidCurrency: "Invalid currency code.",
     currencyFailed: "Could not update default currency.",
+    currencyRatesUnavailable:
+      "Exchange rates are not available right now. Your currency was not changed. Try again later.",
     confirmationMismatch: 'Confirmation must equal "DELETE".',
     deleteNeedsSignIn: "Sign in again to delete your account.",
     deleteAccountFailed: "Could not delete account.",

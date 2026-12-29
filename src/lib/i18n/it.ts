@@ -650,6 +650,8 @@ export const itDictionary: Dictionary = {
     accountNotFound: "Account utente non trovato.",
     invalidCurrency: "Codice valuta non valido.",
     currencyFailed: "Impossibile aggiornare la valuta predefinita.",
+    currencyRatesUnavailable:
+      "I tassi di cambio non sono disponibili al momento. La valuta non è stata modificata. Riprova più tardi.",
     confirmationMismatch: 'La conferma deve essere "DELETE".',
     deleteNeedsSignIn: "Accedi di nuovo per eliminare l'account.",
     deleteAccountFailed: "Impossibile eliminare l'account.",

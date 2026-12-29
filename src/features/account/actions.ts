@@ -171,9 +171,15 @@ export async function updateDefaultCurrencyAction(
       .from(expense)
       .where(eq(expense.userId, userId));
 
-    // Resolve all snapshots before mutating the database so a partial fetch failure never
-    // leaves user.defaultCurrency out of sync with stored expense snapshots.
-    const snapshots = await resolveFxSnapshots(rows, targetCurrency);
+    // Stop before any write when rates could not be loaded. Otherwise one outage would empty
+    // every conversion and still save the new currency.
+    const failedCurrencies: string[] = [];
+    const snapshots = await resolveFxSnapshots(rows, targetCurrency, {
+      onRequestFailed: (currency) => failedCurrencies.push(currency),
+    });
+    if (failedCurrencies.length > 0) {
+      return { ok: false, error: await errorText("currencyRatesUnavailable") };
+    }
 
     const pendingUpdates = rows.map((row, index) => {
       const snapshot = snapshots[index];
