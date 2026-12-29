@@ -40,6 +40,7 @@ describe("sentry-consent", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (originalDsn === undefined) {
       delete process.env.NEXT_PUBLIC_SENTRY_DSN;
     } else {
@@ -59,6 +60,16 @@ describe("sentry-consent", () => {
     expect(sdkImported).not.toHaveBeenCalled();
   });
 
+  it("stays off in development even with consent", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { captureConsentedException } = await loadSentryConsent();
+
+    setDocumentCookie(analyticsAccepted);
+    await captureConsentedException(new Error("boom"));
+
+    expect(sdkImported).not.toHaveBeenCalled();
+  });
+
   it("initializes Sentry after opt-in and toggles enabled when consent changes", async () => {
     const { syncClientSentryWithConsent } = await loadSentryConsent();
 
@@ -70,6 +81,7 @@ describe("sentry-consent", () => {
       dsn: "https://example@de.sentry.io/123",
       enabled: true,
       tracesSampleRate: 0.1,
+      ignoreErrors: [/Object Not Found Matching Id:\d+/],
     });
 
     const fakeOptions = { enabled: true };

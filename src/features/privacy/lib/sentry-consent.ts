@@ -8,11 +8,11 @@ let sentry: typeof SentryClientApi | undefined;
 /**
  * Aligns the client Sentry SDK with the user's explicit cookie consent choice.
  * Downloads and initializes Sentry only after opt-in to the "analytics" category,
- * and disables an active client if the user later revokes consent.
+ * and disables an active client if the user later revokes consent. Stays off in development.
  */
 export async function syncClientSentryWithConsent(): Promise<void> {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
-  if (!dsn) {
+  if (!dsn || process.env.NODE_ENV === "development") {
     return;
   }
 
@@ -39,6 +39,8 @@ export async function syncClientSentryWithConsent(): Promise<void> {
       dsn,
       enabled: true,
       tracesSampleRate: 0.1,
+      // Thrown by embedded browsers and link scanners, not by the app.
+      ignoreErrors: [/Object Not Found Matching Id:\d+/],
     });
   }
 }
