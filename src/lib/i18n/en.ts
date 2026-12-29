@@ -254,7 +254,7 @@ export const enDictionary = {
   expenses: {
     loadingWorkspace: "Loading expenses workspace",
     title: "Expenses",
-    latestActiveBadge: "Latest active",
+    latestActiveBadge: "Latest month with expenses",
     importStatement: "Import statement",
     importShort: "Import",
     addExpense: "Add expense",

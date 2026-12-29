@@ -215,7 +215,6 @@ export function ReminderDetailPanel({
                   variant="ghost"
                   size="iconTouch"
                   aria-label={t.reminders.moreActions}
-                  aria-haspopup="menu"
                   disabled={busy}
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -233,32 +232,29 @@ export function ReminderDetailPanel({
                     event.preventDefault();
                   }
                 }}
+                aria-label={t.reminders.moreActions}
                 className="w-48 p-1"
               >
-                <div role="menu" aria-label={t.reminders.moreActions}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleSendTestAlert}
-                    className="flex min-h-10 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
-                  >
-                    <Bell className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span>{t.reminders.sendTestAlert}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      openingConfirmRef.current = true;
-                      setMenuOpen(false);
-                      setConfirmingDelete(true);
-                    }}
-                    className="flex min-h-10 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-destructive hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.reminders.deleteReminder}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleSendTestAlert}
+                  className="flex min-h-10 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                >
+                  <Bell className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span>{t.reminders.sendTestAlert}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openingConfirmRef.current = true;
+                    setMenuOpen(false);
+                    setConfirmingDelete(true);
+                  }}
+                  className="flex min-h-10 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-[13px] text-destructive hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.reminders.deleteReminder}</span>
+                </button>
               </PopoverContent>
             </Popover>
           </div>

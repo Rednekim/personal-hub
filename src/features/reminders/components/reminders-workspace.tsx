@@ -322,6 +322,7 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
           <Button
             type="button"
             onClick={() => setSheet({ kind: "create" })}
+            title={`${t.reminders.newReminder} (N)`}
             className="hidden lg:inline-flex"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />

@@ -5,6 +5,7 @@ import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { ReminderFilterTab } from "@/features/reminders/lib/view-params";
 import { useLocale } from "@/lib/i18n/context";
@@ -82,8 +83,9 @@ export function RemindersToolbar({
             onChange={(event) => onSearchQueryChange(event.target.value)}
             placeholder={t.reminders.searchPlaceholder}
             aria-label={t.reminders.searchPlaceholder}
-            className="w-full pl-9 text-[13px]"
+            className="w-full pl-9 pr-9 text-[13px]"
           />
+          {searchQuery ? null : <SearchShortcutHint className="right-3" />}
         </div>
       </div>
 

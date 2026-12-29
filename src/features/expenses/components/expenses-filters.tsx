@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { inputVariants, Select } from "@/components/ui/input";
+import { SearchShortcutHint } from "@/components/ui/search-shortcut-hint";
 import { ToggleChip } from "@/components/ui/toggle-chip";
 import { getCategoryLabel } from "@/features/expenses/lib/display";
 import type { CategoryCount, ExpenseSort } from "@/features/expenses/types";
@@ -147,7 +148,9 @@ export function ExpensesFilters({
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          ) : null}
+          ) : (
+            <SearchShortcutHint className="right-3" />
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:shrink-0">

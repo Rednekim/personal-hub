@@ -256,7 +256,7 @@ export const itDictionary: Dictionary = {
   expenses: {
     loadingWorkspace: "Caricamento delle spese",
     title: "Spese",
-    latestActiveBadge: "Ultimo attivo",
+    latestActiveBadge: "Ultimo mese con spese",
     importStatement: "Importa estratto",
     importShort: "Importa",
     addExpense: "Aggiungi spesa",

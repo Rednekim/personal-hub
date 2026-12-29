@@ -238,7 +238,11 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             <Upload className="h-4 w-4" aria-hidden="true" />
             <span>{t.expenses.importStatement}</span>
           </Button>
-          <Button type="button" onClick={() => setSheet({ kind: "create" })}>
+          <Button
+            type="button"
+            title={`${t.expenses.addExpense} (N)`}
+            onClick={() => setSheet({ kind: "create" })}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t.expenses.addExpense}</span>
           </Button>
@@ -253,7 +257,10 @@ export function ExpensesOverview({ data, activeFilters }: ExpensesOverviewProps)
             className="min-h-11 px-3.5 lg:hidden"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>{t.expenses.importShort}</span>
+            {/* "Importa" pushes the button onto its own row on narrow phones. */}
+            <span className={locale === "it" ? "max-[399px]:sr-only" : undefined}>
+              {t.expenses.importShort}
+            </span>
           </Button>
         ) : null}
       </div>
