@@ -3,8 +3,10 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, X } from "lucide-react";
 import type * as React from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { isToastTarget, useReturnFocus } from "@/components/ui/overlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -12,25 +14,40 @@ export const Sheet = DialogPrimitive.Root;
 export const SheetTitle = DialogPrimitive.Title;
 export const SheetDescription = DialogPrimitive.Description;
 
-interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
-  children: React.ReactNode;
-}
+type SheetContentProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
+  "onCloseAutoFocus" | "onInteractOutside"
+>;
 
 /** Accessible slide-over drawer (right pane on desktop, full-height sheet on mobile). */
-export function SheetContent({ className, children, ...props }: SheetContentProps) {
+export function SheetContent(props: SheetContentProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/30 backdrop-blur-[1px] transition-opacity duration-150 dark:bg-black/60" />
-      <DialogPrimitive.Content
-        className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-card text-foreground shadow-xl outline-none sm:max-w-[500px] sm:border-l sm:border-border",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </DialogPrimitive.Content>
+      <SheetPanel {...props} />
     </DialogPrimitive.Portal>
+  );
+}
+
+/** Mounted only while the sheet is open, so its state starts fresh each time. */
+function SheetPanel({ className, ...props }: SheetContentProps) {
+  const returnFocus = useReturnFocus();
+
+  return (
+    <DialogPrimitive.Content
+      data-sheet-content=""
+      onCloseAutoFocus={returnFocus}
+      onInteractOutside={(event) => {
+        if (isToastTarget(event.target)) {
+          event.preventDefault();
+        }
+      }}
+      className={cn(
+        "fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-card text-foreground shadow-xl outline-none sm:max-w-[500px] sm:border-l sm:border-border",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -41,6 +58,8 @@ export interface SheetHeaderProps {
   backLabel: string;
   closeLabel: string;
   onClose: () => void;
+  /** Focuses the title when the sheet opens, and again whenever this value changes. */
+  titleFocusKey?: string;
 }
 
 /** Shared slide-over header bar with 44px mobile back button, title, description, and desktop close button. */
@@ -51,7 +70,16 @@ export function SheetHeader({
   backLabel,
   closeLabel,
   onClose,
+  titleFocusKey,
 }: SheetHeaderProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (titleFocusKey) {
+      titleRef.current?.focus();
+    }
+  }, [titleFocusKey]);
+
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-6">
       <button
@@ -64,7 +92,11 @@ export function SheetHeader({
       </button>
 
       <div className="min-w-0 flex-1 text-center sm:text-left">
-        <SheetTitle className="truncate font-display text-base font-semibold tracking-[-0.02em] sm:text-lg">
+        <SheetTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className="truncate font-display text-base font-semibold tracking-[-0.02em] outline-none sm:text-lg"
+        >
           {title}
         </SheetTitle>
         {description ? (

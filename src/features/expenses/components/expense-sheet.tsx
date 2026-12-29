@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,14 @@ export function ExpenseSheet({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDeleteArmed, setConfirmDeleteArmed] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (mode === "create") {
+      amountRef.current?.focus();
+    }
+  }, [mode]);
 
   const currencyOptions = Array.from(
     new Set([
@@ -161,6 +169,7 @@ export function ExpenseSheet({
             className="sm:col-span-2"
           >
             <Input
+              ref={amountRef}
               id="expense-sheet-amount"
               type="text"
               inputMode="decimal"
@@ -307,11 +316,13 @@ export function ExpenseSheet({
             busy={isDeleting}
             onCancel={() => setConfirmDeleteArmed(false)}
             onConfirm={handleConfirmDelete}
+            returnFocusRef={deleteButtonRef}
           />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {mode === "edit" && expense ? (
               <Button
+                ref={deleteButtonRef}
                 type="button"
                 variant="destructiveOutline"
                 touch

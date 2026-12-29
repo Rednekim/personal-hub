@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, CheckCircle2, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -43,8 +43,13 @@ export function ReminderDetailPanel({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nowMs] = useState(() => Date.now());
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const openingConfirmRef = useRef(false);
 
   async function handleToggleStatus() {
+    if (busy) {
+      return;
+    }
     setError(null);
     setStatusMessage(null);
     setBusy(true);
@@ -178,8 +183,10 @@ export function ReminderDetailPanel({
             variant="default"
             size="sm"
             touch
-            disabled={busy}
+            // Not `disabled`: that would drop keyboard focus from the button.
+            aria-disabled={busy}
             onClick={handleToggleStatus}
+            className="aria-disabled:opacity-50"
           >
             {reminder.status === "completed" ? (
               <>
@@ -203,6 +210,7 @@ export function ReminderDetailPanel({
             <Popover open={menuOpen} onOpenChange={setMenuOpen} modal>
               <PopoverTrigger asChild>
                 <Button
+                  ref={moreButtonRef}
                   type="button"
                   variant="ghost"
                   size="iconTouch"
@@ -217,6 +225,13 @@ export function ReminderDetailPanel({
                 align="end"
                 onEscapeKeyDown={(event) => {
                   event.stopPropagation();
+                }}
+                onCloseAutoFocus={(event) => {
+                  // The delete question takes the focus.
+                  if (openingConfirmRef.current) {
+                    openingConfirmRef.current = false;
+                    event.preventDefault();
+                  }
                 }}
                 className="w-48 p-1"
               >
@@ -234,6 +249,7 @@ export function ReminderDetailPanel({
                     type="button"
                     role="menuitem"
                     onClick={() => {
+                      openingConfirmRef.current = true;
                       setMenuOpen(false);
                       setConfirmingDelete(true);
                     }}
@@ -257,6 +273,7 @@ export function ReminderDetailPanel({
             busy={busy}
             onCancel={() => setConfirmingDelete(false)}
             onConfirm={handleDeleteReminder}
+            returnFocusRef={moreButtonRef}
           />
         ) : null}
       </div>

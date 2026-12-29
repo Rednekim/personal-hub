@@ -94,6 +94,11 @@ export function RemindersSheet({
           backLabel={t.reminders.backToReminders}
           closeLabel={t.reminders.closeForm}
           onClose={() => onSheetChange({ kind: "closed" })}
+          titleFocusKey={
+            sheet.kind === "detail" || sheet.kind === "edit"
+              ? `${sheet.kind}-${sheet.reminderId}`
+              : undefined
+          }
         />
 
         {sheet.kind === "detail" && activeReminder ? (
