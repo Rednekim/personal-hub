@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MobileFab } from "@/components/layout/mobile-fab";
@@ -54,6 +54,12 @@ const NotificationCenter = dynamic(
 interface RemindersWorkspaceProps {
   data: RemindersPageData;
   initialNowMs: number;
+}
+
+/** A status change made here. `saved` means the server accepted it but its data is still loading. */
+interface StatusChange {
+  status: ReminderStatus;
+  saved: boolean;
 }
 
 /** Changes the view params in place. Next.js passes them to `useSearchParams` without a request. */
@@ -139,12 +145,20 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
     }
   }
 
-  // Statuses the server has not confirmed yet. Plain state and not `useOptimistic`, whose
+  // Status changes that `data` does not include yet. Plain state and not `useOptimistic`, whose
   // transition would hold back filter clicks and navigation until the server action ends.
-  const [pendingStatuses, setPendingStatuses] = useState<Record<string, ReminderStatus>>({});
+  const [statusChanges, setStatusChanges] = useState<Record<string, StatusChange>>({});
+  const [prevData, setPrevData] = useState(data);
+  if (prevData !== data) {
+    setPrevData(data);
+    // Dropping a saved change any earlier would show the old status until this data arrived.
+    setStatusChanges((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([, change]) => !change.saved)),
+    );
+  }
   const reminders: ReminderView[] = data.reminders.map((item) => {
-    const status = pendingStatuses[item.id];
-    return status ? { ...item, status } : item;
+    const change = statusChanges[item.id];
+    return change ? { ...item, status: change.status } : item;
   });
 
   const activeReminders = reminders.filter((item) => item.status === "active");
@@ -231,20 +245,29 @@ export function RemindersWorkspace({ data, initialNowMs }: RemindersWorkspacePro
       : null;
 
   async function changeStatus(id: string, status: ReminderStatus, failedMessage: string) {
-    setPendingStatuses((prev) => ({ ...prev, [id]: status }));
+    const change: StatusChange = { status, saved: false };
+    setStatusChanges((prev) => ({ ...prev, [id]: change }));
+
+    let error: string | null = null;
     try {
       const result = await toggleReminderStatusAction({ id, status });
       if (!result.ok) {
-        toast.error(result.error);
+        error = result.error;
       }
     } catch {
-      toast.error(failedMessage);
+      error = failedMessage;
     }
-    // In a transition, so it appears together with the reloaded data. A newer change stays.
-    startTransition(() => {
-      setPendingStatuses(({ [id]: pending, ...others }) =>
-        pending && pending !== status ? { ...others, [id]: pending } : others,
-      );
+
+    if (error) {
+      toast.error(error);
+    }
+    setStatusChanges((prev) => {
+      // A newer change to the same reminder stays.
+      if (prev[id] !== change) {
+        return prev;
+      }
+      const { [id]: _, ...others } = prev;
+      return error ? others : { ...others, [id]: { status, saved: true } };
     });
   }
 
