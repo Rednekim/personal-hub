@@ -59,7 +59,6 @@ function parseReminderFormData(formData: FormData): PreparedReminderPlan {
   });
 }
 
-/** Validates and stores a file, and returns its attachment row for the caller to insert. */
 async function storeAttachment(userId: string, reminderId: string, file: File) {
   const validated = validateAttachmentMetadata({
     filename: file.name,
