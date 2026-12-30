@@ -272,29 +272,3 @@ export const notificationLog = pgTable(
     index("notification_log_alert_id_idx").on(table.alertId),
   ],
 );
-
-/** Unused since the rate cache was removed. A later migration drops it. */
-export const exchangeRate = pgTable(
-  "exchange_rate",
-  {
-    id: text("id").primaryKey(),
-    rateDate: text("rate_date").notNull(),
-    effectiveDate: text("effective_date").notNull(),
-    baseCurrency: text("base_currency").notNull(),
-    quoteCurrency: text("quote_currency").notNull(),
-    rate: text("rate").notNull(),
-    fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("exchange_rate_date_pair_uidx").on(
-      table.rateDate,
-      table.baseCurrency,
-      table.quoteCurrency,
-    ),
-    index("exchange_rate_pair_date_idx").on(
-      table.baseCurrency,
-      table.quoteCurrency,
-      table.rateDate,
-    ),
-  ],
-);

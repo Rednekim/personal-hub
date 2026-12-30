@@ -43,6 +43,13 @@
       "when": 1798559949832,
       "tag": "0005_add_user_time_zone_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798589401862,
+      "tag": "0006_drop_exchange_rate",
+      "breakpoints": true
     }
   ]
 }
